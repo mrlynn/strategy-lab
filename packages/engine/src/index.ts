@@ -8,3 +8,4 @@ export * from "./spec/validate";
 export * from "./spec/describe";
 export * from "./csv";
 export * from "./examples";
+export * from "./analysis";

@@ -244,3 +244,187 @@ export const INDICATOR_GLOSSARY = {
     long: "The 50-day average crossing below the 200-day is called a death cross.",
   },
 } as const satisfies Record<string, GlossaryEntry>;
+
+/** Basic vocabulary from the rule format spec's "Start here" section. */
+export const BASICS_GLOSSARY = {
+  bar: {
+    term: "Bar",
+    short:
+      "One day of trading for one ticker: the open, high, low and close prices, plus how many shares traded (volume).",
+    long: 'Everything in the app is calculated from daily bars. "OHLCV" is short for open, high, low, close, volume.',
+  },
+  symbol: {
+    term: "Ticker (symbol)",
+    short: "The short code for something you can buy, like SPY or QQQ.",
+    long: "Rules run separately on each ticker in your universe.",
+  },
+  universe: {
+    term: "Universe",
+    short: "The list of tickers the strategy is allowed to buy.",
+    long: "A smaller universe is easier to follow and check by hand. For now the app uses a fixed list of ETFs.",
+  },
+  strategy: {
+    term: "Strategy",
+    short: "A written set of rules for when to buy, when to sell and how much to buy.",
+    long: "Writing rules down means you can test them on past data instead of guessing.",
+  },
+  signal: {
+    term: "Signal",
+    short: 'The moment a rule says "buy" or "sell" for a ticker.',
+    long: "Signals are what paper trading will alert you about later.",
+  },
+  position: {
+    term: "Position",
+    short: "Shares of a ticker you currently own.",
+    long: "The app holds at most one position per ticker.",
+  },
+  longOnly: {
+    term: "Long only",
+    short: "You only make money when prices go up. You buy first and sell later.",
+    long: 'Betting on prices falling ("shorting") has unlimited risk and is left out for now.',
+  },
+  equity: {
+    term: "Equity (account value)",
+    short: "Your cash plus the current value of everything you own.",
+    long: "Position sizes and returns are measured against equity.",
+  },
+  indicator: {
+    term: "Indicator",
+    short: "A number calculated from recent prices that summarizes what the price has been doing.",
+    long: 'Rules compare indicators ("is the short-term average above the long-term one?") instead of reading charts by eye.',
+  },
+  period: {
+    term: "Period",
+    short: 'How many past days an indicator looks at, like the 50 in "50-day average".',
+    long: "Short periods react quickly but are jumpy. Long periods are smoother but slow to react.",
+  },
+  survivorship: {
+    term: "Survivorship bias",
+    short: "Testing only on tickers that still exist today, which leaves out the ones that failed.",
+    long: "It flatters results. Using broad ETFs keeps it small.",
+  },
+} as const satisfies Record<string, GlossaryEntry>;
+
+/** Words used in the rule builder. */
+export const RULES_GLOSSARY = {
+  entryRule: {
+    term: "Buy rules (entry)",
+    short: "The conditions that must all be true to buy.",
+    long: "Defines what an opportunity looks like to you. They're checked after each day's close; the buy happens at the next morning's open.",
+  },
+  exitRule: {
+    term: "Sell rules (exit)",
+    short: "The conditions where any one being true means sell.",
+    long: "Deciding the exit before you buy is how you avoid holding a loser out of hope. Stops (below) are another way to sell.",
+  },
+  crossover: {
+    term: "Crossover",
+    short: "The day one line moves from below another line to above it (or the reverse).",
+    long: "It marks the moment something changes, like the start of an uptrend, instead of every day it stays true. Without it you'd buy over and over.",
+  },
+  goldenCross: {
+    term: "Golden cross / death cross",
+    short: "The 50-day average crossing above the 200-day average (golden) or below it (death).",
+    long: "A well-known, simple trend signal. It's slow, so it catches big trends and misses quick moves.",
+  },
+  offset: {
+    term: "Days ago (offset)",
+    short: "Look back this many days. 0 means today's close, 1 means yesterday.",
+    long: "Lets a rule compare today to the past, like \"today's close is above yesterday's 20-day high\".",
+  },
+  parameter: {
+    term: "Parameter",
+    short:
+      "A number in your rules that you can change without rewriting them, like the 50 and 200 in a golden cross.",
+    long: "Lets you try variations. Careful: trying many and keeping the best is exactly how overfitting happens.",
+  },
+  sizing: {
+    term: "Position sizing",
+    short: "How much to buy when a buy signal fires.",
+    long: "Small, consistent sizes keep one bad trade from wiping out many good ones.",
+  },
+  percentEquity: {
+    term: "Percent of account",
+    short: "Spend a fixed share of your account, like 10%, on each new position.",
+    long: "Simple, and positions grow or shrink as your account does.",
+  },
+  riskPercent: {
+    term: "Risk percent",
+    short:
+      "Size the trade so that if the stop is hit you lose a fixed share of your account, like 1%.",
+    long: "Every trade risks the same amount, whether the ticker is calm or jumpy.",
+  },
+  maxPositions: {
+    term: "Max positions",
+    short: "The most tickers you'll hold at once.",
+    long: "Caps how spread out, or how concentrated, you are.",
+  },
+  initialCapital: {
+    term: "Starting money",
+    short: "The pretend account balance the test starts with.",
+    long: "It only matters for dollar amounts and whole-share rounding. Percent results barely change with it.",
+  },
+} as const satisfies Record<string, GlossaryEntry>;
+
+export const GLOSSARY_SECTIONS = [
+  { title: "The basics", entries: BASICS_GLOSSARY },
+  { title: "Testing honestly", entries: CONCEPT_GLOSSARY },
+  { title: "Indicators", entries: INDICATOR_GLOSSARY },
+  { title: "Rules and sizing", entries: RULES_GLOSSARY },
+  { title: "Why a trade was sold", entries: EXIT_REASON_GLOSSARY },
+  { title: "Results", entries: METRIC_GLOSSARY },
+] as const;
+
+const ALL_ENTRIES: Record<string, GlossaryEntry> = Object.assign(
+  {},
+  ...GLOSSARY_SECTIONS.map((s) => s.entries),
+);
+
+/** Look up any term by key, e.g. "sma", "sharpe", "trailingStop". */
+export function glossaryEntry(key: string): GlossaryEntry | undefined {
+  return ALL_ENTRIES[key];
+}
+
+/**
+ * A one-line "is this good?" range for each metric, and a rough rating.
+ * The thresholds are rules of thumb for daily-bar strategies, not laws.
+ */
+export const METRIC_RANGES: Record<MetricKey, string> = {
+  totalReturn: "Compare with holding SPY over the same dates.",
+  cagr: "SPY averages roughly 10% a year. Under 5% is weak.",
+  maxDrawdown: "Under 15% is gentle, 20–35% is stock-market-like, over 40% is painful.",
+  longestDrawdownDays: "252 days is a year. Over a year underwater is hard to sit through.",
+  sharpe: "Under 0.5 weak, 0.5–1 ordinary, over 1 good, over 2 suspicious.",
+  sortino: "Read like Sharpe: over 1 is good, under 0.5 is weak.",
+  winRate: "Means little alone: trend strategies often win only 30–45% of trades.",
+  profitFactor: "Under 1 loses money, 1–1.3 thin, 1.5–2 solid, over 3 is likely luck.",
+  avgWin: "Compare with the average loss: you want wins bigger, or more frequent.",
+  avgLoss: "Stops keep this small. Should be smaller than the average win.",
+  exposure: "Lower means less time at risk. Not good or bad by itself.",
+  tradeCount: "Under 10: anecdotes. 30 or more: the numbers start to mean something.",
+};
+
+export type Rating = "good" | "ok" | "bad";
+
+export function rateMetric(key: MetricKey, v: number | null | undefined): Rating | null {
+  if (v == null || !Number.isFinite(v)) return null;
+  switch (key) {
+    case "cagr":
+      return v >= 0.08 ? "good" : v >= 0.03 ? "ok" : "bad";
+    case "totalReturn":
+      return v > 0 ? "ok" : "bad";
+    case "maxDrawdown":
+      return v >= -0.15 ? "good" : v >= -0.35 ? "ok" : "bad";
+    case "longestDrawdownDays":
+      return v <= 126 ? "good" : v <= 252 ? "ok" : "bad";
+    case "sharpe":
+    case "sortino":
+      return v > 2 ? "ok" : v >= 1 ? "good" : v >= 0.5 ? "ok" : "bad";
+    case "profitFactor":
+      return v > 3 ? "ok" : v >= 1.5 ? "good" : v >= 1 ? "ok" : "bad";
+    case "tradeCount":
+      return v >= 30 ? "good" : v >= 10 ? "ok" : "bad";
+    default:
+      return null;
+  }
+}

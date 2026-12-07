@@ -12,6 +12,8 @@ export interface JobView {
   error: string | null;
   createdAt: string;
   finishedAt: string | null;
+  /** For finished backtest jobs: the run they produced. */
+  runId: string | null;
 }
 
 export function toJobView(job: JobDoc): JobView {
@@ -25,5 +27,9 @@ export function toJobView(job: JobDoc): JobView {
     error: job.error ?? null,
     createdAt: job.createdAt.toISOString(),
     finishedAt: job.finishedAt?.toISOString() ?? null,
+    runId:
+      job.result && typeof job.result === "object" && "runId" in job.result
+        ? String((job.result as { runId: unknown }).runId)
+        : null,
   };
 }

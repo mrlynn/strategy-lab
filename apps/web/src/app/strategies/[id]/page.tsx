@@ -1,0 +1,42 @@
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
+import { getStrategy, isObjectId, listStrategyVersions } from "@strategy-lab/db";
+import { canonicalJson } from "@strategy-lab/engine";
+import { notFound } from "next/navigation";
+import { AppShell } from "@/components/AppShell";
+import { StrategyEditor } from "@/components/editor/StrategyEditor";
+import { BLANK_SPEC } from "@/components/editor/spec-helpers";
+import { loadCoverage } from "@/lib/coverage";
+import { getDb } from "@/lib/db";
+
+export const dynamic = "force-dynamic";
+
+export default async function StrategyPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!isObjectId(id)) notFound();
+  const db = getDb();
+  const [strategy, versions, coverage] = await Promise.all([
+    getStrategy(db, id),
+    listStrategyVersions(db, id),
+    loadCoverage(),
+  ]);
+  if (!strategy) notFound();
+  const latest = versions[0];
+  return (
+    <AppShell>
+      <Stack spacing={3}>
+        <Typography variant="h1">{strategy.name}</Typography>
+        <StrategyEditor
+          strategyId={id}
+          name={strategy.name}
+          description={strategy.description ?? ""}
+          spec={latest?.spec ?? BLANK_SPEC}
+          {...(latest
+            ? { savedCanonical: canonicalJson(latest.spec), latestVersion: latest.version }
+            : {})}
+          coverage={{ first: coverage.first, last: coverage.last }}
+        />
+      </Stack>
+    </AppShell>
+  );
+}

@@ -25,7 +25,10 @@ const INDEXES: Record<string, IndexDef[]> = {
       options: { unique: true, partialFilterExpression: { dedupeKey: { $type: "string" } } },
     },
   ],
-  [COLLECTIONS.backtestRuns]: [{ key: { strategyId: 1, createdAt: -1 } }],
+  [COLLECTIONS.backtestRuns]: [
+    { key: { strategyId: 1, createdAt: -1 } },
+    { key: { createdAt: -1 } },
+  ],
   [COLLECTIONS.trades]: [{ key: { runId: 1, "entry.date": 1 } }],
 };
 

@@ -77,7 +77,22 @@ Optional second opinion: a free Tiingo account (<https://www.tiingo.com>) gives 
 profit use raw prices, the dollars you'd really have paid. Bars are never overwritten, and every run
 records a data snapshot time, so rerunning an old backtest gives the same trades.
 
-## Running a backtest
+## Using the app (Milestone 2)
+
+- **Strategies**: start from one of five ready-made examples (each explains its idea and what to
+  look for), or a blank strategy. Edit the rules in the **Rule builder** or the raw **JSON** tab;
+  the right-hand panel keeps a plain-English summary and any problems up to date.
+- **Save and run backtest** saves the rules as a new numbered version (only if they changed) and
+  queues a job; the worker runs it and the page follows its progress, then opens the result.
+  Without a replica set (local MongoDB) the worker polls every 5 seconds, so a run can take a few
+  seconds to start.
+- **Result page**: the verdict first, then every metric for the training and test periods next to
+  holding SPY, each with a one-line meaning and a rough "what's good" range; account value and
+  drawdown charts; a month-by-month table; and every trade with the reason it was bought and sold.
+- **Backtests** lists every run; **Glossary** has every term. Hover any dotted-underlined word for
+  its explanation.
+
+## Running a backtest from the command line
 
 ```sh
 npm run backtest                         # 20/50-day moving average crossover on SPY
