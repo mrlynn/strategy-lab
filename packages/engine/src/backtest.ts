@@ -1,6 +1,7 @@
 import type {
   BacktestResult,
   Condition,
+  EndState,
   EquityPoint,
   ExitReason,
   Fill,
@@ -34,6 +35,13 @@ export interface BacktestInput {
   outOfSampleStart?: string;
   /** Called now and then with 0..100. */
   onProgress?: (percent: number) => void;
+  /**
+   * Forward mode, for daily signals and paper portfolios: the rules also run
+   * at the last close, and the result's endState lists the orders for the
+   * next open (instead of noting them as never filled), the positions held,
+   * and why each other symbol isn't a buy.
+   */
+  forward?: boolean;
 }
 
 interface SymbolState {
@@ -168,6 +176,7 @@ export function runBacktest(input: BacktestInput): BacktestResult {
   let cash = spec.portfolio.initialCapital;
   const positions = new Map<string, Position>();
   let pending: Order[] = [];
+  const waiting = new Map<string, EndState["waiting"][number]>();
   const trades: TradeRecord[] = [];
   const equity: EquityPoint[] = [];
 
@@ -477,7 +486,8 @@ export function runBacktest(input: BacktestInput): BacktestResult {
     equity.push({ date, equity: value, cash, positions: positions.size, benchmark: benchValue });
 
     // 6. Entry rules on flat symbols. Orders fill at the next open.
-    if (t === calendar.length - 1) break;
+    const lastDay = t === calendar.length - 1;
+    if (lastDay && !input.forward) break;
     const candidates: {
       symbol: string;
       rankValue: number | undefined;
@@ -487,9 +497,34 @@ export function runBacktest(input: BacktestInput): BacktestResult {
     }[] = [];
     for (const [sym, st] of states) {
       const i = st.index.get(date);
-      if (i === undefined || positions.has(sym) || exitedToday.has(sym)) continue;
+      if (positions.has(sym)) continue;
+      if (i === undefined || exitedToday.has(sym)) {
+        if (lastDay)
+          waiting.set(sym, {
+            symbol: sym,
+            blockedBy: [],
+            ...(i === undefined ? { noData: true } : { justSold: true }),
+          });
+        continue;
+      }
       const view = new BarView(st.series, st.ind, spec, params, i);
-      if (!spec.rules.entry.every((r: Condition) => view.test(r) === true)) continue;
+      if (!spec.rules.entry.every((r: Condition) => view.test(r) === true)) {
+        if (lastDay)
+          waiting.set(sym, {
+            symbol: sym,
+            lastDate: date,
+            lastClose: st.series.raw.c[i]!,
+            blockedBy: spec.rules.entry
+              .map((r) => ({ r, ok: view.test(r) }))
+              .filter((x) => x.ok !== true)
+              .map(
+                (x) =>
+                  describeCondition(x.r, spec, params) +
+                  (x.ok === undefined ? " (not enough history yet)" : ""),
+              ),
+          });
+        continue;
+      }
       const rankValue = spec.portfolio.rankBy ? view.value(spec.portfolio.rankBy.value) : undefined;
       candidates.push({ symbol: sym, rankValue, view, st, i });
     }
@@ -512,6 +547,14 @@ export function runBacktest(input: BacktestInput): BacktestResult {
     let rank = 0;
     for (const c of candidates) {
       if (slots <= 0) {
+        if (lastDay)
+          waiting.set(c.symbol, {
+            symbol: c.symbol,
+            lastDate: date,
+            lastClose: c.st.series.raw.c[c.i]!,
+            blockedBy: [],
+            noRoom: true,
+          });
         notes.push({
           date,
           symbol: c.symbol,
@@ -569,7 +612,10 @@ export function runBacktest(input: BacktestInput): BacktestResult {
 
   // End of data: unfilled orders are cancelled; open positions are marked, not closed.
   const last = calendar.at(-1)!;
-  for (const o of pending)
+  const endState = input.forward
+    ? buildEndState(last, cash, equity.at(-1)?.equity ?? cash, positions, pending, waiting, states)
+    : undefined;
+  for (const o of input.forward ? [] : pending)
     notes.push({
       date: last,
       symbol: o.symbol,
@@ -632,6 +678,65 @@ export function runBacktest(input: BacktestInput): BacktestResult {
     trades,
     equity,
     notes,
+    ...(endState ? { endState } : {}),
+  };
+}
+
+function buildEndState(
+  asOf: string,
+  cash: number,
+  equity: number,
+  positions: Map<string, Position>,
+  pending: Order[],
+  waiting: Map<string, EndState["waiting"][number]>,
+  states: Map<string, SymbolState>,
+): EndState {
+  const held = [...positions.values()]
+    .sort((a, b) => (a.symbol < b.symbol ? -1 : 1))
+    .map((p) => {
+      const st = states.get(p.symbol)!;
+      // Last day this symbol has a bar (normally asOf).
+      let i = st.index.get(asOf);
+      if (i === undefined) i = st.series.dates.length - 1;
+      const factor = st.series.factor[i]!;
+      const value = p.shares * p.lastRawClose;
+      const pnl = value - p.entryCost + p.dividends;
+      const stops = [
+        p.stopLoss !== undefined ? { level: p.stopLoss, kind: "stopLoss" as const } : null,
+        p.trail !== undefined ? { level: p.trail, kind: "trailingStop" as const } : null,
+      ].filter((x) => x !== null);
+      const nearest = stops.sort((a, b) => b.level - a.level)[0];
+      return {
+        symbol: p.symbol,
+        shares: p.shares,
+        entryDate: p.entry.date,
+        entryPrice: p.entry.price,
+        lastDate: st.series.dates[i]!,
+        lastClose: p.lastRawClose,
+        value,
+        pnl,
+        pnlPct: pnl / p.entryCost,
+        barsHeld: p.barsHeld,
+        ...(nearest ? { stopLevel: nearest.level / factor, stopKind: nearest.kind } : {}),
+      };
+    });
+  return {
+    asOf,
+    cash,
+    equity,
+    positions: held,
+    orders: pending
+      .slice()
+      .sort((a, b) => (a.side === b.side ? a.rank - b.rank : a.side === "sell" ? -1 : 1))
+      .map((o) => ({
+        side: o.side,
+        symbol: o.symbol,
+        signalDate: o.signalDate,
+        shares: o.shares,
+        why: o.why,
+        ...(o.reason ? { reason: o.reason } : {}),
+      })),
+    waiting: [...waiting.values()].sort((a, b) => (a.symbol < b.symbol ? -1 : 1)),
   };
 }
 

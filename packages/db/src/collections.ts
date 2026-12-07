@@ -1,6 +1,9 @@
 import type { Db, ObjectId } from "mongodb";
 import type {
   BacktestRun,
+  DailySignals,
+  Follow,
+  Pot,
   Job,
   MyStock,
   JobType,
@@ -19,6 +22,9 @@ export const COLLECTIONS = {
   backtestRuns: "backtest_runs",
   trades: "trades",
   myStocks: "my_stocks",
+  follows: "follows",
+  dailySignals: "daily_signals",
+  pots: "pots",
 } as const;
 
 /** A daily bar. Prices are raw (unadjusted); adjustments are applied on read. */
@@ -78,6 +84,24 @@ export type TradeDoc = Omit<Trade, "_id" | "runId"> & { _id?: ObjectId; runId: O
 
 export type MyStockDoc = MyStock & { _id?: ObjectId };
 
+export type FollowDoc = Omit<Follow, "_id" | "strategyId" | "strategyVersionId"> & {
+  _id: ObjectId;
+  strategyId: ObjectId;
+  strategyVersionId: ObjectId;
+};
+
+export type DailySignalsDoc = Omit<
+  DailySignals,
+  "_id" | "followId" | "strategyId" | "strategyVersionId"
+> & {
+  _id?: ObjectId;
+  followId: ObjectId;
+  strategyId: ObjectId;
+  strategyVersionId: ObjectId;
+};
+
+export type PotDoc = Omit<Pot, "_id"> & { _id: ObjectId };
+
 export type JobDoc<T extends JobType = JobType> = Omit<Job<T>, "_id"> & { _id: ObjectId };
 
 export function jobsCollection(db: Db) {
@@ -114,4 +138,16 @@ export function tradesCollection(db: Db) {
 
 export function myStocksCollection(db: Db) {
   return db.collection<MyStockDoc>(COLLECTIONS.myStocks);
+}
+
+export function followsCollection(db: Db) {
+  return db.collection<FollowDoc>(COLLECTIONS.follows);
+}
+
+export function dailySignalsCollection(db: Db) {
+  return db.collection<DailySignalsDoc>(COLLECTIONS.dailySignals);
+}
+
+export function potsCollection(db: Db) {
+  return db.collection<PotDoc>(COLLECTIONS.pots);
 }

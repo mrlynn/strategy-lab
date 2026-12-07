@@ -9,10 +9,18 @@ import Chip from "@mui/material/Chip";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import { getRun, getStrategy, getStrategyVersion, isObjectId, listTrades } from "@strategy-lab/db";
+import {
+  getRun,
+  getStrategy,
+  getStrategyVersion,
+  isFollowed,
+  isObjectId,
+  listTrades,
+} from "@strategy-lab/db";
 import { describeStrategy, drawdownSeries, monthlyReturns } from "@strategy-lab/engine";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
+import { ActionButton } from "@/components/ActionButton";
 import { LinkButton } from "@/components/links";
 import { Term } from "@/components/Term";
 import { MetricsTable } from "@/components/run/MetricsTable";
@@ -23,6 +31,7 @@ import { VerdictBanner } from "@/components/run/Verdict";
 import { getDb } from "@/lib/db";
 import { day, pct } from "@/lib/format";
 import { toTradeItem } from "@/lib/views";
+import { followStrategyVersion } from "@/app/today/actions";
 
 export const dynamic = "force-dynamic";
 
@@ -58,10 +67,11 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
   const db = getDb();
   const run = await getRun(db, id);
   if (!run) notFound();
-  const [strategy, version, tradeDocs] = await Promise.all([
+  const [strategy, version, tradeDocs, followed] = await Promise.all([
     getStrategy(db, run.strategyId),
     getStrategyVersion(db, run.strategyVersionId),
     listTrades(db, run._id),
+    isFollowed(db, run.strategyVersionId),
   ]);
   const trades = tradeDocs.map(toTradeItem);
   const equity = run.equity ?? [];
@@ -113,15 +123,28 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
               {day(run.snapshotAsOf)}. Run {day(run.createdAt.toISOString())}.
             </Typography>
           </Box>
-          {strategy && (
-            <LinkButton
-              variant="outlined"
-
-              href={`/strategies/${strategy._id.toHexString()}`}
-            >
-              Edit rules and rerun
-            </LinkButton>
-          )}
+          <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
+            {version &&
+              (followed ? (
+                <LinkButton variant="outlined" href="/today">
+                  Followed on Today
+                </LinkButton>
+              ) : (
+                <ActionButton
+                  variant="contained"
+                  action={followStrategyVersion.bind(null, run.strategyVersionId.toHexString())}
+                  pendingLabel="Adding…"
+                  doneLabel="Followed on Today"
+                >
+                  Follow on Today page
+                </ActionButton>
+              ))}
+            {strategy && (
+              <LinkButton variant="outlined" href={`/strategies/${strategy._id.toHexString()}`}>
+                Edit rules and rerun
+              </LinkButton>
+            )}
+          </Stack>
         </Stack>
 
         {run.verdict && <VerdictBanner verdict={run.verdict} />}

@@ -17,7 +17,9 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
             Strategy Lab
           </Typography>
           <NavButton href="/">Dashboard</NavButton>
+          <NavButton href="/today">Today</NavButton>
           <NavButton href="/stocks">My stocks</NavButton>
+          <NavButton href="/pots">Play money</NavButton>
           <NavButton href="/strategies">Strategies</NavButton>
           <NavButton href="/runs">Backtests</NavButton>
           <NavButton href="/glossary">Glossary</NavButton>

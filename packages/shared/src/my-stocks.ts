@@ -24,6 +24,8 @@ export interface MyStock {
   firstDate?: string;
   lastDate?: string;
   bars?: number;
+  /** A long-term holding: daily rule signals for it are shown as information only. */
+  longTerm?: boolean;
 }
 
 /**

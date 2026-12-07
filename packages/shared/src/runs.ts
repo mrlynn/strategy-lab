@@ -106,6 +106,8 @@ export interface BacktestResult {
   trades: TradeRecord[];
   equity: EquityPoint[];
   notes: RunNote[];
+  /** Only in forward mode: positions, tomorrow's orders and waiting symbols after the last close. */
+  endState?: EndState;
 }
 
 /** Stored in backtest_runs. Trades go to the trades collection. */
@@ -132,3 +134,58 @@ export interface BacktestRun {
 }
 
 export type Trade = TradeRecord & { _id: string; runId: string };
+
+// ---------- Forward mode: where the rules stand after the last close ----------
+
+/** An order the rules decided at the last close, to fill at the next open. */
+export interface NextOrder {
+  side: "buy" | "sell";
+  symbol: string;
+  signalDate: string;
+  shares: number;
+  why: string;
+  reason?: ExitReason;
+}
+
+/** A position the rules would hold right now. Prices are raw (as traded). */
+export interface HeldPosition {
+  symbol: string;
+  shares: number;
+  entryDate: string;
+  entryPrice: number;
+  lastDate: string;
+  lastClose: number;
+  value: number;
+  /** Dollars and fraction, after costs, including dividends. */
+  pnl: number;
+  pnlPct: number;
+  barsHeld: number;
+  /** The nearest protective stop, raw price, if the strategy has one. */
+  stopLevel?: number;
+  stopKind?: "stopLoss" | "trailingStop";
+}
+
+/** A symbol the rules don't own and don't want to buy, and why not. */
+export interface WaitingSymbol {
+  symbol: string;
+  lastDate?: string;
+  lastClose?: number;
+  /** Plain-English entry conditions that weren't true at the last close. */
+  blockedBy: string[];
+  /** It passed every entry condition but there was no free slot. */
+  noRoom?: boolean;
+  /** Sold today, so the rules don't buy it back on the same day. */
+  justSold?: boolean;
+  /** No price for it on the last day. */
+  noData?: boolean;
+}
+
+export interface EndState {
+  /** Last trading day in the data: the close the rules last looked at. */
+  asOf: string;
+  cash: number;
+  equity: number;
+  positions: HeldPosition[];
+  orders: NextOrder[];
+  waiting: WaitingSymbol[];
+}
