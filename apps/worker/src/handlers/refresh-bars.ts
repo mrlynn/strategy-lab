@@ -3,6 +3,13 @@ import { getWorkerEnv } from "../env";
 import { refreshUniverse } from "../services";
 import type { JobHandler } from "./types";
 
+/** The Monday of the week a date falls in, YYYY-MM-DD. */
+export function weekOf(date: string): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+}
+
 /**
  * Nightly (and on-demand) download of new daily bars, splits and dividends.
  * A scheduled refresh then queues the daily update (Today page and pots).
@@ -16,6 +23,19 @@ export const refreshBars: JobHandler<"refresh-bars"> = async (job, ctx) => {
       "daily-update",
       { tradingDate: job.payload.tradingDate },
       { dedupeKey: `daily-update:${job.payload.tradingDate}` },
+    );
+    // The screener's numbers (and S&P 500 prices, once switched on), then a weekly ticker list.
+    await enqueueJob(
+      ctx.db,
+      "refresh-screener",
+      { tradingDate: job.payload.tradingDate },
+      { dedupeKey: `refresh-screener:${job.payload.tradingDate}`, maxAttempts: 2 },
+    );
+    await enqueueJob(
+      ctx.db,
+      "refresh-symbols",
+      {},
+      { dedupeKey: `refresh-symbols:${weekOf(job.payload.tradingDate)}`, maxAttempts: 2 },
     );
   };
   if (!env.alpaca) {

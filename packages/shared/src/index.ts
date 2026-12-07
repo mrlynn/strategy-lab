@@ -6,3 +6,4 @@ export * from "./glossary";
 export * from "./my-stocks";
 export * from "./daily";
 export * from "./onboarding";
+export * from "./research";

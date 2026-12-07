@@ -127,6 +127,15 @@ stocks appear first in the ticker picker, with "Add all my stocks" and "Only my 
 One stock's history is a small sample, so treat single-stock results as anecdotes, and the lab
 reports what rules would have done; it doesn't recommend trades.
 
+## Research
+
+**Research** (top bar) has a search box for any US stock or fund, by ticker or company name, and a screener over the S&P 500.
+
+- **Search** uses a list of every active US ticker that the worker downloads from Alpaca once a week (job `refresh-symbols`, also queued the first time you search). Until it arrives, search covers the S&P 500.
+- **A stock's page** (`/stocks/AAPL`) works for any ticker, on My stocks or not. The first visit queues a `look-up-stock` job that downloads its prices and, if `TIINGO_API_TOKEN` is set, a short company description. It shows key facts (sector, headquarters, founded, S&P 500 membership from the bundled list), the past year in plain numbers (1-year change vs SPY, trend, 1-year range, volatility, beta, worst drop, steadiness, daily trading volume), the price chart and the comparison chart. "Add to My stocks" puts it on your list.
+- **The screener** ("Ideas to explore") needs prices for all S&P 500 members. "Set up the screener" downloads them once (about 5 to 15 minutes on the free plan); after that, every evening refresh queues `refresh-screener`, which tops them up and recomputes the numbers in `stock_stats`. Presets: steady climbers, near a 1-year high, dip in an uptrend, calm movers, beat the S&P 500 last year, big drops. Each says what it checks and the catch. They describe the past; none is a recommendation.
+- The S&P 500 list lives in `packages/shared/src/sp500.ts`. Refresh it now and then with `npm run data:sp500` (public-domain list from github.com/datasets/s-and-p-500-companies). It is today's membership, so screens over past years carry survivorship bias.
+
 ## Running a backtest from the command line
 
 ```sh

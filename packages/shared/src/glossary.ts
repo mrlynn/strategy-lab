@@ -397,6 +397,64 @@ export const RULES_GLOSSARY = {
   },
 } as const satisfies Record<string, GlossaryEntry>;
 
+export const RESEARCH_GLOSSARY = {
+  sp500: {
+    term: "S&P 500",
+    short: "A list of about 500 of the biggest US companies, picked by a committee.",
+    long: "When people say 'the market went up 1% today' they usually mean the S&P 500. SPY is a fund that holds all of them, so its price tracks the index. It's the usual yardstick: if a stock or a rule can't beat simply holding SPY, it needs another reason to exist.",
+  },
+  sector: {
+    term: "Sector",
+    short: "The broad kind of business a company is in, such as Technology or Health Care.",
+    long: "The S&P 500 sorts companies into 11 sectors (the official name is GICS). Stocks in the same sector often move together, because the same news affects them: oil prices for Energy, interest rates for Financials and Utilities.",
+  },
+  week52High: {
+    term: "1-year high (52-week high)",
+    short: "The highest closing price over the past year.",
+    long: "'12% below its 1-year high' means the price would have to rise about 14% to get back there. Near the high often means investors have been keen lately; far below it means something went wrong or the mood soured. This app uses closing prices adjusted for splits and dividends, so the numbers can differ a little from a quote site.",
+  },
+  volatility: {
+    term: "Volatility",
+    short: "How much the price usually swings, as a yearly percentage.",
+    long: "Worked out from a year of daily moves. Divide by about 16 to get a typical day: 32% volatility means a typical day moves around 2% up or down. Higher volatility means a bumpier ride and bigger possible drops, in both directions.",
+    goodBad:
+      "The whole S&P 500 is usually 12 to 20%. Many big, steady companies are 15 to 25%; 35% or more is bumpy; over 50% is wild.",
+  },
+  beta: {
+    term: "Beta",
+    short: "How much a stock tends to move when the whole market (S&P 500) moves.",
+    long: "Beta 1.5 means that on days the S&P 500 rose 1%, this stock rose about 1.5% on average, and fell about 1.5% on its 1% down days. Beta 0.5 means it moved about half as much. It describes the past year only and is an average: on any single day the stock can do something completely different.",
+    goodBad:
+      "Around 1 moves with the market. Under 0.8 is calmer than the market; over 1.3 amplifies it.",
+  },
+  steadiness: {
+    term: "Steadiness",
+    short: "From 0 to 1: how close the past year's prices were to a straight line.",
+    long: "The app draws the best straight line through a year of prices (on a percentage scale) and measures how well it fits. 0.9 means the price mostly marched in one direction; 0.2 means it wandered up and down. It says nothing about the direction by itself, so read it next to the 1-year change.",
+  },
+  trend200: {
+    term: "Trend (200-day average)",
+    short:
+      "Whether the price is above or below its average of the last 200 trading days, and which way that average is heading.",
+    long: "The 200-day average (about 10 months) smooths out the daily noise. Above a rising average is the usual meaning of 'in an uptrend'; below a falling one is a downtrend. It looks backwards: trends can end at any time.",
+  },
+  dollarVolume: {
+    term: "Daily trading volume",
+    short: "Roughly how many dollars' worth of the stock change hands on a typical day.",
+    long: "Shares traded times the price, averaged over three months. Big numbers mean it's easy to buy or sell at a fair price. Under about $5 million a day, the gap between buying and selling prices can be wide, and the costs a backtest assumes may be too low.",
+  },
+  screener: {
+    term: "Screener",
+    short: "A filter that lists the stocks matching some conditions you pick.",
+    long: "'Within 3% of its 1-year high' or 'calmer than average' are screens. A screen is a way to find stocks worth reading about, not a recommendation: matching says what has happened, not what will. Test any idea from a screen with a rule and a backtest before trusting it.",
+  },
+  pullback: {
+    term: "Pullback (dip)",
+    short: "A drop of roughly 5 to 20% in a stock that has been rising for a while.",
+    long: "Some investors look for pullbacks as a chance to buy something they like at a lower price. The risk: you only know afterwards whether it was a pause in a rise or the start of a long fall.",
+  },
+} as const satisfies Record<string, GlossaryEntry>;
+
 export const GLOSSARY_SECTIONS = [
   { title: "The basics", entries: BASICS_GLOSSARY },
   { title: "Testing honestly", entries: CONCEPT_GLOSSARY },
@@ -404,6 +462,7 @@ export const GLOSSARY_SECTIONS = [
   { title: "Rules and sizing", entries: RULES_GLOSSARY },
   { title: "Why a trade was sold", entries: EXIT_REASON_GLOSSARY },
   { title: "Results", entries: METRIC_GLOSSARY },
+  { title: "Researching stocks", entries: RESEARCH_GLOSSARY },
 ] as const;
 
 const ALL_ENTRIES: Record<string, GlossaryEntry> = Object.assign(

@@ -2,6 +2,7 @@
 
 import {
   addMyStocks,
+  dataCoverage,
   enqueueJob,
   getMyStock,
   removeMyStock,
@@ -59,22 +60,26 @@ export async function tryRuleOnStock(ruleId: string, symbol: string): Promise<Tr
   const rule = STOCK_RULES.find((r) => r.id === ruleId);
   if (!rule) return { ok: false, error: "Unknown rule." };
   const db = getDb();
+  // Any stock with stored prices works, on My stocks or just looked up.
   const stock = await getMyStock(db, symbol);
-  if (!stock || stock.status !== "ready" || !stock.firstDate || !stock.lastDate)
-    return { ok: false, error: `${symbol}'s prices aren't downloaded yet.` };
-  const name = `${rule.name} on ${stock.symbol}`;
+  const cov =
+    stock?.status === "ready" && stock.firstDate && stock.lastDate
+      ? { symbol: stock.symbol, first: stock.firstDate, last: stock.lastDate }
+      : (await dataCoverage(db, [symbol.toUpperCase()]))[0];
+  if (!cov) return { ok: false, error: `${symbol}'s prices aren't downloaded yet.` };
+  const name = `${rule.name} on ${cov.symbol}`;
   try {
     const saved = await saveStrategyVersion(db, {
       name,
       description: rule.tagline,
-      spec: rule.spec(stock.symbol),
+      spec: rule.spec(cov.symbol),
     });
     const { id } = await enqueueJob(
       db,
       "backtest",
       {
         strategyVersionId: saved.versionId.toHexString(),
-        range: { start: stock.firstDate, end: stock.lastDate },
+        range: { start: cov.first, end: cov.last },
       },
       { maxAttempts: 1 },
     );
@@ -84,4 +89,12 @@ export async function tryRuleOnStock(ruleId: string, symbol: string): Promise<Tr
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
+}
+
+/** Asks the worker to fetch a ticker's prices and facts again (e.g. after a failed lookup). */
+export async function lookUpAgain(symbol: string): Promise<void> {
+  await requireSession();
+  const s = symbol.toUpperCase();
+  await enqueueJob(getDb(), "look-up-stock", { symbol: s }, { maxAttempts: 1 });
+  revalidatePath(`/stocks/${encodeURIComponent(s)}`);
 }

@@ -37,6 +37,9 @@ const INDEXES: Record<string, IndexDef[]> = {
     { key: { asOf: -1 } },
   ],
   [COLLECTIONS.pots]: [{ key: { status: 1, createdAt: -1 } }],
+  [COLLECTIONS.symbolDirectory]: [{ key: { symbol: 1 }, options: { unique: true } }],
+  [COLLECTIONS.stockStats]: [{ key: { symbol: 1 }, options: { unique: true } }],
+  [COLLECTIONS.stockProfiles]: [{ key: { symbol: 1 }, options: { unique: true } }],
 };
 
 export interface SetupReport {

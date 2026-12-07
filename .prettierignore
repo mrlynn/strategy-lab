@@ -2,3 +2,4 @@ node_modules
 .next
 dist
 package-lock.json
+packages/shared/src/sp500.ts

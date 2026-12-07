@@ -100,6 +100,18 @@ export class AlpacaClient {
     );
   }
 
+  /**
+   * Every active US stock and fund Alpaca lists (about 12,000), for the search box.
+   * One request; the endpoint isn't paginated.
+   */
+  async assets(): Promise<AlpacaAsset[]> {
+    return (await this.get<AlpacaAsset[]>(
+      "/v2/assets",
+      { status: "active", asset_class: "us_equity" },
+      TRADING_BASE,
+    ))!;
+  }
+
   /** Raw (unadjusted) daily bars for several symbols, following pagination. */
   async dailyBars(
     symbols: readonly string[],

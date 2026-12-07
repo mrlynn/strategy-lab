@@ -10,18 +10,31 @@ import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
+import Box from "@mui/material/Box";
+import Chip from "@mui/material/Chip";
+import LinearProgress from "@mui/material/LinearProgress";
 import {
   backtestRunsCollection,
+  enqueueJob,
   getMyStock,
+  getStockProfile,
+  getSymbolInfo,
+  jobsCollection,
   listStrategies,
   readyMyStockSymbols,
 } from "@strategy-lab/db";
-import { STOCK_RULES, bbands, rsi, sma } from "@strategy-lab/engine";
+import { STOCK_RULES, bbands, computeStockStats, rsi, sma } from "@strategy-lab/engine";
+import { parseTickers, sp500Member } from "@strategy-lab/shared";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { LinkButton, TextLink } from "@/components/links";
 import { StockExplorer, type ExplorerData } from "@/components/stocks/StockExplorer";
 import { TryRuleButton } from "@/components/stocks/TryRuleButton";
+import { AutoRefresh } from "@/components/run/AutoRefresh";
+import { AddToMyStocksButton } from "@/components/research/AddToMyStocksButton";
+import { LookUpAgainButton } from "@/components/research/LookUpAgainButton";
+import { KeyFacts, PastYear } from "@/components/research/StockFacts";
+import { StockSearch } from "@/components/research/StockSearch";
 import { Term } from "@/components/Term";
 import { getDb } from "@/lib/db";
 import { COMPARE_FUNDS, alignCloses, loadAdjusted, round2, round2OrNull } from "@/lib/prices";
@@ -82,15 +95,90 @@ function holdingStats(dates: string[], adj: number[], raw: number[], avg: (numbe
   return stats;
 }
 
+const todayUtc = () => new Date().toISOString().slice(0, 10);
+const daysBetween = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 86_400_000;
+
+/** Shown while the worker fetches a ticker nobody has looked at before. */
+async function LookUpView({ symbol }: { symbol: string }) {
+  const db = getDb();
+  const [profile, job] = await Promise.all([
+    getStockProfile(db, symbol),
+    jobsCollection(db).findOne(
+      { type: "look-up-stock", "payload.symbol": symbol },
+      { sort: { createdAt: -1 } },
+    ),
+  ]);
+  if (!job && !profile?.notFound)
+    await enqueueJob(
+      db,
+      "look-up-stock",
+      { symbol },
+      { dedupeKey: `look-up:${symbol}:${todayUtc()}`, maxAttempts: 1 },
+    );
+  const working =
+    !profile?.notFound && (!job || job.status === "queued" || job.status === "running");
+  return (
+    <AppShell>
+      <AutoRefresh active={working} />
+      <Stack spacing={3} sx={{ maxWidth: 720 }}>
+        <Typography variant="h1">{symbol}</Typography>
+        {profile?.notFound ? (
+          <>
+            <Alert severity="warning">
+              Couldn&apos;t find {symbol}. {profile.error}
+            </Alert>
+            <StockSearch autoFocus />
+          </>
+        ) : working ? (
+          <Card>
+            <CardContent>
+              <Typography variant="h2" gutterBottom>
+                Getting {symbol}&apos;s prices
+              </Typography>
+              <Typography color="text.secondary" sx={{ mb: 2 }}>
+                The first look at a stock downloads its daily prices back to 2016. It usually takes
+                under a minute; this page fills in by itself.
+                {job?.status === "queued" && " Waiting for the worker (is npm run dev running?)."}
+              </Typography>
+              <LinearProgress
+                variant={job?.progress ? "determinate" : "indeterminate"}
+                value={job?.progress?.percent ?? 0}
+              />
+              {job?.progress?.message && (
+                <Typography variant="caption" color="text.secondary">
+                  {job.progress.message}
+                </Typography>
+              )}
+            </CardContent>
+          </Card>
+        ) : (
+          <>
+            <Alert severity="error">
+              Couldn&apos;t get {symbol}&apos;s prices.{" "}
+              {job?.error ?? profile?.error ?? "Alpaca returned no daily prices for it."}
+            </Alert>
+            <Box>
+              <LookUpAgainButton symbol={symbol} />
+            </Box>
+          </>
+        )}
+      </Stack>
+    </AppShell>
+  );
+}
+
 export default async function StockPage({ params }: { params: Promise<{ symbol: string }> }) {
-  const symbol = decodeURIComponent((await params).symbol).toUpperCase();
+  const raw = decodeURIComponent((await params).symbol);
+  const parsed = parseTickers(raw).symbols;
+  if (parsed.length !== 1) notFound();
+  const symbol = parsed[0]!;
   const db = getDb();
   const stock = await getMyStock(db, symbol);
-  if (!stock) notFound();
 
-  if (stock.status !== "ready") {
+  if (stock && (stock.status === "checking" || stock.status === "downloading")) {
     return (
       <AppShell>
+        <AutoRefresh active />
         <Stack spacing={2}>
           <Typography variant="h1">{symbol}</Typography>
           <Alert severity="info">
@@ -103,7 +191,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
   }
 
   const others = (await readyMyStockSymbols(db)).filter((s) => s !== symbol);
-  const [adjusted, strategies, runs] = await Promise.all([
+  const [adjusted, strategies, runs, profile, dirInfo] = await Promise.all([
     loadAdjusted([symbol, ...COMPARE_FUNDS.map((f) => f.symbol), ...others]),
     listStrategies(db),
     backtestRunsCollection(db)
@@ -114,9 +202,26 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
       .sort({ createdAt: -1 })
       .limit(20)
       .toArray(),
+    getStockProfile(db, symbol),
+    getSymbolInfo(db, symbol),
   ]);
   const series = adjusted.get(symbol);
-  if (!series) notFound();
+  if (!series) return <LookUpView symbol={symbol} />;
+
+  // Tickers outside the evening refresh get topped up when someone looks at them.
+  const onList = stock?.status === "ready";
+  if (!onList && daysBetween(series.dates.at(-1)!, todayUtc()) > 4)
+    await enqueueJob(
+      db,
+      "look-up-stock",
+      { symbol },
+      { dedupeKey: `look-up:${symbol}:${todayUtc()}`, maxAttempts: 1 },
+    );
+
+  const member = sp500Member(symbol);
+  const name = stock?.name ?? profile?.name ?? dirInfo?.name ?? member?.name;
+  const exchange = stock?.exchange ?? profile?.exchange ?? dirInfo?.exchange;
+  const research = computeStockStats(series, adjusted.get("SPY"));
   const closes = series.adj.c;
   const avg = sma(closes, 200);
   const stats = holdingStats(series.dates, closes, series.raw.c, avg);
@@ -142,14 +247,45 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
   return (
     <AppShell>
       <Stack spacing={3}>
-        <div>
-          <Typography variant="h1">{symbol}</Typography>
-          <Typography color="text.secondary">
-            {stock.name}
-            {stock.exchange ? ` · ${stock.exchange}` : ""} · last close {money(stats.lastClose)} on{" "}
-            {day(stats.last)}
+        <Stack direction="row" sx={{ alignItems: "flex-start", gap: 2, flexWrap: "wrap" }}>
+          <Box sx={{ flexGrow: 1 }}>
+            <Typography variant="h1">{symbol}</Typography>
+            <Typography color="text.secondary">
+              {name ?? symbol}
+              {exchange ? ` · ${exchange}` : ""} · last close {money(stats.lastClose)} on{" "}
+              {day(stats.last)}
+            </Typography>
+            <Stack direction="row" sx={{ gap: 1, mt: 1, flexWrap: "wrap" }}>
+              {member && <Chip size="small" label="S&P 500" />}
+              {member && <Chip size="small" variant="outlined" label={member.sector} />}
+            </Stack>
+          </Box>
+          <AddToMyStocksButton symbol={symbol} onList={Boolean(stock)} />
+        </Stack>
+
+        {!stock && (
+          <Typography variant="body2" color="text.secondary">
+            Research only: nothing here is a recommendation. Add it to My stocks to get its daily
+            rule signals on the Today page and keep its prices fresh every evening.
           </Typography>
-        </div>
+        )}
+
+        {research && (
+          <Grid container spacing={2}>
+            <Grid size={{ xs: 12, md: 4 }}>
+              <KeyFacts
+                member={member}
+                {...(name ? { name } : {})}
+                {...(exchange ? { exchange } : {})}
+                {...(profile?.description ? { description: profile.description } : {})}
+                firstDate={series.dates[0]!}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, md: 8 }}>
+              <PastYear s={research} symbol={symbol} />
+            </Grid>
+          </Grid>
+        )}
 
         <Card>
           <CardContent>
