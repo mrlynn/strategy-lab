@@ -13,6 +13,12 @@ import { NavButton } from "./NavButton";
 import { StockSearch } from "./research/StockSearch";
 
 const EXPLORE: ExploreItem[] = [
+  { href: "/watchlist", label: "Watchlist", hint: "Your price alerts and chart notes" },
+  {
+    href: "/compare",
+    label: "Compare stocks",
+    hint: "Any tickers side by side: growth, risk, how they move together",
+  },
   { href: "/lab", label: "Backtest lab", hint: "Test rules against years of past prices" },
   { href: "/strategies", label: "Strategies", hint: "Ready-made examples and the rule editor" },
   { href: "/runs", label: "Past tests", hint: "Every backtest you've run" },

@@ -10,7 +10,13 @@ import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
-import { jobsCollection, latestDailySignals, listPots, listStrategies } from "@strategy-lab/db";
+import {
+  jobsCollection,
+  latestDailySignals,
+  listPots,
+  listStrategies,
+  unseenTriggeredAlerts,
+} from "@strategy-lab/db";
 import type { SignalRow } from "@strategy-lab/shared";
 import { ActionButton } from "@/components/ActionButton";
 import { AppShell } from "@/components/AppShell";
@@ -23,6 +29,7 @@ import { SignalChip, TRUST_LOOK } from "@/components/today/SignalChip";
 import { getDb } from "@/lib/db";
 import { day, money, pct, signedPct } from "@/lib/format";
 import { unfollowRule, updateNow } from "./actions";
+import { dismissAlerts } from "@/app/stocks/watch-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +37,7 @@ const ORDER = { sell: 0, buy: 1, hold: 2, wait: 3 } as const;
 
 export default async function TodayPage() {
   const db = getDb();
-  const [readings, strategies, pots, busy] = await Promise.all([
+  const [readings, strategies, pots, busy, fired] = await Promise.all([
     latestDailySignals(db),
     listStrategies(db),
     listPots(db),
@@ -38,6 +45,7 @@ export default async function TodayPage() {
       type: "daily-update",
       status: { $in: ["queued", "running"] },
     }),
+    unseenTriggeredAlerts(db),
   ]);
   const followedIds = new Set(readings.map((r) => r.follow.strategyId.toHexString()));
   const pickable = strategies
@@ -89,6 +97,28 @@ export default async function TodayPage() {
             {busy > 0 ? "Updating…" : "Update now"}
           </ActionButton>
         </Stack>
+
+        {fired.length > 0 && (
+          <Alert
+            severity="warning"
+            action={
+              <ActionButton color="inherit" size="small" action={dismissAlerts}>
+                Got it
+              </ActionButton>
+            }
+          >
+            <b>Price alerts hit:</b>{" "}
+            {fired.map((a, i) => (
+              <span key={a._id.toHexString()}>
+                {i > 0 && "; "}
+                <TextLink href={`/stocks/${a.symbol}`}>{a.symbol}</TextLink> closed {a.direction}{" "}
+                {money(a.price)} on {day(a.triggeredDate)} ({money(a.triggeredClose)})
+                {a.note ? ` — ${a.note}` : ""}
+              </span>
+            ))}{" "}
+            · See all on the <TextLink href="/watchlist">Watchlist</TextLink>.
+          </Alert>
+        )}
 
         <PageExplainer>
           each evening the lab checks the rules you follow against the newest prices and writes down

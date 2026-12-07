@@ -1,5 +1,6 @@
 import type { Db } from "mongodb";
 import {
+  checkAlerts,
   getStrategyVersion,
   listFollows,
   listPots,
@@ -205,6 +206,8 @@ export async function computePot(
 export interface DailyUpdateReport {
   follows: { name: string; asOf?: string; error?: string }[];
   pots: { name: string; asOf?: string; error?: string }[];
+  /** Price alerts set off by the latest closes. */
+  alerts?: { symbol: string; direction: string; price: number; date?: string }[];
 }
 
 /** Refreshes the Today page and every active pot. One failure doesn't stop the rest. */
@@ -249,6 +252,14 @@ export async function dailyUpdate(
       report.pots.push({ name: p.name, error: message });
     }
   }
+  const fired = await checkAlerts(db, now);
+  if (fired.length)
+    report.alerts = fired.map((a) => ({
+      symbol: a.symbol,
+      direction: a.direction,
+      price: a.price,
+      ...(a.triggeredDate ? { date: a.triggeredDate } : {}),
+    }));
   await opts.onProgress?.(100, `${follows.length} rules, ${pots.length} pots updated`);
   return report;
 }
