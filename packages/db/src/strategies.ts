@@ -27,7 +27,14 @@ export interface SaveResult {
  */
 export async function saveStrategyVersion(
   db: Db,
-  input: { name: string; description?: string; spec: StrategySpec; changeNote?: string },
+  input: {
+    name: string;
+    description?: string;
+    spec: StrategySpec;
+    changeNote?: string;
+    /** Save into this strategy (renaming it if the name changed) instead of looking it up by name. */
+    strategyId?: ObjectId | string;
+  },
   now: Date = new Date(),
 ): Promise<SaveResult> {
   const check = validateStrategy(input.spec);
@@ -40,7 +47,30 @@ export async function saveStrategyVersion(
   const strategies = strategiesCollection(db);
   const versions = strategyVersionsCollection(db);
 
-  let strategy = await strategies.findOne({ name: input.name });
+  let strategy: StrategyDoc | null;
+  if (input.strategyId) {
+    const id =
+      typeof input.strategyId === "string" ? new ObjectId(input.strategyId) : input.strategyId;
+    strategy = await strategies.findOne({ _id: id });
+    if (!strategy) throw new Error("That strategy no longer exists.");
+    if (
+      strategy.name !== input.name ||
+      (strategy.description ?? "") !== (input.description ?? "")
+    ) {
+      const clash = await strategies.findOne({ name: input.name, _id: { $ne: id } });
+      if (clash)
+        throw new Error(
+          `Another strategy is already called "${input.name}". Pick a different name.`,
+        );
+      await strategies.updateOne(
+        { _id: id },
+        { $set: { name: input.name, description: input.description ?? "", updatedAt: now } },
+      );
+      strategy = { ...strategy, name: input.name, description: input.description ?? "" };
+    }
+  } else {
+    strategy = await strategies.findOne({ name: input.name });
+  }
   if (!strategy) {
     const doc: StrategyDoc = {
       _id: new ObjectId(),

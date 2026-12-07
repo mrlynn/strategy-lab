@@ -6,3 +6,4 @@ export * from "./jobs";
 export * from "./market-data";
 export * from "./strategies";
 export * from "./runs";
+export * from "./views";

@@ -17,6 +17,9 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
             Strategy Lab
           </Typography>
           <NavButton href="/">Dashboard</NavButton>
+          <NavButton href="/strategies">Strategies</NavButton>
+          <NavButton href="/runs">Backtests</NavButton>
+          <NavButton href="/glossary">Glossary</NavButton>
           <NavButton href="/system">System</NavButton>
           <Box sx={{ flexGrow: 1 }} />
           {session?.user && (

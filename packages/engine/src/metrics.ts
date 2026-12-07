@@ -161,6 +161,14 @@ export function judge(m: PeriodMetrics, bench: PeriodMetrics, benchSymbol: strin
       details,
     };
 
+  if (oos && oos.totalReturn <= 0)
+    return {
+      level: "caution",
+      headline:
+        "It lost money in the test period. Smaller drops don't help much if the account doesn't grow.",
+      details,
+    };
+
   const beat =
     oos &&
     bo &&
