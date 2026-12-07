@@ -8,6 +8,7 @@ import Typography from "@mui/material/Typography";
 import { listPots } from "@strategy-lab/db";
 import { AppShell } from "@/components/AppShell";
 import { CardLink, LinkButton } from "@/components/links";
+import { PageExplainer } from "@/components/PageExplainer";
 import { Term } from "@/components/Term";
 import { getDb } from "@/lib/db";
 import { day, money, signedPct } from "@/lib/format";
@@ -36,6 +37,12 @@ export default async function PotsPage() {
             New pot
           </LinkButton>
         </Stack>
+
+        <PageExplainer>
+          each pot is pretend money traded by a rule, side by side with the same money simply left
+          in SPY. If a pot stays ahead of SPY over a few months, that style might be worth a closer
+          look. If not, you found out for free.
+        </PageExplainer>
 
         {pots.length === 0 && (
           <Alert severity="info">

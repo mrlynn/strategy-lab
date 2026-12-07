@@ -1,6 +1,7 @@
 import type { Db, ObjectId } from "mongodb";
 import type {
   BacktestRun,
+  OnboardingFlags,
   DailySignals,
   Follow,
   Pot,
@@ -25,6 +26,7 @@ export const COLLECTIONS = {
   follows: "follows",
   dailySignals: "daily_signals",
   pots: "pots",
+  appState: "app_state",
 } as const;
 
 /** A daily bar. Prices are raw (unadjusted); adjustments are applied on read. */
@@ -150,4 +152,11 @@ export function dailySignalsCollection(db: Db) {
 
 export function potsCollection(db: Db) {
   return db.collection<PotDoc>(COLLECTIONS.pots);
+}
+
+/** Small app-wide settings, one document per concern (e.g. _id "onboarding"). */
+export type AppStateDoc = { _id: string } & OnboardingFlags;
+
+export function appStateCollection(db: Db) {
+  return db.collection<AppStateDoc>(COLLECTIONS.appState);
 }

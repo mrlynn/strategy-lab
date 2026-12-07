@@ -9,3 +9,4 @@ export * from "./runs";
 export * from "./views";
 export * from "./my-stocks";
 export * from "./daily";
+export * from "./onboarding";
