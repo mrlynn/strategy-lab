@@ -97,9 +97,10 @@ export interface DataCoverage {
 }
 
 /** First and last stored day per symbol. */
-export async function dataCoverage(db: Db): Promise<DataCoverage[]> {
+export async function dataCoverage(db: Db, symbols?: readonly string[]): Promise<DataCoverage[]> {
   const rows = await barsCollection(db)
     .aggregate<{ _id: string; first: Date; last: Date; n: number }>([
+      ...(symbols ? [{ $match: { "meta.symbol": { $in: [...symbols] } } }] : []),
       {
         $group: {
           _id: "$meta.symbol",

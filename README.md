@@ -92,6 +92,24 @@ records a data snapshot time, so rerunning an old backtest gives the same trades
 - **Backtests** lists every run; **Glossary** has every term. Hover any dotted-underlined word for
   its explanation.
 
+## My stocks
+
+**My stocks** is where you add the tickers you own or want to study. Type them (`AAPL, MSFT`) and
+press Add. The worker looks each one up with Alpaca (wrong spellings and non-US symbols are marked
+"Not found"), downloads its daily prices from 2016, and from then on the nightly refresh keeps it
+current along with the ETFs. Removing a stock takes it off the list and out of the refresh; its
+stored prices stay so old runs can be rerun.
+
+Each ready stock has its own page: what simply holding it did (total return, return per year, worst
+drop, how far below its high it is now), a price chart with the 200-day average, and three rules to
+try on it with one click: sell after a 15% drop (buy back above the 50-day average), hold only above
+the 200-day average, and buy dips in an uptrend. Each run trades only that stock and is compared
+with holding that same stock. Runs you've tried are listed underneath. In the strategy editor your
+stocks appear first in the ticker picker, with "Add all my stocks" and "Only my stocks" buttons.
+
+One stock's history is a small sample, so treat single-stock results as anecdotes, and the lab
+reports what rules would have done; it doesn't recommend trades.
+
 ## Running a backtest from the command line
 
 ```sh

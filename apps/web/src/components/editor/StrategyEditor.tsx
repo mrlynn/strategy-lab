@@ -24,7 +24,7 @@ import { Term } from "@/components/Term";
 import { MONO_FONT } from "@/fonts";
 import { day } from "@/lib/format";
 import type { JobView } from "@/lib/jobs";
-import { RuleBuilder } from "./RuleBuilder";
+import { RuleBuilder, type MyStockOption } from "./RuleBuilder";
 import { looksLikeSpec } from "./spec-helpers";
 
 export interface EditorProps {
@@ -38,6 +38,8 @@ export interface EditorProps {
   /** Shown above the editor when starting from an example. */
   intro?: { idea: string; watchFor: string; terms: string[] };
   coverage: { first: string | null; last: string | null };
+  /** Downloaded tickers from the My stocks page, offered in the ticker picker. */
+  myStocks?: MyStockOption[];
 }
 
 export function StrategyEditor(props: EditorProps) {
@@ -213,7 +215,9 @@ export function StrategyEditor(props: EditorProps) {
             <Tab value="builder" label="Rule builder" disabled={!!jsonError} />
             <Tab value="json" label="JSON" />
           </Tabs>
-          {tab === "builder" && <RuleBuilder spec={spec} update={update} />}
+          {tab === "builder" && (
+            <RuleBuilder spec={spec} update={update} myStocks={props.myStocks ?? []} />
+          )}
           {tab === "json" && (
             <Stack spacing={1}>
               <Typography variant="body2" color="text.secondary">

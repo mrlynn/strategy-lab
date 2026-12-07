@@ -7,6 +7,7 @@ import { AppShell } from "@/components/AppShell";
 import { StrategyEditor } from "@/components/editor/StrategyEditor";
 import { BLANK_SPEC } from "@/components/editor/spec-helpers";
 import { loadCoverage } from "@/lib/coverage";
+import { loadMyStockOptions } from "@/lib/my-stocks";
 import { getDb } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -15,10 +16,11 @@ export default async function StrategyPage({ params }: { params: Promise<{ id: s
   const { id } = await params;
   if (!isObjectId(id)) notFound();
   const db = getDb();
-  const [strategy, versions, coverage] = await Promise.all([
+  const [strategy, versions, coverage, myStocks] = await Promise.all([
     getStrategy(db, id),
     listStrategyVersions(db, id),
     loadCoverage(),
+    loadMyStockOptions(),
   ]);
   if (!strategy) notFound();
   const latest = versions[0];
@@ -35,6 +37,7 @@ export default async function StrategyPage({ params }: { params: Promise<{ id: s
             ? { savedCanonical: canonicalJson(latest.spec), latestVersion: latest.version }
             : {})}
           coverage={{ first: coverage.first, last: coverage.last }}
+          myStocks={myStocks}
         />
       </Stack>
     </AppShell>

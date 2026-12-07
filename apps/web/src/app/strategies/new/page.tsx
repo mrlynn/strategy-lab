@@ -1,23 +1,39 @@
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { listStrategies } from "@strategy-lab/db";
-import { LEARNING_EXAMPLES } from "@strategy-lab/engine";
+import { LEARNING_EXAMPLES, STOCK_RULES } from "@strategy-lab/engine";
 import { AppShell } from "@/components/AppShell";
 import { StrategyEditor } from "@/components/editor/StrategyEditor";
 import { BLANK_SPEC } from "@/components/editor/spec-helpers";
 import { loadCoverage } from "@/lib/coverage";
 import { getDb } from "@/lib/db";
+import { loadMyStockOptions } from "@/lib/my-stocks";
 
 export const dynamic = "force-dynamic";
 
 export default async function NewStrategyPage({
   searchParams,
 }: {
-  searchParams: Promise<{ example?: string }>;
+  searchParams: Promise<{ example?: string; rule?: string; symbol?: string }>;
 }) {
-  const { example } = await searchParams;
-  const ex = LEARNING_EXAMPLES.find((e) => e.id === example);
-  const [coverage, existing] = await Promise.all([loadCoverage(), listStrategies(getDb())]);
+  const { example, rule, symbol } = await searchParams;
+  // ?rule=trailing-stop&symbol=AAPL comes from a stock's page: one of the single-stock rules.
+  const stockRule = STOCK_RULES.find((r) => r.id === rule);
+  const ticker = symbol && /^[A-Za-z.]{1,8}$/.test(symbol) ? symbol.toUpperCase() : undefined;
+  const fromStock =
+    stockRule && ticker
+      ? {
+          ...stockRule,
+          name: `${stockRule.name} on ${ticker}`,
+          spec: stockRule.spec(ticker),
+        }
+      : undefined;
+  const ex = fromStock ?? LEARNING_EXAMPLES.find((e) => e.id === example);
+  const [coverage, existing, myStocks] = await Promise.all([
+    loadCoverage(),
+    listStrategies(getDb()),
+    loadMyStockOptions(),
+  ]);
   // Example names must be unique as strategy names; number the copy if needed.
   const taken = new Set(existing.map((s) => s.name));
   let name = ex?.name ?? "My strategy";
@@ -38,6 +54,7 @@ export default async function NewStrategyPage({
           description={ex?.tagline ?? ""}
           spec={ex?.spec ?? BLANK_SPEC}
           coverage={{ first: coverage.first, last: coverage.last }}
+          myStocks={myStocks}
           {...(ex ? { intro: { idea: ex.idea, watchFor: ex.watchFor, terms: ex.terms } } : {})}
         />
       </Stack>

@@ -1,6 +1,6 @@
 /** Job documents are the only channel between the web app and the worker. */
 
-export const JOB_TYPES = ["echo", "backtest", "refresh-bars"] as const;
+export const JOB_TYPES = ["echo", "backtest", "refresh-bars", "add-stocks"] as const;
 export type JobType = (typeof JOB_TYPES)[number];
 
 export const JOB_STATUSES = ["queued", "running", "complete", "failed"] as const;
@@ -39,10 +39,16 @@ export interface RefreshBarsPayload {
   from?: string;
 }
 
+/** Check tickers typed on the My stocks page, then download their history. */
+export interface AddStocksPayload {
+  symbols: string[];
+}
+
 export interface JobPayloads {
   echo: EchoPayload;
   backtest: BacktestPayload;
   "refresh-bars": RefreshBarsPayload;
+  "add-stocks": AddStocksPayload;
 }
 
 export interface Job<T extends JobType = JobType> {

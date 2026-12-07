@@ -8,6 +8,20 @@ import type { CorporateAction, RawBar } from "@strategy-lab/engine";
  */
 
 const BASE = "https://data.alpaca.markets";
+/** Asset lookups live on the trading API. Paper keys only work on the paper host. */
+const TRADING_BASE = "https://paper-api.alpaca.markets";
+
+/** What Alpaca knows about a ticker. https://docs.alpaca.markets/reference/get-v2-assets-symbol_or_asset_id */
+export interface AlpacaAsset {
+  symbol: string;
+  name: string;
+  exchange: string;
+  /** "us_equity" for stocks and ETFs. */
+  class: string;
+  /** "active" or "inactive" (delisted). */
+  status: string;
+  tradable: boolean;
+}
 
 export interface AlpacaKeys {
   keyId: string;
@@ -43,8 +57,14 @@ export class AlpacaClient {
     private readonly fetchImpl: FetchLike = fetch,
   ) {}
 
-  private async get<T>(path: string, params: Record<string, string>): Promise<T> {
-    const url = `${BASE}${path}?${new URLSearchParams(params)}`;
+  private async get<T>(
+    path: string,
+    params: Record<string, string>,
+    base: string = BASE,
+    allow404 = false,
+  ): Promise<T | null> {
+    const query = new URLSearchParams(params).toString();
+    const url = `${base}${path}${query ? `?${query}` : ""}`;
     for (let attempt = 0; ; attempt++) {
       const res = await this.fetchImpl(url, {
         headers: {
@@ -61,12 +81,23 @@ export class AlpacaClient {
         throw new Error(
           "Alpaca refused the API keys. Check ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY in .env.local (they come from your paper trading account).",
         );
+      if (res.status === 404 && allow404) return null;
       if (!res.ok)
         throw new Error(
           `Alpaca ${path} failed: HTTP ${res.status} ${(await res.text()).slice(0, 300)}`,
         );
       return (await res.json()) as T;
     }
+  }
+
+  /** Looks a ticker up. Null when Alpaca has never heard of it. */
+  async asset(symbol: string): Promise<AlpacaAsset | null> {
+    return this.get<AlpacaAsset>(
+      `/v2/assets/${encodeURIComponent(symbol)}`,
+      {},
+      TRADING_BASE,
+      true,
+    );
   }
 
   /** Raw (unadjusted) daily bars for several symbols, following pagination. */
@@ -80,7 +111,7 @@ export class AlpacaClient {
     for (const s of symbols) out[s] = [];
     let pageToken: string | undefined;
     do {
-      const body = await this.get<{
+      const body = (await this.get<{
         bars: Record<string, AlpacaBar[]> | null;
         next_page_token: string | null;
       }>("/v2/stocks/bars", {
@@ -93,7 +124,7 @@ export class AlpacaClient {
         limit: "10000",
         sort: "asc",
         ...(pageToken ? { page_token: pageToken } : {}),
-      });
+      }))!;
       for (const [sym, bars] of Object.entries(body.bars ?? {})) {
         const list = (out[sym] ??= []);
         for (const b of bars)
@@ -117,7 +148,7 @@ export class AlpacaClient {
     for (const [from, to] of yearWindows(start, end)) {
       let pageToken: string | undefined;
       do {
-        const body = await this.get<{
+        const body = (await this.get<{
           corporate_actions: {
             forward_splits?: {
               symbol: string;
@@ -141,7 +172,7 @@ export class AlpacaClient {
           end: to,
           limit: "1000",
           ...(pageToken ? { page_token: pageToken } : {}),
-        });
+        }))!;
         const ca = body.corporate_actions ?? {};
         for (const s of [...(ca.forward_splits ?? []), ...(ca.reverse_splits ?? [])]) {
           if (s.ex_date && s.old_rate > 0)
