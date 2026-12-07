@@ -7,3 +7,4 @@ export * from "./market-data";
 export * from "./strategies";
 export * from "./runs";
 export * from "./views";
+export * from "./my-stocks";

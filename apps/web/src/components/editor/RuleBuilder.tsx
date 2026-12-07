@@ -43,6 +43,12 @@ import {
 
 type Update = (fn: (s: StrategySpec) => StrategySpec) => void;
 
+/** A ticker from the My stocks page whose prices are downloaded. */
+export interface MyStockOption {
+  symbol: string;
+  name?: string;
+}
+
 function Section({
   title,
   help,
@@ -69,10 +75,18 @@ function Section({
   );
 }
 
-export function RuleBuilder({ spec, update }: { spec: StrategySpec; update: Update }) {
+export function RuleBuilder({
+  spec,
+  update,
+  myStocks = [],
+}: {
+  spec: StrategySpec;
+  update: Update;
+  myStocks?: MyStockOption[];
+}) {
   return (
     <Stack spacing={2}>
-      <UniverseSection spec={spec} update={update} />
+      <UniverseSection spec={spec} update={update} myStocks={myStocks} />
       <IndicatorsSection spec={spec} update={update} />
       {Object.keys(spec.parameters ?? {}).length > 0 && (
         <ParametersSection spec={spec} update={update} />
@@ -80,12 +94,20 @@ export function RuleBuilder({ spec, update }: { spec: StrategySpec; update: Upda
       <RulesSection kind="entry" spec={spec} update={update} />
       <RulesSection kind="exit" spec={spec} update={update} />
       <StopsSection spec={spec} update={update} />
-      <MoneySection spec={spec} update={update} />
+      <MoneySection spec={spec} update={update} myStocks={myStocks} />
     </Stack>
   );
 }
 
-function UniverseSection({ spec, update }: { spec: StrategySpec; update: Update }) {
+function UniverseSection({
+  spec,
+  update,
+  myStocks,
+}: {
+  spec: StrategySpec;
+  update: Update;
+  myStocks: MyStockOption[];
+}) {
   if (spec.universe.type !== "symbols")
     return (
       <Section title="What it trades">
@@ -95,6 +117,17 @@ function UniverseSection({ spec, update }: { spec: StrategySpec; update: Update 
       </Section>
     );
   const symbols = spec.universe.symbols;
+  const names: Record<string, string> = { ...ETF_NAMES };
+  for (const m of myStocks) names[m.symbol] = `${m.name ?? m.symbol} (my stocks)`;
+  const options = [...new Set([...myStocks.map((m) => m.symbol), ...DEFAULT_ETF_UNIVERSE])];
+  const setSymbols = (v: string[]) =>
+    update((s) => ({
+      ...s,
+      universe: {
+        type: "symbols",
+        symbols: [...new Set(v.map((x) => x.trim().toUpperCase()).filter(Boolean))],
+      },
+    }));
   return (
     <Section
       title={
@@ -104,33 +137,25 @@ function UniverseSection({ spec, update }: { spec: StrategySpec; update: Update 
       }
       help={
         <>
-          The tickers the rules run on. Each is an <Term k="etf">ETF</Term>, a fund that holds many
-          companies, so one company&apos;s bad news can&apos;t sink you. Each ticker is checked
-          separately every day.
+          The tickers the rules run on. The default list is <Term k="etf">ETFs</Term>, funds that
+          hold many companies, so one company&apos;s bad news can&apos;t sink you. Stocks you added
+          on the My stocks page are listed first. Each ticker is checked separately every day.
         </>
       }
     >
       <Autocomplete
         multiple
         freeSolo
-        options={[...DEFAULT_ETF_UNIVERSE]}
+        options={options}
         value={symbols}
-        onChange={(_, v) =>
-          update((s) => ({
-            ...s,
-            universe: {
-              type: "symbols",
-              symbols: [...new Set(v.map((x) => x.trim().toUpperCase()).filter(Boolean))],
-            },
-          }))
-        }
+        onChange={(_, v) => setSymbols(v)}
         renderOption={(props, option) => {
           const { key, ...rest } = props as typeof props & { key: string };
           return (
             <li key={key} {...rest}>
               <b style={{ width: 48, display: "inline-block" }}>{option}</b>
               <Typography variant="body2" color="text.secondary" component="span">
-                {ETF_NAMES[option] ?? ""}
+                {names[option] ?? ""}
               </Typography>
             </li>
           );
@@ -139,11 +164,23 @@ function UniverseSection({ spec, update }: { spec: StrategySpec; update: Update 
           <TextField {...params} size="small" label="Tickers" placeholder="Add a ticker" />
         )}
       />
+      {myStocks.length > 0 && (
+        <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
+          <Button
+            size="small"
+            onClick={() => setSymbols([...symbols, ...myStocks.map((m) => m.symbol)])}
+          >
+            Add all my stocks
+          </Button>
+          <Button size="small" onClick={() => setSymbols(myStocks.map((m) => m.symbol))}>
+            Only my stocks
+          </Button>
+        </Stack>
+      )}
       <Stack direction="row" spacing={1} sx={{ mt: 1, flexWrap: "wrap", rowGap: 0.5 }}>
         {symbols.map((s) => (
           <Typography key={s} variant="caption" color="text.secondary">
-            <b>{s}</b>{" "}
-            {ETF_NAMES[s] ?? "(not in the default list: make sure its prices are downloaded)"}
+            <b>{s}</b> {names[s] ?? "(not downloaded yet: add it on the My stocks page)"}
             {" · "}
           </Typography>
         ))}
@@ -523,7 +560,15 @@ function StopsSection({ spec, update }: { spec: StrategySpec; update: Update }) 
   );
 }
 
-function MoneySection({ spec, update }: { spec: StrategySpec; update: Update }) {
+function MoneySection({
+  spec,
+  update,
+  myStocks,
+}: {
+  spec: StrategySpec;
+  update: Update;
+  myStocks: MyStockOption[];
+}) {
   const sz = spec.sizing;
   return (
     <Section
@@ -657,7 +702,13 @@ function MoneySection({ spec, update }: { spec: StrategySpec; update: Update }) 
             onChange={(e) => update((s) => ({ ...s, benchmark: e.target.value }))}
             sx={{ width: 150 }}
           >
-            {[...new Set([spec.benchmark, ...DEFAULT_ETF_UNIVERSE])].map((t) => (
+            {[
+              ...new Set([
+                spec.benchmark,
+                ...DEFAULT_ETF_UNIVERSE,
+                ...myStocks.map((m) => m.symbol),
+              ]),
+            ].map((t) => (
               <MenuItem key={t} value={t}>
                 {t}
               </MenuItem>

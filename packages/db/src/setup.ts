@@ -30,6 +30,7 @@ const INDEXES: Record<string, IndexDef[]> = {
     { key: { createdAt: -1 } },
   ],
   [COLLECTIONS.trades]: [{ key: { runId: 1, "entry.date": 1 } }],
+  [COLLECTIONS.myStocks]: [{ key: { symbol: 1 }, options: { unique: true } }],
 };
 
 export interface SetupReport {

@@ -2,6 +2,7 @@ import type { Db, ObjectId } from "mongodb";
 import type {
   BacktestRun,
   Job,
+  MyStock,
   JobType,
   Strategy,
   StrategyVersion,
@@ -17,6 +18,7 @@ export const COLLECTIONS = {
   jobs: "jobs",
   backtestRuns: "backtest_runs",
   trades: "trades",
+  myStocks: "my_stocks",
 } as const;
 
 /** A daily bar. Prices are raw (unadjusted); adjustments are applied on read. */
@@ -74,6 +76,8 @@ export type BacktestRunDoc = Omit<
 };
 export type TradeDoc = Omit<Trade, "_id" | "runId"> & { _id?: ObjectId; runId: ObjectId };
 
+export type MyStockDoc = MyStock & { _id?: ObjectId };
+
 export type JobDoc<T extends JobType = JobType> = Omit<Job<T>, "_id"> & { _id: ObjectId };
 
 export function jobsCollection(db: Db) {
@@ -106,4 +110,8 @@ export function backtestRunsCollection(db: Db) {
 
 export function tradesCollection(db: Db) {
   return db.collection<TradeDoc>(COLLECTIONS.trades);
+}
+
+export function myStocksCollection(db: Db) {
+  return db.collection<MyStockDoc>(COLLECTIONS.myStocks);
 }

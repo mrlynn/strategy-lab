@@ -2,6 +2,9 @@ import type { Db, ObjectId } from "mongodb";
 import {
   getStrategyVersion,
   lastBarDates,
+  readyMyStockSymbols,
+  syncMyStockCoverage,
+  updateMyStock,
   loadBars,
   loadCorporateActions,
   saveBacktestRun,
@@ -12,6 +15,7 @@ import type { BacktestPayload, BacktestResult } from "@strategy-lab/shared";
 import { AlpacaClient } from "./data/alpaca";
 import { ingestBars, type IngestReport } from "./data/ingest";
 import { NO_ALPACA_KEYS, type WorkerEnv } from "./env";
+import { nyClock } from "./schedule";
 
 /** "2024-06-30" means the end of that day (UTC); anything else is parsed as a time. */
 export function parseSnapshot(s: string | undefined, now: Date): Date {
@@ -102,7 +106,9 @@ export async function refreshUniverse(
   },
 ): Promise<IngestReport> {
   if (!env.alpaca) throw new Error(NO_ALPACA_KEYS);
-  const symbols = opts.symbols?.length ? opts.symbols : env.universe;
+  // The nightly refresh covers the ETF list plus everything on "My stocks".
+  const mine = opts.symbols?.length ? [] : await readyMyStockSymbols(db);
+  const symbols = opts.symbols?.length ? opts.symbols : [...new Set([...env.universe, ...mine])];
   let from = opts.from;
   if (!from) {
     const last = await lastBarDates(db, symbols);
@@ -114,7 +120,7 @@ export async function refreshUniverse(
       from = new Date(Date.parse(earliest) - 7 * 86_400_000).toISOString().slice(0, 10);
     }
   }
-  return ingestBars({
+  const report = await ingestBars({
     db,
     alpaca: new AlpacaClient(env.alpaca),
     symbols,
@@ -123,4 +129,120 @@ export async function refreshUniverse(
     ...(opts.now ? { now: opts.now } : {}),
     ...(opts.onProgress ? { onProgress: opts.onProgress } : {}),
   });
+  await syncMyStockCoverage(db, mine);
+  return report;
+}
+
+export interface AddStocksReport {
+  ready: string[];
+  notFound: string[];
+  failed: string[];
+  barsInserted: number;
+  warnings: string[];
+}
+
+/**
+ * Checks each ticker with Alpaca, then downloads full daily history for the
+ * real ones and records the outcome on its "My stocks" entry.
+ */
+export async function addStocks(
+  db: Db,
+  symbols: readonly string[],
+  opts: {
+    alpaca: Pick<AlpacaClient, "asset" | "dailyBars" | "corporateActions">;
+    dataStart: string;
+    now?: Date;
+    onProgress?: (p: number, m: string) => Promise<void> | void;
+  },
+): Promise<AddStocksReport> {
+  const now = opts.now ?? new Date();
+  const report: AddStocksReport = {
+    ready: [],
+    notFound: [],
+    failed: [],
+    barsInserted: 0,
+    warnings: [],
+  };
+  const found: string[] = [];
+  for (const [i, symbol] of symbols.entries()) {
+    await opts.onProgress?.((10 * i) / symbols.length, `Looking up ${symbol}`);
+    try {
+      const asset = await opts.alpaca.asset(symbol);
+      if (!asset) {
+        report.notFound.push(symbol);
+        await updateMyStock(db, symbol, {
+          status: "not-found",
+          message: "Alpaca doesn't know this ticker. Check the spelling.",
+        });
+        continue;
+      }
+      if (asset.class !== "us_equity") {
+        report.notFound.push(symbol);
+        await updateMyStock(db, symbol, {
+          status: "not-found",
+          name: asset.name,
+          message: "The lab only handles US stocks and ETFs.",
+        });
+        continue;
+      }
+      found.push(symbol);
+      await updateMyStock(db, symbol, {
+        status: "downloading",
+        name: asset.name,
+        exchange: asset.exchange,
+        ...(asset.status !== "active"
+          ? { message: "Alpaca lists this as no longer trading. Old prices may still be there." }
+          : {}),
+      });
+    } catch (e) {
+      report.failed.push(symbol);
+      await updateMyStock(db, symbol, {
+        status: "failed",
+        message: e instanceof Error ? e.message : String(e),
+      });
+    }
+  }
+
+  if (found.length) {
+    try {
+      const ingest = await ingestBars({
+        db,
+        alpaca: opts.alpaca as AlpacaClient,
+        symbols: found,
+        from: opts.dataStart,
+        to: nyClock(now).date,
+        now,
+        onProgress: (p, m) => opts.onProgress?.(10 + p * 0.85, m),
+      });
+      report.barsInserted = ingest.barsInserted;
+      report.warnings = ingest.warnings;
+      await syncMyStockCoverage(db, found, now);
+      for (const s of found) {
+        const got = ingest.symbols.find((x) => x.symbol === s);
+        if (got && got.fetched > 0) {
+          report.ready.push(s);
+          await updateMyStock(db, s, { status: "ready" }, now);
+        } else {
+          report.failed.push(s);
+          await updateMyStock(
+            db,
+            s,
+            { status: "failed", message: "Alpaca returned no daily prices for it." },
+            now,
+          );
+        }
+      }
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      for (const s of found) {
+        report.failed.push(s);
+        await updateMyStock(db, s, { status: "failed", message }, now);
+      }
+    }
+  }
+  await opts.onProgress?.(
+    100,
+    `${report.ready.length} ready, ${report.notFound.length} not found, ${report.failed.length} failed`,
+  );
+  return report;
 }
