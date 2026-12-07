@@ -15,6 +15,7 @@ const INDEXES: Record<string, IndexDef[]> = {
   [COLLECTIONS.strategies]: [{ key: { name: 1 }, options: { unique: true } }],
   [COLLECTIONS.strategyVersions]: [
     { key: { strategyId: 1, version: 1 }, options: { unique: true } },
+    { key: { strategyId: 1, contentHash: 1 } },
   ],
   [COLLECTIONS.jobs]: [
     { key: { status: 1, createdAt: 1 } },
