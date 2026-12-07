@@ -77,6 +77,17 @@ Optional second opinion: a free Tiingo account (<https://www.tiingo.com>) gives 
 profit use raw prices, the dollars you'd really have paid. Bars are never overwritten, and every run
 records a data snapshot time, so rerunning an old backtest gives the same trades.
 
+## Start here
+
+The app opens on **Start here** until its four steps are done: add the stocks you own (and mark
+long-term holdings), start a $10,000 play-money pot with "Ride the strongest sectors", optionally
+follow the SPY trend filter on Today, and read the routine (what to check, what "good" looks like,
+when to decide). Steps tick themselves off from the data; the few choices with nothing to detect
+("I don't own individual stocks", "Skip this", "Got it") are stored in the `app_state` collection.
+Once finished, `/` opens **Today**, and Start here moves under **Explore** with the advanced pages
+(Backtest lab at `/lab`, Strategies, Past tests, Glossary, System). Run `npm run db:setup` once
+after pulling to create `app_state` (it's also created on first use).
+
 ## Using the app (Milestone 2)
 
 - **Strategies**: start from one of five ready-made examples (each explains its idea and what to
@@ -89,7 +100,7 @@ records a data snapshot time, so rerunning an old backtest gives the same trades
 - **Result page**: the verdict first, then every metric for the training and test periods next to
   holding SPY, each with a one-line meaning and a rough "what's good" range; account value and
   drawdown charts; a month-by-month table; and every trade with the reason it was bought and sold.
-- **Backtests** lists every run; **Glossary** has every term. Hover any dotted-underlined word for
+- **Past tests** (under Explore) lists every run; **Glossary** has every term. Hover any dotted-underlined word for
   its explanation.
 
 ## My stocks

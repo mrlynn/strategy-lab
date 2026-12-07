@@ -20,6 +20,7 @@ import { AppShell } from "@/components/AppShell";
 import { TextLink } from "@/components/links";
 import { PotChart } from "@/components/pots/PotChart";
 import { AutoRefresh } from "@/components/run/AutoRefresh";
+import { PageExplainer } from "@/components/PageExplainer";
 import { Term } from "@/components/Term";
 import { getDb } from "@/lib/db";
 import { day, int, money, pct, signedPct } from "@/lib/format";
@@ -99,6 +100,12 @@ export default async function PotPage({ params }: { params: Promise<{ id: string
             </ActionButton>
           </Stack>
         </Stack>
+
+        <PageExplainer>
+          the line that matters is your pot versus the same money left in SPY. Day-to-day wiggles
+          mean little; check whether the pot stays ahead over months, and how deep its worst drop
+          gets.
+        </PageExplainer>
 
         {pot.error && <Alert severity="error">The last update failed: {pot.error}</Alert>}
 

@@ -16,6 +16,7 @@ import { ActionButton } from "@/components/ActionButton";
 import { AppShell } from "@/components/AppShell";
 import { LinkButton, TextLink } from "@/components/links";
 import { AutoRefresh } from "@/components/run/AutoRefresh";
+import { PageExplainer } from "@/components/PageExplainer";
 import { Term } from "@/components/Term";
 import { FollowPicker } from "@/components/today/FollowPicker";
 import { SignalChip, TRUST_LOOK } from "@/components/today/SignalChip";
@@ -88,6 +89,11 @@ export default async function TodayPage() {
             {busy > 0 ? "Updating…" : "Update now"}
           </ActionButton>
         </Stack>
+
+        <PageExplainer>
+          each evening the lab checks the rules you follow against the newest prices and writes down
+          what each one would do tomorrow. Glance at it; you don&apos;t have to act on any of it.
+        </PageExplainer>
 
         <Alert severity="info" variant="outlined">
           This page reports what <b>your chosen rules</b> say, nothing more. It isn&apos;t advice,
