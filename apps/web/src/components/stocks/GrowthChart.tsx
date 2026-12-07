@@ -6,6 +6,7 @@ import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
+import { ChartsReferenceLine } from "@mui/x-charts/ChartsReferenceLine";
 import { LineChart } from "@mui/x-charts/LineChart";
 import { useMemo } from "react";
 import { Term } from "@/components/Term";
@@ -29,9 +30,18 @@ const fmtDay = (d: Date) =>
     year: "numeric",
     timeZone: "UTC",
   });
-const dollars = (v: number | null) => (v == null ? "" : `$${v.toFixed(0)}`);
+const price = (v: number | null | undefined) => (v == null ? "—" : `$${v.toFixed(2)}`);
+/** Change since the first day shown, as a signed percent. Never shown as a price. */
+const change = (v: number | null | undefined) =>
+  v == null || !Number.isFinite(v)
+    ? "—"
+    : `${v > 0 ? "+" : ""}${Math.round(v * 100).toLocaleString("en-US")}%`;
 
-/** Growth of $100 for each line from the window's first day, plus a stats table. */
+/**
+ * How much each line rose or fell since the window's first day, in percent,
+ * plus a table with the real start and end prices. Deliberately not drawn in
+ * dollars: a "growth of $100" axis reads like a share price.
+ */
 export function GrowthChart({
   dates,
   lines,
@@ -45,12 +55,26 @@ export function GrowthChart({
 }) {
   const x = useMemo(() => dates.slice(from).map(toDate), [dates, from]);
   const rebased = useMemo(
-    () => lines.map((l) => ({ ...l, values: rebase(l.closes, from) })),
+    () =>
+      lines.map((l) => {
+        const values = rebase(l.closes, from);
+        const window = l.closes.slice(from).filter((v): v is number => v != null);
+        return {
+          ...l,
+          values,
+          changes: values.map((v) => (v == null ? null : v / 100 - 1)),
+          startPrice: window[0],
+          endPrice: window.at(-1),
+        };
+      }),
     [lines, from],
   );
   const rows = rebased
     .map((l) => ({ ...l, stats: growthStats(l.values) }))
     .sort((a, b) => (b.stats.totalReturn ?? -Infinity) - (a.stats.totalReturn ?? -Infinity));
+  // A price can't fall more than 100%, so don't let the axis pad below that.
+  const lowest = Math.min(0, ...rebased.flatMap((l) => l.changes.filter((v) => v != null)));
+  const yMin = Math.max(-1, lowest - 0.05);
   const multiYear = dates.length - from > 1000; // about 4 years: label ticks by year
   const yearsShown = (dates.length - from) / 252;
 
@@ -75,14 +99,21 @@ export function GrowthChart({
                   : fmtDay(d),
             },
           ]}
-          yAxis={[{ valueFormatter: (v: number) => `$${Math.round(v)}`, width: 56 }]}
+          yAxis={[
+            {
+              min: yMin,
+              valueFormatter: (v: number) => change(v),
+              width: 84,
+              label: "Change since start",
+            },
+          ]}
           series={rebased.map((l) => ({
             id: l.symbol,
             label: l.label,
-            data: l.values,
+            data: l.changes,
             showMark: false,
             connectNulls: true,
-            valueFormatter: dollars,
+            valueFormatter: change,
           }))}
           sx={Object.fromEntries(
             rebased
@@ -91,13 +122,16 @@ export function GrowthChart({
           )}
           grid={{ horizontal: true }}
           margin={{ right: 16 }}
-        />
+        >
+          <ChartsReferenceLine y={0} lineStyle={{ strokeDasharray: "4 4" }} />
+        </LineChart>
       </Box>
       <Table size="small" sx={{ mt: 1 }}>
         <TableHead>
           <TableRow>
             <TableCell>Ticker</TableCell>
-            <TableCell align="right">$100 became</TableCell>
+            <TableCell align="right">Price at start</TableCell>
+            <TableCell align="right">Price now</TableCell>
             <TableCell align="right">
               <Term k="totalReturn">Return</Term>
             </TableCell>
@@ -113,10 +147,9 @@ export function GrowthChart({
           {rows.map((r) => (
             <TableRow key={r.symbol} selected={r.highlight}>
               <TableCell sx={{ fontWeight: r.highlight ? 700 : 400 }}>{r.label}</TableCell>
-              <TableCell align="right">
-                {r.stats.totalReturn == null ? "—" : dollars(100 * (1 + r.stats.totalReturn))}
-              </TableCell>
-              <TableCell align="right">{signedPct(r.stats.totalReturn, 0)}</TableCell>
+              <TableCell align="right">{price(r.startPrice)}</TableCell>
+              <TableCell align="right">{price(r.endPrice)}</TableCell>
+              <TableCell align="right">{change(r.stats.totalReturn)}</TableCell>
               <TableCell align="right">{signedPct(r.stats.cagr)}</TableCell>
               <TableCell align="right">{pct(r.stats.maxDrawdown)}</TableCell>
             </TableRow>

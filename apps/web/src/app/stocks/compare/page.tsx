@@ -35,8 +35,9 @@ export default async function CompareStocksPage() {
         <div>
           <Typography variant="h1">My stocks side by side</Typography>
           <Typography color="text.secondary">
-            How $100 in each of your stocks would have grown, next to the same $100 in a market
-            fund. The table ranks them by return; check the worst drop too.
+            How much each of your stocks rose or fell, in percent, next to market funds over the
+            same days. The table ranks them by return and shows the start and end prices; check the
+            worst drop too.
           </Typography>
         </div>
         {data.stocks.length === 0 ? (

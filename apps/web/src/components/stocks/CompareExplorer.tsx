@@ -14,7 +14,7 @@ export interface CompareData {
   funds: { symbol: string; label: string; closes: (number | null)[] }[];
 }
 
-/** All of your stocks on one growth-of-$100 chart, next to the funds you pick. */
+/** All of your stocks on one percent-change chart, next to the funds you pick. */
 export function CompareExplorer({ data }: { data: CompareData }) {
   const [range, setRange] = useState<RangeId>("5y");
   const [hidden, setHidden] = useState<string[]>([]);
