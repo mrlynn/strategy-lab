@@ -8,3 +8,6 @@ coverage/
 !.env.example
 .DS_Store
 next-env.d.ts
+
+# Backtest reports and spreadsheets from npm run backtest
+out/

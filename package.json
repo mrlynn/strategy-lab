@@ -19,7 +19,10 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "vitest run",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "data:backfill": "npm run data:backfill -w @strategy-lab/worker --",
+    "data:check": "npm run data:check -w @strategy-lab/worker --",
+    "backtest": "npm run backtest -w @strategy-lab/worker --"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

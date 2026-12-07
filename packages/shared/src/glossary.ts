@@ -1,0 +1,246 @@
+/**
+ * Plain-English explanations for every number and term the app shows.
+ * Written for someone new to trading. The UI uses these for tooltips and
+ * the glossary page; the CLI prints them next to results.
+ */
+
+export interface GlossaryEntry {
+  term: string;
+  /** One sentence, no jargon. */
+  short: string;
+  /** A short paragraph with an example. */
+  long: string;
+  /** How to judge a value, when that makes sense. */
+  goodBad?: string;
+}
+
+export const METRIC_GLOSSARY = {
+  totalReturn: {
+    term: "Total return",
+    short: "How much the account grew or shrank over the whole test.",
+    long: "Ending money divided by starting money, minus one. $100,000 that ends at $150,000 is a 50% total return. It ignores how long it took, so compare it with CAGR.",
+  },
+  cagr: {
+    term: "CAGR (compound annual growth rate)",
+    short:
+      "The steady yearly growth rate that would turn the starting money into the ending money.",
+    long: "If $100,000 became $200,000 over 7 years, CAGR is about 10.4% a year. It smooths out good and bad years into one number, so you can compare tests of different lengths.",
+    goodBad:
+      "For context, the US stock market (SPY) has averaged roughly 10% a year over long periods. A strategy that makes less than simply holding SPY needs another reason to exist, such as much smaller drawdowns.",
+  },
+  maxDrawdown: {
+    term: "Max drawdown",
+    short: "The biggest drop from a high point to a later low point, before a new high.",
+    long: "If the account peaked at $120,000 and later fell to $90,000, that's a 25% drawdown. It's the worst loss you would have had to sit through. People abandon strategies during drawdowns, so ask yourself whether you'd really have held on.",
+    goodBad:
+      "SPY fell about 34% in early 2020 and about 25% in 2022. Under 15% is gentle, 20 to 35% is stock-market-like, over 40% is painful for most people.",
+  },
+  longestDrawdownDays: {
+    term: "Longest drawdown",
+    short: "The longest stretch, in trading days, spent below a previous high.",
+    long: "About 252 trading days make a year. A long drawdown can be harder to live with than a deep one, because nothing seems to work for months.",
+  },
+  sharpe: {
+    term: "Sharpe ratio",
+    short: "Return per unit of bumpiness: how much you earned for the ups and downs you endured.",
+    long: "Average daily return divided by how much daily returns swing around, scaled to a year. Two strategies that both make 10% a year: the one with the smoother ride has the higher Sharpe. This app assumes a 0% risk-free rate to keep it simple.",
+    goodBad:
+      "Below 0.5 is weak, 0.5 to 1 is ordinary (buy-and-hold SPY is often around 0.6 to 0.9), above 1 is good, and above 2 on daily data usually means something is wrong with the test, like look-ahead or overfitting.",
+  },
+  sortino: {
+    term: "Sortino ratio",
+    short: "Like Sharpe, but only counts the downward swings as bad.",
+    long: "Big up days don't hurt you, so Sortino only penalizes down days. It's usually higher than Sharpe. A big gap between them means most of the bumpiness was on the upside.",
+    goodBad: "Read it like Sharpe: above 1 is good, under 0.5 is weak.",
+  },
+  winRate: {
+    term: "Win rate",
+    short: "The share of finished trades that made money.",
+    long: "7 winners out of 10 trades is a 70% win rate. It says nothing about size: a strategy can win 30% of the time and still do well if the winners are much bigger than the losers. Trend-following strategies often win only 30 to 45% of trades.",
+  },
+  profitFactor: {
+    term: "Profit factor",
+    short: "Dollars won on winning trades divided by dollars lost on losing trades.",
+    long: "If winners made $30,000 in total and losers lost $20,000, the profit factor is 1.5. Below 1 means the strategy lost money overall.",
+    goodBad:
+      "Under 1 loses money, 1 to 1.3 is thin (costs can wipe it out), 1.5 to 2 is solid, above 3 with few trades is probably luck.",
+  },
+  avgWin: {
+    term: "Average win",
+    short: "How much a typical winning trade made, as a percent of the money put in.",
+    long: "Compare it with the average loss. A good strategy usually either wins often or wins big when it wins.",
+  },
+  avgLoss: {
+    term: "Average loss",
+    short: "How much a typical losing trade lost, as a percent of the money put in.",
+    long: "Stops exist to keep this number small. If the average loss is bigger than the average win, you need a high win rate to come out ahead.",
+  },
+  exposure: {
+    term: "Exposure",
+    short: "The share of days the strategy held at least one position.",
+    long: "40% exposure means the money was in the market 40% of the days and sitting in cash the rest. Lower exposure means less time at risk, so a strategy that matches buy-and-hold with 40% exposure is doing something useful.",
+  },
+  tradeCount: {
+    term: "Trade count",
+    short: "How many round trips (buy, then sell) the strategy made.",
+    long: "Small numbers make every other metric unreliable. With fewer than about 30 trades, one or two lucky trades can make a strategy look great.",
+    goodBad:
+      "Under 10 trades: treat results as anecdotes. 30 or more: the numbers start to mean something.",
+  },
+} as const satisfies Record<string, GlossaryEntry>;
+
+export type MetricKey = keyof typeof METRIC_GLOSSARY;
+
+export const EXIT_REASON_GLOSSARY = {
+  rule: {
+    term: "Exit rule",
+    short: "One of the strategy's sell conditions became true at the close.",
+    long: "The rules are checked after each day's close, so the sale happens at the next morning's open.",
+  },
+  stopLoss: {
+    term: "Stop loss",
+    short:
+      "The price fell a set amount below what you paid, so the position was sold to cap the loss.",
+    long: "An 8% stop loss on a $100 purchase sells once the price closes at $92 or lower. It's insurance against one bad trade doing a lot of damage.",
+  },
+  trailingStop: {
+    term: "Trailing stop",
+    short:
+      "The price fell a set amount below its best close since you bought, so the position was sold.",
+    long: "A 10% trailing stop follows the price up but never down. If you bought at $100 and the best close since then was $120, the stop sits at $108. It lets winners run and gives back at most a fixed slice of the gains.",
+  },
+  takeProfit: {
+    term: "Take profit",
+    short:
+      "The price rose a set amount above what you paid, so the position was sold to lock in the gain.",
+    long: "A 25% take profit on a $100 purchase sells once the price closes at $125 or higher.",
+  },
+  timeStop: {
+    term: "Time stop",
+    short: "The position was held for the maximum number of days the strategy allows.",
+    long: "Some ideas only make sense for a short time. A time stop sells after a fixed number of trading days, win or lose.",
+  },
+  endOfData: {
+    term: "Still open",
+    short: "The test ended while this position was still held.",
+    long: "It's valued at the last close but not counted as a finished trade in win rate or profit factor.",
+  },
+} as const satisfies Record<string, GlossaryEntry>;
+
+export const CONCEPT_GLOSSARY = {
+  backtest: {
+    term: "Backtest",
+    short: "Replaying your rules over past prices to see what would have happened.",
+    long: "It's a simulation, not a prediction. A good backtest is a filter for bad ideas: if it fails on the past, it's unlikely to work in the future. Passing doesn't guarantee anything.",
+  },
+  inSample: {
+    term: "In-sample",
+    short: "The earlier part of the history, where you're allowed to tinker with the rules.",
+    long: "You look at these results while you adjust the strategy. Because you tuned the rules on this data, results here are flattering.",
+  },
+  outOfSample: {
+    term: "Out-of-sample",
+    short:
+      "The later part of the history, kept aside to check the rules on data they weren't tuned on.",
+    long: "This is the honest test. If a strategy does well in-sample and badly out-of-sample, it probably memorized the past (overfitting) instead of finding something real.",
+  },
+  overfitting: {
+    term: "Overfitting",
+    short: "Tuning rules so closely to past data that they stop working on new data.",
+    long: "With enough tweaks, any rule set can look brilliant on history. The tell is a big drop from in-sample to out-of-sample results.",
+  },
+  lookAhead: {
+    term: "Look-ahead bias",
+    short: "Accidentally using information the strategy couldn't have known at the time.",
+    long: "For example, deciding to buy using today's closing price and then buying at today's open, which already happened. This engine decides after the close and always fills at the next day's open, so it can't do that.",
+  },
+  benchmark: {
+    term: "Benchmark (buy and hold SPY)",
+    short: "What you'd have made by buying SPY on day one and doing nothing.",
+    long: "SPY is a fund that holds the 500 largest US companies. It's the baseline: if a strategy can't beat doing nothing, or at least match it with less pain, it isn't worth the effort.",
+  },
+  slippage: {
+    term: "Slippage",
+    short:
+      "Getting a slightly worse price than the one you saw, because markets move and there's a gap between buy and sell prices.",
+    long: "Measured in basis points (bps). 1 bp is 0.01%. With 5 bps, a $100 share costs $100.05 to buy and sells for $99.95. The engine always makes slippage work against you.",
+  },
+  commission: {
+    term: "Commission",
+    short: "The broker's fee per trade.",
+    long: "Many US brokers charge $0 for stocks and ETFs today, but including a small amount keeps the test honest about trading often.",
+  },
+  adjustedPrice: {
+    term: "Adjusted price",
+    short: "Past prices rescaled so splits and dividends don't look like crashes.",
+    long: "When a stock splits 4-for-1, the price drops from $400 to $100 overnight, but nobody lost money. Adjusted prices divide the older history by 4 so charts and indicators stay smooth. Dividends are handled the same way. The rules use adjusted prices; dollar amounts and share counts use the real (raw) prices you would have traded at.",
+  },
+  nextOpenFill: {
+    term: "Next-day open fill",
+    short: "Orders decided after today's close are filled at tomorrow's opening price.",
+    long: "That's how a person checking signals in the evening would actually trade. It also prevents look-ahead bias.",
+  },
+  etf: {
+    term: "ETF",
+    short: "A fund you buy like a single stock that holds a basket of many stocks.",
+    long: "SPY holds the S&P 500, QQQ the 100 largest Nasdaq companies, IWM small companies, and the XL* funds each hold one sector, such as XLK for technology.",
+  },
+  warmUp: {
+    term: "Warm-up period",
+    short: "The days at the start of a test when indicators don't have enough history yet.",
+    long: "A 200-day average needs 200 days of prices before it has a value, so a strategy using it can't trade in its first 200 days.",
+  },
+} as const satisfies Record<string, GlossaryEntry>;
+
+export const INDICATOR_GLOSSARY = {
+  sma: {
+    term: "SMA (simple moving average)",
+    short: "The average closing price over the last N days.",
+    long: "A 50-day SMA is the average of the last 50 closes. It smooths out daily noise to show the trend. When the price is above its SMA, the trend is usually up.",
+  },
+  ema: {
+    term: "EMA (exponential moving average)",
+    short: "A moving average that gives more weight to recent days.",
+    long: "It reacts faster to new moves than an SMA of the same length, at the cost of more false signals.",
+  },
+  rsi: {
+    term: "RSI (relative strength index)",
+    short: "A 0 to 100 score of how strongly the price has been rising versus falling lately.",
+    long: "Above 70 is often called overbought (it rose a lot, a pullback may come). Below 30 is called oversold. These are rules of thumb, not laws.",
+  },
+  macd: {
+    term: "MACD",
+    short: "The gap between a fast and a slow moving average, used to spot changes in momentum.",
+    long: "When the MACD line crosses above its signal line, momentum is turning up. The histogram is the distance between the two lines.",
+  },
+  atr: {
+    term: "ATR (average true range)",
+    short: "How much the price typically moves in a day, in dollars.",
+    long: "An ATR of $2 means the price usually swings about $2 a day. It's handy for setting stops that fit how jumpy a stock is: a 2×ATR stop is wider on a volatile stock.",
+  },
+  bbands: {
+    term: "Bollinger Bands",
+    short: "A band around a moving average, two standard deviations above and below.",
+    long: "Most closes land inside the bands. A close outside them means an unusually big move. percentB says where the price sits: 0 is the lower band, 1 is the upper band.",
+  },
+  highest: {
+    term: "Highest (rolling high)",
+    short: "The highest value over the last N days, including today.",
+    long: "Used for breakouts: a close above yesterday's 20-day high means the price just hit a new 20-day high. Compare against yesterday's value (offset 1), or the rule can never be true.",
+  },
+  lowest: {
+    term: "Lowest (rolling low)",
+    short: "The lowest value over the last N days, including today.",
+    long: "The mirror of Highest, used for breakdowns and some stop rules.",
+  },
+  crossesAbove: {
+    term: "Crosses above",
+    short: "Line A was at or below line B yesterday and is above it today.",
+    long: "The classic example is the golden cross: the 50-day average crossing above the 200-day average, read as the start of an uptrend.",
+  },
+  crossesBelow: {
+    term: "Crosses below",
+    short: "Line A was at or above line B yesterday and is below it today.",
+    long: "The 50-day average crossing below the 200-day is called a death cross.",
+  },
+} as const satisfies Record<string, GlossaryEntry>;

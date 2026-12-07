@@ -1,5 +1,12 @@
 import type { Db, ObjectId } from "mongodb";
-import type { Job, JobType } from "@strategy-lab/shared";
+import type {
+  BacktestRun,
+  Job,
+  JobType,
+  Strategy,
+  StrategyVersion,
+  Trade,
+} from "@strategy-lab/shared";
 
 export const COLLECTIONS = {
   bars: "bars",
@@ -38,6 +45,35 @@ export interface CorporateActionDoc {
   knownAt: Date;
 }
 
+export interface DataSnapshotDoc {
+  _id?: ObjectId;
+  /** Everything ingested at or before this time belongs to the snapshot. */
+  asOf: Date;
+  source: string;
+  symbols: string[];
+  barsInserted: number;
+  actionsInserted: number;
+  warnings: string[];
+}
+
+export type StrategyDoc = Omit<Strategy, "_id"> & { _id: ObjectId };
+export type StrategyVersionDoc = Omit<StrategyVersion, "_id" | "strategyId"> & {
+  _id: ObjectId;
+  strategyId: ObjectId;
+};
+export type BacktestRunDoc = Omit<
+  BacktestRun,
+  "_id" | "strategyId" | "strategyVersionId" | "jobId"
+> & {
+  _id: ObjectId;
+  strategyId: ObjectId;
+  strategyVersionId: ObjectId;
+  jobId?: ObjectId;
+  error?: string;
+  finishedAt?: Date;
+};
+export type TradeDoc = Omit<Trade, "_id" | "runId"> & { _id?: ObjectId; runId: ObjectId };
+
 export type JobDoc<T extends JobType = JobType> = Omit<Job<T>, "_id"> & { _id: ObjectId };
 
 export function jobsCollection(db: Db) {
@@ -46,4 +82,28 @@ export function jobsCollection(db: Db) {
 
 export function barsCollection(db: Db) {
   return db.collection<BarDoc>(COLLECTIONS.bars);
+}
+
+export function corporateActionsCollection(db: Db) {
+  return db.collection<CorporateActionDoc>(COLLECTIONS.corporateActions);
+}
+
+export function dataSnapshotsCollection(db: Db) {
+  return db.collection<DataSnapshotDoc>(COLLECTIONS.dataSnapshots);
+}
+
+export function strategiesCollection(db: Db) {
+  return db.collection<StrategyDoc>(COLLECTIONS.strategies);
+}
+
+export function strategyVersionsCollection(db: Db) {
+  return db.collection<StrategyVersionDoc>(COLLECTIONS.strategyVersions);
+}
+
+export function backtestRunsCollection(db: Db) {
+  return db.collection<BacktestRunDoc>(COLLECTIONS.backtestRuns);
+}
+
+export function tradesCollection(db: Db) {
+  return db.collection<TradeDoc>(COLLECTIONS.trades);
 }

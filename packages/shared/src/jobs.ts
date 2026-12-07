@@ -21,14 +21,22 @@ export interface EchoPayload {
 
 export interface BacktestPayload {
   strategyVersionId: string;
-  snapshotAsOf: string;
+  /** ISO time or YYYY-MM-DD (end of that day, UTC). Defaults to when the job runs. */
+  snapshotAsOf?: string;
   range: { start: string; end: string };
-  outOfSampleStart: string;
+  /** Defaults to the start of the last 30% of the range. */
+  outOfSampleStart?: string;
+  /** Override the parameter defaults, e.g. { "fast": 20 }. */
+  parameters?: Record<string, number>;
 }
 
 export interface RefreshBarsPayload {
   /** Trading date (America/New_York) the refresh covers, YYYY-MM-DD. */
   tradingDate: string;
+  /** Defaults to the configured universe. */
+  symbols?: string[];
+  /** Backfill from this date instead of just the last few days. */
+  from?: string;
 }
 
 export interface JobPayloads {
