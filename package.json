@@ -1,0 +1,41 @@
+{
+  "name": "strategy-lab",
+  "private": true,
+  "description": "Personal strategy backtesting lab: rules, honest backtests, paper trading, journal.",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n web,worker -c blue,magenta \"npm run dev -w @strategy-lab/web\" \"npm run dev -w @strategy-lab/worker\"",
+    "dev:web": "npm run dev -w @strategy-lab/web",
+    "dev:worker": "npm run dev -w @strategy-lab/worker",
+    "db:setup": "npm run setup -w @strategy-lab/db",
+    "build": "npm run build -w @strategy-lab/web",
+    "lint": "eslint .",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "vitest run",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@next/eslint-plugin-next": "^16.5.1",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "concurrently": "^10.1.0",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "mongodb-memory-server": "^11.4.0",
+    "prettier": "^3.10.2",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,68 @@
+import type { CreateIndexesOptions, Db, IndexSpecification } from "mongodb";
+import { COLLECTIONS } from "./collections";
+
+interface IndexDef {
+  key: IndexSpecification;
+  options?: CreateIndexesOptions;
+}
+
+const INDEXES: Record<string, IndexDef[]> = {
+  [COLLECTIONS.bars]: [{ key: { "meta.symbol": 1, ts: 1 } }],
+  [COLLECTIONS.corporateActions]: [
+    { key: { symbol: 1, exDate: 1, type: 1 }, options: { unique: true } },
+  ],
+  [COLLECTIONS.dataSnapshots]: [{ key: { asOf: -1 } }],
+  [COLLECTIONS.strategies]: [{ key: { name: 1 }, options: { unique: true } }],
+  [COLLECTIONS.strategyVersions]: [
+    { key: { strategyId: 1, version: 1 }, options: { unique: true } },
+  ],
+  [COLLECTIONS.jobs]: [
+    { key: { status: 1, createdAt: 1 } },
+    { key: { status: 1, leaseUntil: 1 } },
+    {
+      key: { dedupeKey: 1 },
+      options: { unique: true, partialFilterExpression: { dedupeKey: { $type: "string" } } },
+    },
+  ],
+  [COLLECTIONS.backtestRuns]: [{ key: { strategyId: 1, createdAt: -1 } }],
+  [COLLECTIONS.trades]: [{ key: { runId: 1, "entry.date": 1 } }],
+};
+
+export interface SetupReport {
+  created: string[];
+  existing: string[];
+}
+
+/**
+ * Create every collection and index. Safe to run repeatedly: existing
+ * collections are left alone and createIndex is a no-op for identical indexes.
+ */
+export async function ensureCollections(db: Db): Promise<SetupReport> {
+  const existingNames = new Set(
+    (await db.listCollections({}, { nameOnly: true }).toArray()).map((c) => c.name),
+  );
+  const report: SetupReport = { created: [], existing: [] };
+
+  for (const name of Object.values(COLLECTIONS)) {
+    if (existingNames.has(name)) {
+      report.existing.push(name);
+      continue;
+    }
+    if (name === COLLECTIONS.bars) {
+      // Daily bars: "hours" granularity buckets roughly a month per symbol.
+      await db.createCollection(name, {
+        timeseries: { timeField: "ts", metaField: "meta", granularity: "hours" },
+      });
+    } else {
+      await db.createCollection(name);
+    }
+    report.created.push(name);
+  }
+
+  for (const [name, defs] of Object.entries(INDEXES)) {
+    for (const def of defs) {
+      await db.collection(name).createIndex(def.key, def.options ?? {});
+    }
+  }
+  return report;
+}
