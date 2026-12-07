@@ -14,3 +14,23 @@ export interface ChartData {
   /** S&P 500 (SPY) closes adjusted for splits and dividends, aligned to `dates`. */
   spy: (number | null)[];
 }
+
+/** A note pinned to a day, as the chart and notes list show it. */
+export interface NoteView {
+  id: string;
+  date: string;
+  text: string;
+}
+
+/** A price alert, as the chart and alert list show it. Prices are as traded. */
+export interface AlertView {
+  id: string;
+  symbol: string;
+  direction: "above" | "below";
+  price: number;
+  note?: string;
+  status: "active" | "triggered";
+  createdAt: string;
+  triggeredDate?: string;
+  triggeredClose?: number;
+}

@@ -2,6 +2,7 @@ import type { Db, ObjectId } from "mongodb";
 import {
   getStrategyVersion,
   lastBarDates,
+  activeAlertSymbols,
   readyMyStockSymbols,
   syncMyStockCoverage,
   updateMyStock,
@@ -107,8 +108,12 @@ export async function refreshUniverse(
 ): Promise<IngestReport> {
   if (!env.alpaca) throw new Error(NO_ALPACA_KEYS);
   // The nightly refresh covers the ETF list plus everything on "My stocks".
+  // Tickers with a price alert waiting are refreshed too, so the alert can fire.
   const mine = opts.symbols?.length ? [] : await readyMyStockSymbols(db);
-  const symbols = opts.symbols?.length ? opts.symbols : [...new Set([...env.universe, ...mine])];
+  const watched = opts.symbols?.length ? [] : await activeAlertSymbols(db);
+  const symbols = opts.symbols?.length
+    ? opts.symbols
+    : [...new Set([...env.universe, ...mine, ...watched])];
   let from = opts.from;
   if (!from) {
     const last = await lastBarDates(db, symbols);

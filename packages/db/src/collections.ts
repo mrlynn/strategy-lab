@@ -33,6 +33,8 @@ export const COLLECTIONS = {
   symbolDirectory: "symbol_directory",
   stockStats: "stock_stats",
   stockProfiles: "stock_profiles",
+  stockNotes: "stock_notes",
+  priceAlerts: "price_alerts",
 } as const;
 
 /** A daily bar. Prices are raw (unadjusted); adjustments are applied on read. */

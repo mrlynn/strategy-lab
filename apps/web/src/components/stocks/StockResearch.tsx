@@ -15,7 +15,9 @@ import {
 } from "@/components/chart/TradingChart";
 import { Term } from "@/components/Term";
 import { WhatIfPanel } from "@/components/whatif/WhatIfPanel";
-import type { ChartData } from "@/lib/chart-types";
+import type { AlertView, ChartData, NoteView } from "@/lib/chart-types";
+import { RiskView } from "./RiskView";
+import { StockWatch } from "./StockWatch";
 import { day, money, pct, signedPct } from "@/lib/format";
 import { changeBetween, fillForward, worstDropBetween } from "@/lib/whatif";
 
@@ -83,7 +85,15 @@ function OnScreen({ data, w }: { data: ChartData; w: DateWindow }) {
 }
 
 /** The trading chart, a summary of what's on screen, and what-if scenarios, all linked. */
-export function StockResearch({ data }: { data: ChartData }) {
+export function StockResearch({
+  data,
+  notes,
+  alerts,
+}: {
+  data: ChartData;
+  notes: NoteView[];
+  alerts: AlertView[];
+}) {
   const [shown, setShown] = useState<DateWindow>(() => quickWindow(data.dates, "1y"));
   const [focus, setFocus] = useState<(DateWindow & { key: number }) | null>(null);
   const onShow = useCallback((w: DateWindow) => setFocus({ ...w, key: Date.now() }), []);
@@ -96,7 +106,13 @@ export function StockResearch({ data }: { data: ChartData }) {
             Chart
           </Typography>
           <Stack spacing={2}>
-            <TradingChart data={data} focus={focus} onWindowChange={setShown} />
+            <TradingChart
+              data={data}
+              focus={focus}
+              onWindowChange={setShown}
+              notes={notes}
+              alerts={alerts}
+            />
             <OnScreen data={data} w={shown} />
           </Stack>
         </CardContent>
@@ -107,6 +123,30 @@ export function StockResearch({ data }: { data: ChartData }) {
             What if…
           </Typography>
           <WhatIfPanel data={data} onShow={onShow} suggested={shown} />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardContent>
+          <Typography variant="h2" gutterBottom>
+            Alerts and notes
+          </Typography>
+          <StockWatch
+            symbol={data.symbol}
+            firstDate={data.dates[0]!}
+            lastDate={data.dates.at(-1)!}
+            lastClose={data.c.at(-1)!}
+            notes={notes}
+            alerts={alerts}
+            onShow={onShow}
+          />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardContent>
+          <Typography variant="h2" gutterBottom>
+            Risk: how rough was the ride?
+          </Typography>
+          <RiskView data={data} onShow={onShow} />
         </CardContent>
       </Card>
     </Stack>

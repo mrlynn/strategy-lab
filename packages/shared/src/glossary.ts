@@ -427,6 +427,13 @@ export const RESEARCH_GLOSSARY = {
     goodBad:
       "Around 1 moves with the market. Under 0.8 is calmer than the market; over 1.3 amplifies it.",
   },
+  correlation: {
+    term: "Correlation",
+    short: "From −1 to 1: how often two things move in the same direction on the same day.",
+    long: "1 means they always move together, 0 means there's no link, −1 means one goes up when the other goes down. Two stocks with a correlation of 0.9 give you little protection from each other: when one has a bad day, the other usually does too. Owning things with low correlation is what people mean by diversification.",
+    goodBad:
+      "Most big US stocks are 0.4 to 0.7 with the S&P 500. Above 0.8 is very tied to it; under 0.3 marches to its own drum.",
+  },
   steadiness: {
     term: "Steadiness",
     short: "From 0 to 1: how close the past year's prices were to a straight line.",

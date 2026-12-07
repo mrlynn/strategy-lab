@@ -32,7 +32,7 @@ import {
 } from "lightweight-charts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Term } from "@/components/Term";
-import type { ChartData } from "@/lib/chart-types";
+import type { AlertView, ChartData, NoteView } from "@/lib/chart-types";
 import { day, int, money, signedPct } from "@/lib/format";
 import { changeBetween, indexOnOrAfter, indexOnOrBefore } from "@/lib/whatif";
 
@@ -160,8 +160,14 @@ export function TradingChart({
   data,
   focus,
   onWindowChange,
+  notes,
+  alerts,
 }: {
   data: ChartData;
+  /** Your notes, drawn as markers on their days. */
+  notes?: NoteView[];
+  /** Active alerts are drawn as dashed price lines. */
+  alerts?: AlertView[];
   /** Ask the chart to show this window; change `key` to apply it again. */
   focus?: (DateWindow & { key: number }) | null;
   /** Called (debounced) whenever the dates on screen change. */
@@ -421,18 +427,49 @@ export function TradingChart({
       .setVisibleRange({ from: focus.from as Time, to: focus.to as Time });
   }, [focus]);
 
-  // Markers for the measure tool.
+  // Markers: your notes above the bars, the measure tool's A and B below.
   useEffect(() => {
+    const noteMarks = (notes ?? [])
+      .filter((n) => idx.has(n.date))
+      .map((n) => ({
+        time: n.date as Time,
+        position: "aboveBar" as const,
+        shape: "circle" as const,
+        color: theme.palette.info.light,
+        text: n.text.length > 24 ? `${n.text.slice(0, 22)}…` : n.text,
+      }));
+    const measureMarks = measure.map((i, k) => ({
+      time: data.dates[i]! as Time,
+      position: "belowBar" as const,
+      shape: "arrowUp" as const,
+      color: theme.palette.warning.main,
+      text: k === 0 ? "A" : "B",
+    }));
     markersRef.current?.setMarkers(
-      measure.map((i, k) => ({
-        time: data.dates[i]! as Time,
-        position: "belowBar" as const,
-        shape: "arrowUp" as const,
-        color: theme.palette.warning.main,
-        text: k === 0 ? "A" : "B",
-      })),
+      [...noteMarks, ...measureMarks].sort((a, b) => (String(a.time) < String(b.time) ? -1 : 1)),
     );
-  }, [measure, data.dates, theme, type, scale, overlays, lowers, basis]);
+  }, [measure, notes, idx, data.dates, theme, type, scale, overlays, lowers, basis]);
+
+  // Price alerts as dashed lines across the chart.
+  useEffect(() => {
+    const main = mainRef.current;
+    if (!main) return;
+    const lines = (alerts ?? [])
+      .filter((a) => a.status === "active")
+      .map((a) =>
+        main.createPriceLine({
+          price: a.price,
+          color: theme.palette.warning.main,
+          lineWidth: 1,
+          lineStyle: LineStyle.Dashed,
+          axisLabelVisible: true,
+          title: `Alert ${a.direction}`,
+        }),
+      );
+    return () => {
+      if (mainRef.current === main) for (const l of lines) main.removePriceLine(l);
+    };
+  }, [alerts, theme, type, scale, overlays, lowers, basis, data]);
 
   const goQuick = (id: QuickId) => {
     const w = quickWindow(data.dates, id);

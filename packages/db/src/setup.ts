@@ -40,6 +40,8 @@ const INDEXES: Record<string, IndexDef[]> = {
   [COLLECTIONS.symbolDirectory]: [{ key: { symbol: 1 }, options: { unique: true } }],
   [COLLECTIONS.stockStats]: [{ key: { symbol: 1 }, options: { unique: true } }],
   [COLLECTIONS.stockProfiles]: [{ key: { symbol: 1 }, options: { unique: true } }],
+  [COLLECTIONS.stockNotes]: [{ key: { symbol: 1, date: 1 } }],
+  [COLLECTIONS.priceAlerts]: [{ key: { status: 1, symbol: 1 } }],
 };
 
 export interface SetupReport {

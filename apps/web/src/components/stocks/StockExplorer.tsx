@@ -6,6 +6,7 @@ import Chip from "@mui/material/Chip";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
+import { TextLink } from "@/components/links";
 import { rangeStartIndex, type RangeId } from "@/lib/growth";
 import { GrowthChart, type GrowthLine } from "./GrowthChart";
 import { RangePicker } from "./RangePicker";
@@ -82,7 +83,9 @@ export function StockExplorer({ data }: { data: ExplorerData }) {
         <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
           Beating the S&amp;P 500 over one stretch doesn&apos;t mean a stock will keep doing it.
           Compare the worst drop too: a stock that grew more but fell much harder along the way was
-          a bumpier ride.
+          a bumpier ride. To line it up against any other ticker, with risk numbers and how they
+          move together, use{" "}
+          <TextLink href={`/compare?symbols=${data.symbol},SPY`}>Compare stocks</TextLink>.
         </Typography>
       </CardContent>
     </Card>

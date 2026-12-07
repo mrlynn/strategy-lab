@@ -20,6 +20,8 @@ import {
   getStockProfile,
   getSymbolInfo,
   jobsCollection,
+  listAlerts,
+  listNotes,
   listStrategies,
   readyMyStockSymbols,
 } from "@strategy-lab/db";
@@ -193,7 +195,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
   }
 
   const others = (await readyMyStockSymbols(db)).filter((s) => s !== symbol);
-  const [adjusted, strategies, runs, profile, dirInfo] = await Promise.all([
+  const [adjusted, strategies, runs, profile, dirInfo, notes, alerts] = await Promise.all([
     loadAdjusted([symbol, ...COMPARE_FUNDS.map((f) => f.symbol), ...others]),
     listStrategies(db),
     backtestRunsCollection(db)
@@ -206,6 +208,8 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
       .toArray(),
     getStockProfile(db, symbol),
     getSymbolInfo(db, symbol),
+    listNotes(db, symbol),
+    listAlerts(db, symbol),
   ]);
   const series = adjusted.get(symbol);
   if (!series) return <LookUpView symbol={symbol} />;
@@ -331,7 +335,21 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
           </CardContent>
         </Card>
 
-        <StockResearch data={chartData} />
+        <StockResearch
+          data={chartData}
+          notes={notes.map((n) => ({ id: n._id.toHexString(), date: n.date, text: n.text }))}
+          alerts={alerts.map((a) => ({
+            id: a._id.toHexString(),
+            symbol: a.symbol,
+            direction: a.direction,
+            price: a.price,
+            status: a.status,
+            createdAt: a.createdAt.toISOString(),
+            ...(a.note ? { note: a.note } : {}),
+            ...(a.triggeredDate ? { triggeredDate: a.triggeredDate } : {}),
+            ...(a.triggeredClose != null ? { triggeredClose: a.triggeredClose } : {}),
+          }))}
+        />
 
         <StockExplorer data={explorer} />
 
