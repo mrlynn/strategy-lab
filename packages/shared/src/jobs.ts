@@ -1,6 +1,14 @@
 /** Job documents are the only channel between the web app and the worker. */
 
-export const JOB_TYPES = ["echo", "backtest", "refresh-bars", "add-stocks"] as const;
+import type { DailyUpdatePayload } from "./daily";
+
+export const JOB_TYPES = [
+  "echo",
+  "backtest",
+  "refresh-bars",
+  "add-stocks",
+  "daily-update",
+] as const;
 export type JobType = (typeof JOB_TYPES)[number];
 
 export const JOB_STATUSES = ["queued", "running", "complete", "failed"] as const;
@@ -49,6 +57,7 @@ export interface JobPayloads {
   backtest: BacktestPayload;
   "refresh-bars": RefreshBarsPayload;
   "add-stocks": AddStocksPayload;
+  "daily-update": DailyUpdatePayload;
 }
 
 export interface Job<T extends JobType = JobType> {

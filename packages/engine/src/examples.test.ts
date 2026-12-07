@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { runBacktest } from "./backtest";
+import { AGGRESSIVE_EXAMPLES } from "./aggressive";
 import { LEARNING_EXAMPLES } from "./examples";
 import { validateStrategy } from "./spec/validate";
 import type { RawBar } from "./types";
@@ -32,8 +33,8 @@ function syntheticBars(seed: number, n = 900): RawBar[] {
   return out;
 }
 
-describe("learning examples", () => {
-  for (const ex of LEARNING_EXAMPLES) {
+describe("learning and aggressive examples", () => {
+  for (const ex of [...LEARNING_EXAMPLES, ...AGGRESSIVE_EXAMPLES]) {
     it(`${ex.id} is valid and trades on synthetic data`, () => {
       const check = validateStrategy(ex.spec);
       expect(check.errors).toEqual([]);

@@ -10,3 +10,5 @@ export * from "./csv";
 export * from "./examples";
 export * from "./analysis";
 export * from "./stock-rules";
+export * from "./signals";
+export * from "./aggressive";

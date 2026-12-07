@@ -128,6 +128,37 @@ export const EXIT_REASON_GLOSSARY = {
 } as const satisfies Record<string, GlossaryEntry>;
 
 export const CONCEPT_GLOSSARY = {
+  paperTrading: {
+    term: "Paper trading",
+    short: "Running a strategy forward on new prices with pretend money, to see if it holds up.",
+    long: "A backtest replays the past, where you already know what happened. Paper trading only uses days that hadn't happened yet when you started, so it's the fairest test there is. The catch is time: it takes months to learn much.",
+  },
+  playMoneyPot: {
+    term: "Play-money pot",
+    short:
+      "A pretend amount of money that follows the strategies you picked, one trading day at a time.",
+    long: "Each evening the lab reads the new closing prices, lets the rules decide, and fills their orders at the next day's open with costs, exactly like a backtest but only on new days. No real orders are ever placed. Compare it with the same money simply sitting in SPY.",
+  },
+  followedRule: {
+    term: "Followed rule",
+    short: "A tested strategy you've asked to see on the Today page each evening.",
+    long: "The Today page replays the rule over all stored history every evening and reports where it stands after the latest close: buy, sell, keep holding or stay out. It's what the rule would do if you had followed it all along, not a prediction.",
+  },
+  longTermHolding: {
+    term: "Long-term holding",
+    short: "A stock you mean to keep for years, whatever the short-term rules say.",
+    long: "Marking a stock this way keeps its daily signals on the Today page but labels them as information only. Selling long-term winners has real costs: taxes on the gain, and the risk of missing the rebound.",
+  },
+  momentum: {
+    term: "Momentum",
+    short: "The tendency of prices that have been rising to keep rising for a while.",
+    long: "A momentum strategy buys whatever has gone up most recently, for example over the last 3 months, and moves on when it stalls. It has worked over long periods, but it can reverse sharply when the market turns.",
+  },
+  shortTermTax: {
+    term: "Short-term gains tax",
+    short: "In the US, profit on something held a year or less is taxed like ordinary income.",
+    long: "Profit on something held more than a year is usually taxed at a lower long-term rate. Strategies that trade often create mostly short-term gains, so in a taxable account they keep less of their profit than the backtest shows. Retirement accounts avoid this.",
+  },
   backtest: {
     term: "Backtest",
     short: "Replaying your rules over past prices to see what would have happened.",

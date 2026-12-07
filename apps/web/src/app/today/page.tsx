@@ -1,0 +1,336 @@
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Card from "@mui/material/Card";
+import CardContent from "@mui/material/CardContent";
+import Chip from "@mui/material/Chip";
+import Stack from "@mui/material/Stack";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell from "@mui/material/TableCell";
+import TableHead from "@mui/material/TableHead";
+import TableRow from "@mui/material/TableRow";
+import Typography from "@mui/material/Typography";
+import { jobsCollection, latestDailySignals, listPots, listStrategies } from "@strategy-lab/db";
+import type { SignalRow } from "@strategy-lab/shared";
+import { ActionButton } from "@/components/ActionButton";
+import { AppShell } from "@/components/AppShell";
+import { LinkButton, TextLink } from "@/components/links";
+import { AutoRefresh } from "@/components/run/AutoRefresh";
+import { Term } from "@/components/Term";
+import { FollowPicker } from "@/components/today/FollowPicker";
+import { SignalChip, TRUST_LOOK } from "@/components/today/SignalChip";
+import { getDb } from "@/lib/db";
+import { day, money, pct, signedPct } from "@/lib/format";
+import { unfollowRule, updateNow } from "./actions";
+
+export const dynamic = "force-dynamic";
+
+const ORDER = { sell: 0, buy: 1, hold: 2, wait: 3 } as const;
+
+export default async function TodayPage() {
+  const db = getDb();
+  const [readings, strategies, pots, busy] = await Promise.all([
+    latestDailySignals(db),
+    listStrategies(db),
+    listPots(db),
+    jobsCollection(db).countDocuments({
+      type: "daily-update",
+      status: { $in: ["queued", "running"] },
+    }),
+  ]);
+  const followedIds = new Set(readings.map((r) => r.follow.strategyId.toHexString()));
+  const pickable = strategies
+    .filter((s) => !followedIds.has(s._id.toHexString()))
+    .map((s) => ({ id: s._id.toHexString(), name: s.name }));
+  const asOf = readings
+    .map((r) => r.latest?.asOf)
+    .filter(Boolean)
+    .sort()
+    .at(-1);
+  const activePots = pots.filter((p) => p.status === "active");
+
+  // Signals that ask for action on things you don't hold long-term.
+  const actionable: { name: string; row: SignalRow; isNew: boolean }[] = [];
+  for (const r of readings) {
+    const prev = new Map((r.previous?.rows ?? []).map((x) => [x.symbol, x.action]));
+    for (const row of r.latest?.rows ?? [])
+      if ((row.action === "buy" || row.action === "sell") && !row.longTerm)
+        actionable.push({
+          name: r.follow.name,
+          row,
+          isNew: r.previous != null && prev.get(row.symbol) !== row.action,
+        });
+  }
+
+  return (
+    <AppShell>
+      <AutoRefresh active={busy > 0} />
+      <Stack spacing={3}>
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          spacing={2}
+          sx={{ alignItems: { sm: "flex-end" } }}
+        >
+          <Box sx={{ flexGrow: 1 }}>
+            <Typography variant="h1">Today</Typography>
+            <Typography color="text.secondary">
+              What the rules you follow say after{" "}
+              {asOf ? `the ${day(asOf)} close` : "the latest close"}. This updates by itself each
+              evening once new prices are downloaded.
+            </Typography>
+          </Box>
+          <ActionButton
+            variant="outlined"
+            action={updateNow}
+            pendingLabel="Queuing…"
+            disabled={busy > 0}
+          >
+            {busy > 0 ? "Updating…" : "Update now"}
+          </ActionButton>
+        </Stack>
+
+        <Alert severity="info" variant="outlined">
+          This page reports what <b>your chosen rules</b> say, nothing more. It isn&apos;t advice,
+          it doesn&apos;t know your finances or taxes, and a rule that worked in the past can stop
+          working. The lab never places real orders.
+        </Alert>
+
+        {readings.length === 0 ? (
+          <Card>
+            <CardContent>
+              <Typography variant="h2" gutterBottom>
+                Follow a rule to see its daily signal
+              </Typography>
+              <Typography color="text.secondary" sx={{ mb: 2 }}>
+                Pick a strategy you&apos;ve backtested. Each evening the lab replays it over all the
+                stored prices and tells you where it stands now: buy, sell, keep holding or stay
+                out, with the reason in plain words. Rules whose test period held up deserve the
+                most attention. You can also follow a rule from any backtest result page.
+              </Typography>
+              {pickable.length ? (
+                <FollowPicker strategies={pickable} />
+              ) : (
+                <Alert severity="info">
+                  No saved strategies yet. Try one on <TextLink href="/stocks">My stocks</TextLink>{" "}
+                  or pick an example on <TextLink href="/strategies">Strategies</TextLink>.
+                </Alert>
+              )}
+            </CardContent>
+          </Card>
+        ) : (
+          <>
+            <Card>
+              <CardContent>
+                <Typography variant="h2" gutterBottom>
+                  At a glance
+                </Typography>
+                {actionable.length === 0 ? (
+                  <Typography color="text.secondary">
+                    No buy or sell signals tonight. Everything is either <b>keep holding</b> or{" "}
+                    <b>stay out</b>
+                    {readings.some((r) =>
+                      r.latest?.rows.some(
+                        (x) => x.longTerm && (x.action === "sell" || x.action === "buy"),
+                      ),
+                    )
+                      ? ", apart from signals on your long-term holdings (shown below for information)"
+                      : ""}
+                    .
+                  </Typography>
+                ) : (
+                  <Stack spacing={1}>
+                    {actionable.map(({ name, row, isNew }) => (
+                      <Stack
+                        key={`${name}-${row.symbol}`}
+                        direction="row"
+                        spacing={1.5}
+                        sx={{ alignItems: "center" }}
+                      >
+                        <SignalChip action={row.action} />
+                        <Typography sx={{ fontWeight: 700, minWidth: 56 }}>{row.symbol}</Typography>
+                        <Typography variant="body2" color="text.secondary">
+                          {name}
+                        </Typography>
+                        {isNew && <Chip size="small" color="warning" label="New tonight" />}
+                      </Stack>
+                    ))}
+                  </Stack>
+                )}
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
+                  <b>Buy</b> and <b>Sell</b> mean the rule would trade at the next day&apos;s open.{" "}
+                  <b>Keep holding</b> means the rule would own it right now. <b>Stay out</b> means
+                  it wouldn&apos;t. Signals on stocks you marked as{" "}
+                  <Term k="longTermHolding">long-term holdings</Term> are information only (change
+                  that on <TextLink href="/stocks">My stocks</TextLink>).
+                </Typography>
+              </CardContent>
+            </Card>
+
+            {readings.map(({ follow, latest }) => {
+              const trust = latest?.trust;
+              const look = trust ? TRUST_LOOK[trust.level] : null;
+              const rows = [...(latest?.rows ?? [])].sort(
+                (a, b) => ORDER[a.action] - ORDER[b.action] || a.symbol.localeCompare(b.symbol),
+              );
+              return (
+                <Card key={follow._id.toHexString()}>
+                  <CardContent>
+                    <Stack
+                      direction={{ xs: "column", sm: "row" }}
+                      spacing={1}
+                      sx={{ alignItems: { sm: "center" }, mb: 1 }}
+                    >
+                      <Typography variant="h2" sx={{ flexGrow: 1 }}>
+                        <TextLink
+                          href={`/strategies/${follow.strategyId.toHexString()}`}
+                          underline="hover"
+                          color="inherit"
+                        >
+                          {follow.name}
+                        </TextLink>{" "}
+                        <Chip
+                          size="small"
+                          label={`version ${follow.strategyVersion}`}
+                          sx={{ verticalAlign: "middle" }}
+                        />
+                      </Typography>
+                      {look && <Chip label={look.label} color={look.color} />}
+                    </Stack>
+                    {!latest ? (
+                      <Typography color="text.secondary">
+                        Working it out… this takes a few seconds once the worker picks it up.
+                      </Typography>
+                    ) : (
+                      <>
+                        {trust && (
+                          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                            <Term k="outOfSample">Test period</Term> since {day(trust.testStart)}:{" "}
+                            {pct(trust.testCagr)} a year vs {pct(trust.benchTestCagr)} just holding{" "}
+                            {trust.benchmark}; worst drop {pct(trust.testMaxDrawdown)} vs{" "}
+                            {pct(trust.benchTestMaxDrawdown)}. {trust.testTrades} trade
+                            {trust.testTrades === 1 ? "" : "s"} in the test period. {trust.headline}
+                          </Typography>
+                        )}
+                        {trust?.level === "warning" && (
+                          <Alert severity="warning" sx={{ mb: 2 }}>
+                            This rule fell apart on the data it wasn&apos;t tuned on. Its signals
+                            are shown, but there&apos;s little reason to act on them.
+                          </Alert>
+                        )}
+                        <Table size="small">
+                          <TableHead>
+                            <TableRow>
+                              <TableCell>Ticker</TableCell>
+                              <TableCell>The rule says</TableCell>
+                              <TableCell>Why</TableCell>
+                              <TableCell align="right">Last close</TableCell>
+                            </TableRow>
+                          </TableHead>
+                          <TableBody>
+                            {rows.map((row) => (
+                              <TableRow key={row.symbol}>
+                                <TableCell sx={{ fontWeight: 700 }}>{row.symbol}</TableCell>
+                                <TableCell>
+                                  <Stack spacing={0.5} sx={{ alignItems: "flex-start" }}>
+                                    <SignalChip action={row.action} muted={row.longTerm} />
+                                    {row.longTerm && (
+                                      <Typography variant="caption" color="text.secondary">
+                                        Long-term: info only
+                                      </Typography>
+                                    )}
+                                  </Stack>
+                                </TableCell>
+                                <TableCell>
+                                  <Typography variant="body2">{row.why}</Typography>
+                                </TableCell>
+                                <TableCell align="right">
+                                  {row.lastClose !== undefined ? money(row.lastClose) : "—"}
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                        {latest.rows.some((r) => r.action === "hold") && (
+                          <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            sx={{ display: "block", mt: 1 }}
+                          >
+                            Gains and losses are for the rule&apos;s own simulated trade since it
+                            last bought, not your real position.
+                          </Typography>
+                        )}
+                      </>
+                    )}
+                    <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
+                      <ActionButton
+                        size="small"
+                        color="inherit"
+                        action={unfollowRule.bind(null, follow._id.toHexString())}
+                      >
+                        Stop following
+                      </ActionButton>
+                    </Stack>
+                  </CardContent>
+                </Card>
+              );
+            })}
+
+            {pickable.length > 0 && (
+              <Card variant="outlined">
+                <CardContent>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 1 }}>
+                    Follow another rule
+                  </Typography>
+                  <FollowPicker strategies={pickable} />
+                </CardContent>
+              </Card>
+            )}
+          </>
+        )}
+
+        <Card>
+          <CardContent>
+            <Typography variant="h2" gutterBottom>
+              <Term k="playMoneyPot">Play-money pots</Term>
+            </Typography>
+            {activePots.length === 0 ? (
+              <Stack spacing={2} sx={{ alignItems: "flex-start" }}>
+                <Typography color="text.secondary">
+                  Curious about a more aggressive approach without risking real money? Set aside a
+                  pretend amount, pick one or more strategies, and the lab trades it forward day by
+                  day so you can compare it with simply holding SPY over the coming weeks.
+                </Typography>
+                <LinkButton variant="contained" href="/pots/new">
+                  Start a play-money pot
+                </LinkButton>
+              </Stack>
+            ) : (
+              <Stack spacing={1.5}>
+                {activePots.map((p) => (
+                  <Stack
+                    key={p._id.toHexString()}
+                    direction={{ xs: "column", sm: "row" }}
+                    spacing={2}
+                  >
+                    <TextLink
+                      href={`/pots/${p._id.toHexString()}`}
+                      sx={{ minWidth: 220, fontWeight: 600 }}
+                    >
+                      {p.name}
+                    </TextLink>
+                    <Typography variant="body2" color="text.secondary">
+                      {p.latest
+                        ? `${money(p.latest.value, 0)} (${signedPct(p.latest.totalReturn)}) vs ${money(p.latest.benchmarkValue, 0)} in SPY (${signedPct(p.latest.benchmarkReturn)}). ${p.latest.orders.length ? `${p.latest.orders.length} order${p.latest.orders.length > 1 ? "s" : ""} for the next open.` : "No orders for the next open."}`
+                        : "Waiting for its first update."}
+                    </Typography>
+                  </Stack>
+                ))}
+              </Stack>
+            )}
+          </CardContent>
+        </Card>
+      </Stack>
+    </AppShell>
+  );
+}

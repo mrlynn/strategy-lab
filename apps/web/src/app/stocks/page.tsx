@@ -16,6 +16,7 @@ import { AppShell } from "@/components/AppShell";
 import { TextLink } from "@/components/links";
 import { AutoRefresh } from "@/components/run/AutoRefresh";
 import { AddStocksForm } from "@/components/stocks/AddStocksForm";
+import { LongTermSwitch } from "@/components/stocks/LongTermSwitch";
 import { RemoveStockButton } from "@/components/stocks/RemoveStockButton";
 import { Term } from "@/components/Term";
 import { getDb } from "@/lib/db";
@@ -69,6 +70,9 @@ export default async function MyStocksPage() {
                   <TableCell>Name</TableCell>
                   <TableCell>Status</TableCell>
                   <TableCell>Prices stored</TableCell>
+                  <TableCell>
+                    <Term k="longTermHolding">Long-term holding?</Term>
+                  </TableCell>
                   <TableCell />
                 </TableRow>
               </TableHead>
@@ -107,6 +111,9 @@ export default async function MyStocksPage() {
                         {s.firstDate
                           ? `${day(s.firstDate)} to ${day(s.lastDate)} (${int(s.bars)} days)`
                           : "—"}
+                      </TableCell>
+                      <TableCell>
+                        <LongTermSwitch symbol={s.symbol} value={s.longTerm === true} />
                       </TableCell>
                       <TableCell align="right">
                         <RemoveStockButton symbol={s.symbol} />

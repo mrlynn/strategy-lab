@@ -31,6 +31,12 @@ const INDEXES: Record<string, IndexDef[]> = {
   ],
   [COLLECTIONS.trades]: [{ key: { runId: 1, "entry.date": 1 } }],
   [COLLECTIONS.myStocks]: [{ key: { symbol: 1 }, options: { unique: true } }],
+  [COLLECTIONS.follows]: [{ key: { strategyVersionId: 1 }, options: { unique: true } }],
+  [COLLECTIONS.dailySignals]: [
+    { key: { followId: 1, asOf: 1 }, options: { unique: true } },
+    { key: { asOf: -1 } },
+  ],
+  [COLLECTIONS.pots]: [{ key: { status: 1, createdAt: -1 } }],
 };
 
 export interface SetupReport {
