@@ -23,12 +23,14 @@ import {
   listStrategies,
   readyMyStockSymbols,
 } from "@strategy-lab/db";
-import { STOCK_RULES, bbands, computeStockStats, rsi, sma } from "@strategy-lab/engine";
+import { STOCK_RULES, computeStockStats, sma } from "@strategy-lab/engine";
 import { parseTickers, sp500Member } from "@strategy-lab/shared";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { LinkButton, TextLink } from "@/components/links";
 import { StockExplorer, type ExplorerData } from "@/components/stocks/StockExplorer";
+import { StockResearch } from "@/components/stocks/StockResearch";
+import { buildChartData } from "@/lib/chart-data";
 import { TryRuleButton } from "@/components/stocks/TryRuleButton";
 import { AutoRefresh } from "@/components/run/AutoRefresh";
 import { AddToMyStocksButton } from "@/components/research/AddToMyStocksButton";
@@ -37,7 +39,7 @@ import { KeyFacts, PastYear } from "@/components/research/StockFacts";
 import { StockSearch } from "@/components/research/StockSearch";
 import { Term } from "@/components/Term";
 import { getDb } from "@/lib/db";
-import { COMPARE_FUNDS, alignCloses, loadAdjusted, round2, round2OrNull } from "@/lib/prices";
+import { COMPARE_FUNDS, alignCloses, loadAdjusted, round2 } from "@/lib/prices";
 import { day, money, pct, signedPct } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -225,16 +227,11 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
   const closes = series.adj.c;
   const avg = sma(closes, 200);
   const stats = holdingStats(series.dates, closes, series.raw.c, avg);
-  const bands = bbands(closes, 20, 2);
+  const chartData = buildChartData(series, adjusted.get("SPY"));
   const explorer: ExplorerData = {
     symbol,
     dates: series.dates,
     close: closes.map(round2),
-    sma50: sma(closes, 50).map(round2OrNull),
-    sma200: avg.map(round2OrNull),
-    bbUpper: bands.upper.map(round2OrNull),
-    bbLower: bands.lower.map(round2OrNull),
-    rsi14: rsi(closes, 14).map((v) => (v == null ? null : Math.round(v * 10) / 10)),
     compare: [
       ...COMPARE_FUNDS.filter((f) => adjusted.has(f.symbol) && f.symbol !== symbol),
       ...others
@@ -333,6 +330,8 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
             </Typography>
           </CardContent>
         </Card>
+
+        <StockResearch data={chartData} />
 
         <StockExplorer data={explorer} />
 

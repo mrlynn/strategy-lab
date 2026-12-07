@@ -455,6 +455,74 @@ export const RESEARCH_GLOSSARY = {
   },
 } as const satisfies Record<string, GlossaryEntry>;
 
+export const CHART_GLOSSARY = {
+  candlestick: {
+    term: "Candlestick",
+    short: "One bar per day showing where the price opened, closed, and how high and low it went.",
+    long: "The thick body runs from the day's opening price to its closing price. Green (hollow on some apps) means it closed higher than it opened; red means it closed lower. The thin lines above and below, called wicks, reach the day's highest and lowest prices. A long wick means the price went somewhere during the day and got pushed back.",
+  },
+  ohlc: {
+    term: "Open, high, low, close",
+    short: "The four prices that sum up a trading day.",
+    long: "Open is the first trade of the day, close the last, high and low the extremes in between. Most daily charts, rules and returns use the close, because it's the price the whole market agreed on at the end of the day.",
+  },
+  volume: {
+    term: "Volume",
+    short: "How many shares changed hands that day.",
+    long: "Volume bars sit under the price. A big move on much higher volume than usual means lots of buyers or sellers acted on it, which traders read as a more serious move. A move on thin volume is easier to reverse. Volume is adjusted for splits, so a 4-for-1 split doesn't look like a sudden jump in trading.",
+  },
+  logScale: {
+    term: "Log scale",
+    short:
+      "A price axis where equal distances mean equal percent changes, not equal dollar changes.",
+    long: "On a normal axis a move from $10 to $20 looks tiny next to a move from $100 to $110, even though the first doubled your money and the second made 10%. On a log axis $10 to $20 and $100 to $200 look the same height. Use it for long periods, when a stock has grown a lot.",
+  },
+  percentScale: {
+    term: "Percent scale",
+    short: "The price axis shows the change since the first day on screen, in percent.",
+    long: "Handy for reading 'how much did it move over this stretch' straight off the chart. Drag or zoom and the zero point moves to the new first day.",
+  },
+  crosshair: {
+    term: "Crosshair",
+    short: "The cross that follows your pointer, with that day's exact numbers in the corner.",
+    long: "Point at any day to read its open, high, low, close, volume and indicator values. On a phone, press and hold.",
+  },
+  measure: {
+    term: "Measure",
+    short: "Pick two days on the chart and see how much the price changed between them.",
+    long: "Turn on Measure, click a starting day, then an ending day. You get the change in percent and dollars, the number of days, and the S&P 500's change over the same days for comparison.",
+  },
+  splitAdjusted: {
+    term: "Split-adjusted price",
+    short:
+      "Prices before a stock split are divided by the split, so the chart doesn't fall off a cliff on split day.",
+    long: "After a 4-for-1 split each share is worth a quarter as much, but you own four times as many: nothing really changed. Trading apps divide older prices by 4 so the line stays smooth. 'As traded' on this chart means split-adjusted only, like most trading apps; 'with dividends' also lowers older prices a little for each dividend paid, which is what the rules and returns in this app use.",
+  },
+} as const satisfies Record<string, GlossaryEntry>;
+
+export const WHATIF_GLOSSARY = {
+  lumpSum: {
+    term: "Lump sum",
+    short: "Investing all your money at once, on one day.",
+    long: "The opposite of spreading it out over time. Historically a lump sum has usually ended up ahead, because markets rise more often than they fall, but it hurts more if you happen to invest right before a big drop.",
+  },
+  dca: {
+    term: "Dollar-cost averaging",
+    short: "Investing the same amount on a schedule, such as $500 every month, whatever the price.",
+    long: "Your fixed amount buys more shares when the price is low and fewer when it's high. It takes the guesswork out of picking a day, and it softens the blow of investing right before a drop. Most retirement plans work this way.",
+  },
+  recovery: {
+    term: "Recovery time",
+    short: "How long it took to climb back to the previous high after a drop.",
+    long: "A 30% drop needs a 43% gain to get back to even, and that can take months or years. Recovery time tells you how long your money would have been under water.",
+  },
+  bearMarket: {
+    term: "Bear market",
+    short: "A fall of 20% or more from a recent high in a stock or the whole market.",
+    long: "A 10% fall is usually called a correction, 20% a bear market. The S&P 500 has had several since 2016: early 2020 (COVID), 2022 (inflation and rising interest rates), and a near miss in spring 2025.",
+  },
+} as const satisfies Record<string, GlossaryEntry>;
+
 export const GLOSSARY_SECTIONS = [
   { title: "The basics", entries: BASICS_GLOSSARY },
   { title: "Testing honestly", entries: CONCEPT_GLOSSARY },
@@ -463,6 +531,8 @@ export const GLOSSARY_SECTIONS = [
   { title: "Why a trade was sold", entries: EXIT_REASON_GLOSSARY },
   { title: "Results", entries: METRIC_GLOSSARY },
   { title: "Researching stocks", entries: RESEARCH_GLOSSARY },
+  { title: "Reading a chart", entries: CHART_GLOSSARY },
+  { title: "What-ifs", entries: WHATIF_GLOSSARY },
 ] as const;
 
 const ALL_ENTRIES: Record<string, GlossaryEntry> = Object.assign(
