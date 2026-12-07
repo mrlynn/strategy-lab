@@ -13,7 +13,7 @@ import Typography from "@mui/material/Typography";
 import { listMyStocks } from "@strategy-lab/db";
 import type { MyStockStatus } from "@strategy-lab/shared";
 import { AppShell } from "@/components/AppShell";
-import { TextLink } from "@/components/links";
+import { LinkButton, TextLink } from "@/components/links";
 import { AutoRefresh } from "@/components/run/AutoRefresh";
 import { AddStocksForm } from "@/components/stocks/AddStocksForm";
 import { LongTermSwitch } from "@/components/stocks/LongTermSwitch";
@@ -43,7 +43,16 @@ export default async function MyStocksPage() {
     <AppShell>
       <AutoRefresh active={busy} />
       <Stack spacing={3}>
-        <Typography variant="h1">My stocks</Typography>
+        <Stack direction="row" sx={{ alignItems: "center", gap: 2, flexWrap: "wrap" }}>
+          <Typography variant="h1" sx={{ flexGrow: 1 }}>
+            My stocks
+          </Typography>
+          {stocks.some((s) => s.status === "ready") && (
+            <LinkButton variant="outlined" href="/stocks/compare">
+              Compare them with the market
+            </LinkButton>
+          )}
+        </Stack>
         <Typography color="text.secondary">
           Add the stocks you own or are curious about. The lab checks each ticker, downloads its
           daily prices back to 2016, and keeps them up to date every evening. Then you can try a

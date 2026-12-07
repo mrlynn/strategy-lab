@@ -14,17 +14,17 @@ import {
   backtestRunsCollection,
   getMyStock,
   listStrategies,
-  loadBars,
-  loadCorporateActions,
+  readyMyStockSymbols,
 } from "@strategy-lab/db";
-import { STOCK_RULES, adjustBars } from "@strategy-lab/engine";
+import { STOCK_RULES, bbands, rsi, sma } from "@strategy-lab/engine";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { LinkButton, TextLink } from "@/components/links";
-import { StockChart, type PricePoint } from "@/components/stocks/StockChart";
+import { StockExplorer, type ExplorerData } from "@/components/stocks/StockExplorer";
 import { TryRuleButton } from "@/components/stocks/TryRuleButton";
 import { Term } from "@/components/Term";
 import { getDb } from "@/lib/db";
+import { COMPARE_FUNDS, alignCloses, loadAdjusted, round2, round2OrNull } from "@/lib/prices";
 import { day, money, pct, signedPct } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -82,17 +82,6 @@ function holdingStats(dates: string[], adj: number[], raw: number[], avg: (numbe
   return stats;
 }
 
-function movingAverage(values: number[], period: number): (number | null)[] {
-  const out: (number | null)[] = [];
-  let sum = 0;
-  for (let i = 0; i < values.length; i++) {
-    sum += values[i]!;
-    if (i >= period) sum -= values[i - period]!;
-    out.push(i >= period - 1 ? sum / period : null);
-  }
-  return out;
-}
-
 export default async function StockPage({ params }: { params: Promise<{ symbol: string }> }) {
   const symbol = decodeURIComponent((await params).symbol).toUpperCase();
   const db = getDb();
@@ -113,10 +102,9 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
     );
   }
 
-  const now = new Date();
-  const [barsBySymbol, actions, strategies, runs] = await Promise.all([
-    loadBars(db, [symbol], { to: now.toISOString().slice(0, 10) }, now),
-    loadCorporateActions(db, [symbol], now),
+  const others = (await readyMyStockSymbols(db)).filter((s) => s !== symbol);
+  const [adjusted, strategies, runs] = await Promise.all([
+    loadAdjusted([symbol, ...COMPARE_FUNDS.map((f) => f.symbol), ...others]),
     listStrategies(db),
     backtestRunsCollection(db)
       .find(
@@ -127,16 +115,28 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
       .limit(20)
       .toArray(),
   ]);
-  const bars = barsBySymbol[symbol] ?? [];
-  if (bars.length < 2) notFound();
-  const series = adjustBars(symbol, bars, actions);
-  const avg = movingAverage(series.adj.c, 200);
-  const stats = holdingStats(series.dates, series.adj.c, series.raw.c, avg);
-  const points: PricePoint[] = series.dates.map((d, i) => ({
-    date: d,
-    close: Math.round(series.adj.c[i]! * 100) / 100,
-    avg200: avg[i] == null ? null : Math.round(avg[i]! * 100) / 100,
-  }));
+  const series = adjusted.get(symbol);
+  if (!series) notFound();
+  const closes = series.adj.c;
+  const avg = sma(closes, 200);
+  const stats = holdingStats(series.dates, closes, series.raw.c, avg);
+  const bands = bbands(closes, 20, 2);
+  const explorer: ExplorerData = {
+    symbol,
+    dates: series.dates,
+    close: closes.map(round2),
+    sma50: sma(closes, 50).map(round2OrNull),
+    sma200: avg.map(round2OrNull),
+    bbUpper: bands.upper.map(round2OrNull),
+    bbLower: bands.lower.map(round2OrNull),
+    rsi14: rsi(closes, 14).map((v) => (v == null ? null : Math.round(v * 10) / 10)),
+    compare: [
+      ...COMPARE_FUNDS.filter((f) => adjusted.has(f.symbol) && f.symbol !== symbol),
+      ...others
+        .filter((s) => adjusted.has(s))
+        .map((s) => ({ symbol: s, label: s, group: "My other stocks" })),
+    ].map((c) => ({ ...c, closes: alignCloses(adjusted.get(c.symbol)!, series.dates) })),
+  };
   const names = new Map(strategies.map((s) => [s._id.toHexString(), s.name]));
 
   return (
@@ -189,17 +189,16 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
                 </Grid>
               ))}
             </Grid>
-            <StockChart points={points} symbol={symbol} />
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-              Prices are <Term k="adjustedPrice">adjusted</Term> for splits and dividends, so older
-              prices look lower than what was quoted at the time and the line shows what holding
-              really earned. The grey line is the 200-day average
+            <Typography variant="body2" color="text.secondary">
+              Returns count dividends as reinvested.
               {stats.above200 == null
-                ? "."
-                : `; today the price is ${stats.above200 ? "above" : "below"} it.`}
+                ? ""
+                : ` Today the price is ${stats.above200 ? "above" : "below"} its 200-day average.`}
             </Typography>
           </CardContent>
         </Card>
+
+        <StockExplorer data={explorer} />
 
         <Stack spacing={1}>
           <Typography variant="h2">Try a rule on {symbol}</Typography>
