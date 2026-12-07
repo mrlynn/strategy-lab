@@ -4,7 +4,10 @@ export type Series = (number | null)[];
  * Run `fn` on the part of `values` after its leading nulls and pad the result
  * back to full length. Lets an indicator take another indicator as its source.
  */
-export function onDefinedTail(values: readonly (number | null)[], fn: (v: number[]) => Series): Series {
+export function onDefinedTail(
+  values: readonly (number | null)[],
+  fn: (v: number[]) => Series,
+): Series {
   let start = 0;
   while (start < values.length && values[start] == null) start++;
   const tail: number[] = [];

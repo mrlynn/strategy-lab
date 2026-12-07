@@ -1,5 +1,23 @@
-import type { Condition, IndicatorSpec, Operand, PriceField, Source, StrategySpec } from "@strategy-lab/shared";
-import { atr, bbands, ema, highest, lowest, macd, onDefinedTail, rsi, sma, type Series } from "./indicators/index";
+import type {
+  Condition,
+  IndicatorSpec,
+  Operand,
+  PriceField,
+  Source,
+  StrategySpec,
+} from "@strategy-lab/shared";
+import {
+  atr,
+  bbands,
+  ema,
+  highest,
+  lowest,
+  macd,
+  onDefinedTail,
+  rsi,
+  sma,
+  type Series,
+} from "./indicators/index";
 import { num } from "./spec/validate";
 import type { AdjustedSeries } from "./types";
 
@@ -57,7 +75,8 @@ export function computeIndicators(
       const dep = get(source.ref);
       return dep[source.output ?? "value"] ?? dep[Object.keys(dep)[0]!]!;
     };
-    const p = (v: Parameters<typeof num>[0] | undefined, d: number) => (v === undefined ? d : num(v, params));
+    const p = (v: Parameters<typeof num>[0] | undefined, d: number) =>
+      v === undefined ? d : num(v, params);
     let res: Record<string, Series>;
     switch (spec.type) {
       case "sma":
@@ -83,7 +102,10 @@ export function computeIndicators(
         const parts = ["macd", "signal", "histogram"] as const;
         const r: Record<string, Series> = {};
         for (const part of parts) {
-          r[part] = onDefinedTail(values, (v) => macd(v, p(spec.fast, 12), p(spec.slow, 26), p(spec.signal, 9))[part]);
+          r[part] = onDefinedTail(
+            values,
+            (v) => macd(v, p(spec.fast, 12), p(spec.slow, 26), p(spec.signal, 9))[part],
+          );
         }
         res = r;
         break;
@@ -93,7 +115,10 @@ export function computeIndicators(
         const parts = ["upper", "middle", "lower", "bandwidth", "percentB"] as const;
         const r: Record<string, Series> = {};
         for (const part of parts) {
-          r[part] = onDefinedTail(values, (v) => bbands(v, p(spec.period, 20), p(spec.stdDev, 2))[part]);
+          r[part] = onDefinedTail(
+            values,
+            (v) => bbands(v, p(spec.period, 20), p(spec.stdDev, 2))[part],
+          );
         }
         res = r;
         break;
@@ -191,7 +216,8 @@ export class BarView {
         const b = v(c.right);
         const pa = prev.value(c.left);
         const pb = prev.value(c.right);
-        if (a === undefined || b === undefined || pa === undefined || pb === undefined) return undefined;
+        if (a === undefined || b === undefined || pa === undefined || pb === undefined)
+          return undefined;
         return c.op === "crossesAbove" ? a > b && pa <= pb : a < b && pa >= pb;
       }
       case "between": {

@@ -29,8 +29,22 @@ export const SMA_CROSS_EXAMPLE: StrategySpec = {
   schemaVersion: 1,
   universe: { type: "symbols", symbols: ["SPY"] },
   parameters: {
-    fast: { default: 20, min: 5, max: 100, step: 5, integer: true, description: "Days in the short average" },
-    slow: { default: 50, min: 20, max: 300, step: 10, integer: true, description: "Days in the long average" },
+    fast: {
+      default: 20,
+      min: 5,
+      max: 100,
+      step: 5,
+      integer: true,
+      description: "Days in the short average",
+    },
+    slow: {
+      default: 50,
+      min: 20,
+      max: 300,
+      step: 10,
+      integer: true,
+      description: "Days in the long average",
+    },
   },
   indicators: {
     smaFast: { type: "sma", source: "close", period: { param: "fast" } },
@@ -50,7 +64,10 @@ export const SMA_CROSS_EXAMPLE: StrategySpec = {
 /** Spec section 11: golden cross across the ETF universe with a 10% trailing stop. */
 export const GOLDEN_CROSS_EXAMPLE: StrategySpec = {
   schemaVersion: 1,
-  universe: { type: "symbols", symbols: ["SPY", "QQQ", "IWM", "DIA", "XLK", "XLF", "XLE", "XLV", "XLI", "XLP"] },
+  universe: {
+    type: "symbols",
+    symbols: ["SPY", "QQQ", "IWM", "DIA", "XLK", "XLF", "XLE", "XLV", "XLI", "XLP"],
+  },
   parameters: {
     fast: { default: 50, min: 10, max: 100, step: 10, integer: true },
     slow: { default: 200, min: 100, max: 300, step: 25, integer: true },
@@ -64,7 +81,9 @@ export const GOLDEN_CROSS_EXAMPLE: StrategySpec = {
     entry: [{ op: "crossesAbove", left: { ref: "smaFast" }, right: { ref: "smaSlow" } }],
     exit: [],
   },
-  stops: { trailingStop: { type: "percent", value: { param: "trailPct" }, anchor: "highestClose" } },
+  stops: {
+    trailingStop: { type: "percent", value: { param: "trailPct" }, anchor: "highestClose" },
+  },
   sizing: { type: "percentEquity", value: 10, rounding: "whole" },
   portfolio: { initialCapital: 100000, maxPositions: 10 },
   costs: { commission: { perTrade: 0 }, slippageBps: 5 },
@@ -74,5 +93,8 @@ export const GOLDEN_CROSS_EXAMPLE: StrategySpec = {
 
 export const EXAMPLES = {
   "sma-cross": { name: "20/50-day moving average crossover on SPY", spec: SMA_CROSS_EXAMPLE },
-  "golden-cross": { name: "Golden cross with 10% trailing stop on ETFs", spec: GOLDEN_CROSS_EXAMPLE },
+  "golden-cross": {
+    name: "Golden cross with 10% trailing stop on ETFs",
+    spec: GOLDEN_CROSS_EXAMPLE,
+  },
 } as const;

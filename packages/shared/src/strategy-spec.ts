@@ -18,11 +18,7 @@ export type Operand =
   | { position: PositionField };
 
 export type PositionField =
-  | "entryPrice"
-  | "barsHeld"
-  | "highestCloseSinceEntry"
-  | "lowestCloseSinceEntry"
-  | "unrealizedPct";
+  "entryPrice" | "barsHeld" | "highestCloseSinceEntry" | "lowestCloseSinceEntry" | "unrealizedPct";
 
 // ---------- Conditions ----------
 export type CompareOp = "gt" | "gte" | "lt" | "lte" | "eq";
@@ -85,7 +81,8 @@ export interface Portfolio {
 }
 
 // ---------- Stops ----------
-export type Distance = { type: "percent"; value: Num } | { type: "atr"; ref: string; multiple: Num };
+export type Distance =
+  { type: "percent"; value: Num } | { type: "atr"; ref: string; multiple: Num };
 
 export interface Stops {
   stopLoss?: Distance;

@@ -1,6 +1,11 @@
 import { ObjectId, type Db } from "mongodb";
 import type { BacktestResult } from "@strategy-lab/shared";
-import { backtestRunsCollection, tradesCollection, type BacktestRunDoc, type StrategyVersionDoc } from "./collections";
+import {
+  backtestRunsCollection,
+  tradesCollection,
+  type BacktestRunDoc,
+  type StrategyVersionDoc,
+} from "./collections";
 
 /** Store a finished backtest: the run document plus one document per trade. */
 export async function saveBacktestRun(

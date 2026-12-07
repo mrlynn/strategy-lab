@@ -21,7 +21,14 @@ function days(n: number): string[] {
 
 function bars(rows: [open: number, close: number][]): RawBar[] {
   const ds = days(rows.length);
-  return rows.map(([o, c], i) => ({ date: ds[i]!, o, h: Math.max(o, c), l: Math.min(o, c), c, v: 1_000_000 }));
+  return rows.map(([o, c], i) => ({
+    date: ds[i]!,
+    o,
+    h: Math.max(o, c),
+    l: Math.min(o, c),
+    c,
+    v: 1_000_000,
+  }));
 }
 
 const threshold = (over: Partial<StrategySpec> = {}): StrategySpec => ({
@@ -111,22 +118,48 @@ describe("no look-ahead (B3)", () => {
     }
     const base = bars(rows);
     const cut = 200;
-    const altered = base.map((b, i) => (i > cut ? { ...b, o: b.o * 1.5, c: b.c * 0.5, h: b.h * 1.5, l: b.l * 0.5 } : b));
-    const spec: StrategySpec = { ...SMA_CROSS_EXAMPLE, parameters: { fast: { default: 5 }, slow: { default: 15 } } };
-    const run = (b: RawBar[]) => runBacktest({ spec, bars: { SPY: b }, actions: [], range: { start: b[0]!.date, end: b.at(-1)!.date } });
+    const altered = base.map((b, i) =>
+      i > cut ? { ...b, o: b.o * 1.5, c: b.c * 0.5, h: b.h * 1.5, l: b.l * 0.5 } : b,
+    );
+    const spec: StrategySpec = {
+      ...SMA_CROSS_EXAMPLE,
+      parameters: { fast: { default: 5 }, slow: { default: 15 } },
+    };
+    const run = (b: RawBar[]) =>
+      runBacktest({
+        spec,
+        bars: { SPY: b },
+        actions: [],
+        range: { start: b[0]!.date, end: b.at(-1)!.date },
+      });
     const a = run(base);
     const b = run(altered);
     const cutDate = base[cut]!.date;
-    const early = (r: typeof a) => r.trades.filter((t) => t.entry.signalDate <= cutDate).map((t) => t.entry);
+    const early = (r: typeof a) =>
+      r.trades.filter((t) => t.entry.signalDate <= cutDate).map((t) => t.entry);
     expect(early(a).length).toBeGreaterThan(2);
     expect(early(b)).toEqual(early(a));
     expect(b.equity.slice(0, cut + 1)).toEqual(a.equity.slice(0, cut + 1));
   });
 
   it("every fill happens on a later day than its signal", () => {
-    const data = bars(Array.from({ length: 120 }, (_, i) => [100 + 10 * Math.sin(i / 5), 100 + 10 * Math.sin((i + 0.5) / 5)] as [number, number]));
-    const spec: StrategySpec = { ...SMA_CROSS_EXAMPLE, parameters: { fast: { default: 3 }, slow: { default: 8 } } };
-    const r = runBacktest({ spec, bars: { SPY: data }, actions: [], range: { start: data[0]!.date, end: data.at(-1)!.date } });
+    const data = bars(
+      Array.from(
+        { length: 120 },
+        (_, i) =>
+          [100 + 10 * Math.sin(i / 5), 100 + 10 * Math.sin((i + 0.5) / 5)] as [number, number],
+      ),
+    );
+    const spec: StrategySpec = {
+      ...SMA_CROSS_EXAMPLE,
+      parameters: { fast: { default: 3 }, slow: { default: 8 } },
+    };
+    const r = runBacktest({
+      spec,
+      bars: { SPY: data },
+      actions: [],
+      range: { start: data[0]!.date, end: data.at(-1)!.date },
+    });
     expect(r.trades.length).toBeGreaterThanOrEqual(3);
     for (const t of r.trades) {
       expect(t.entry.date > t.entry.signalDate).toBe(true);
@@ -155,7 +188,12 @@ describe("trailing stop (spec section 11 trace)", () => {
       sizing: { type: "percentEquity", value: 10 },
       costs: { commission: { perTrade: 0 }, slippageBps: 5 },
     });
-    const r = runBacktest({ spec, bars: { SPY: data }, actions: [], range: { start: data[0]!.date, end: data.at(-1)!.date } });
+    const r = runBacktest({
+      spec,
+      bars: { SPY: data },
+      actions: [],
+      range: { start: data[0]!.date, end: data.at(-1)!.date },
+    });
     const t = r.trades[0]!;
     expect(t.shares).toBe(100);
     expect(t.entry.price).toBeCloseTo(101.0505, 10);
@@ -177,7 +215,10 @@ describe("splits and dividends", () => {
       [98, 98], //   ex-dividend $2
       [98, 98],
     ]);
-    const spec = threshold({ rules: { entry: [{ op: "gt", left: { price: "close" }, right: { const: 103 } }], exit: [] }, stops: { timeStop: { maxBars: 100 } } });
+    const spec = threshold({
+      rules: { entry: [{ op: "gt", left: { price: "close" }, right: { const: 103 } }], exit: [] },
+      stops: { timeStop: { maxBars: 100 } },
+    });
     const r = runBacktest({
       spec,
       bars: { SPY: data },
@@ -200,7 +241,10 @@ describe("splits and dividends", () => {
       [25, 25], // 4-for-1
       [25, 25],
     ]);
-    const spec = threshold({ rules: { entry: [{ op: "gt", left: { price: "close" }, right: { const: 26 } }], exit: [] }, stops: { timeStop: { maxBars: 100 } } });
+    const spec = threshold({
+      rules: { entry: [{ op: "gt", left: { price: "close" }, right: { const: 26 } }], exit: [] },
+      stops: { timeStop: { maxBars: 100 } },
+    });
     const r = runBacktest({
       spec,
       bars: { SPY: data },
@@ -210,29 +254,52 @@ describe("splits and dividends", () => {
     const t = r.trades[0]!;
     // Account value shouldn't jump on a split.
     expect(r.equity[3]!.equity).toBeCloseTo(r.equity[2]!.equity, 6);
-    expect(r.notes.find((n) => n.kind === "split")!.message).toContain(`${t.shares / 4} shares became ${t.shares}`);
+    expect(r.notes.find((n) => n.kind === "split")!.message).toContain(
+      `${t.shares / 4} shares became ${t.shares}`,
+    );
   });
 });
 
 describe("in-sample / out-of-sample split (B4)", () => {
   it("defaults to the last 30% of tradable days and attributes trades by entry date", () => {
-    const data = bars(Array.from({ length: 200 }, (_, i) => [100 + 10 * Math.sin(i / 6), 100 + 10 * Math.sin((i + 0.5) / 6)] as [number, number]));
-    const spec: StrategySpec = { ...SMA_CROSS_EXAMPLE, parameters: { fast: { default: 3 }, slow: { default: 10 } } };
-    const r = runBacktest({ spec, bars: { SPY: data }, actions: [], range: { start: data[0]!.date, end: data.at(-1)!.date } });
+    const data = bars(
+      Array.from(
+        { length: 200 },
+        (_, i) =>
+          [100 + 10 * Math.sin(i / 6), 100 + 10 * Math.sin((i + 0.5) / 6)] as [number, number],
+      ),
+    );
+    const spec: StrategySpec = {
+      ...SMA_CROSS_EXAMPLE,
+      parameters: { fast: { default: 3 }, slow: { default: 10 } },
+    };
+    const r = runBacktest({
+      spec,
+      bars: { SPY: data },
+      actions: [],
+      range: { start: data[0]!.date, end: data.at(-1)!.date },
+    });
     // maxLookback = 10 + 1 for the crossover -> first tradable is the 11th bar.
     expect(r.firstTradableDate).toBe(data[10]!.date);
     expect(r.outOfSampleStart).toBe(data[10 + Math.floor(190 * 0.7)]!.date);
-    for (const t of r.trades) expect(t.period).toBe(t.entry.date < r.outOfSampleStart ? "inSample" : "outOfSample");
+    for (const t of r.trades)
+      expect(t.period).toBe(t.entry.date < r.outOfSampleStart ? "inSample" : "outOfSample");
     expect(r.metrics.inSample!.endDate < r.outOfSampleStart).toBe(true);
     expect(r.metrics.outOfSample!.startDate).toBe(r.outOfSampleStart);
-    expect(r.metrics.inSample!.tradeCount + r.metrics.outOfSample!.tradeCount).toBe(r.metrics.full.tradeCount);
+    expect(r.metrics.inSample!.tradeCount + r.metrics.outOfSample!.tradeCount).toBe(
+      r.metrics.full.tradeCount,
+    );
     expect(r.verdict.headline.length).toBeGreaterThan(10);
   });
 });
 
 describe("computeMetrics", () => {
   it("measures drawdown, return and exposure", () => {
-    const pts = [110, 120, 90, 100, 130].map((value, i) => ({ date: `d${i}`, value, invested: i % 2 === 0 }));
+    const pts = [110, 120, 90, 100, 130].map((value, i) => ({
+      date: `d${i}`,
+      value,
+      invested: i % 2 === 0,
+    }));
     const m = computeMetrics(pts, 100, []);
     expect(m.totalReturn).toBeCloseTo(0.3);
     expect(m.maxDrawdown).toBeCloseTo(90 / 120 - 1);
@@ -270,7 +337,10 @@ describe("validateStrategy", () => {
     const v = validateStrategy({
       ...SMA_CROSS_EXAMPLE,
       indicators: { high20: { type: "highest", source: "close", period: 20 } },
-      rules: { entry: [{ op: "gt", left: { price: "close" }, right: { ref: "high20" } }], exit: [{ op: "lt", left: { price: "close" }, right: { const: 1 } }] },
+      rules: {
+        entry: [{ op: "gt", left: { price: "close" }, right: { ref: "high20" } }],
+        exit: [{ op: "lt", left: { price: "close" }, right: { const: 1 } }],
+      },
     });
     expect(v.ok).toBe(true);
     expect(v.warnings[0]!.message).toContain('"offset": 1');

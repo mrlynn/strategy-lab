@@ -32,7 +32,9 @@ export async function saveStrategyVersion(
 ): Promise<SaveResult> {
   const check = validateStrategy(input.spec);
   if (!check.ok) {
-    throw new Error(`The strategy has problems:\n${check.errors.map((e) => `  - ${e.path}: ${e.message}`).join("\n")}`);
+    throw new Error(
+      `The strategy has problems:\n${check.errors.map((e) => `  - ${e.path}: ${e.message}`).join("\n")}`,
+    );
   }
   const hash = contentHash(input.spec);
   const strategies = strategiesCollection(db);
@@ -55,7 +57,12 @@ export async function saveStrategyVersion(
 
   const latest = await versions.findOne({ strategyId: strategy._id }, { sort: { version: -1 } });
   if (latest && latest.contentHash === hash) {
-    return { strategyId: strategy._id, versionId: latest._id, version: latest.version, created: false };
+    return {
+      strategyId: strategy._id,
+      versionId: latest._id,
+      version: latest.version,
+      created: false,
+    };
   }
   const version = (latest?.version ?? 0) + 1;
   const doc: StrategyVersionDoc = {
@@ -71,10 +78,18 @@ export async function saveStrategyVersion(
     createdAt: now,
   };
   await versions.insertOne(doc);
-  await strategies.updateOne({ _id: strategy._id }, { $set: { latestVersion: version, updatedAt: now } });
+  await strategies.updateOne(
+    { _id: strategy._id },
+    { $set: { latestVersion: version, updatedAt: now } },
+  );
   return { strategyId: strategy._id, versionId: doc._id, version, created: true };
 }
 
-export async function getStrategyVersion(db: Db, id: ObjectId | string): Promise<StrategyVersionDoc | null> {
-  return strategyVersionsCollection(db).findOne({ _id: typeof id === "string" ? new ObjectId(id) : id });
+export async function getStrategyVersion(
+  db: Db,
+  id: ObjectId | string,
+): Promise<StrategyVersionDoc | null> {
+  return strategyVersionsCollection(db).findOne({
+    _id: typeof id === "string" ? new ObjectId(id) : id,
+  });
 }

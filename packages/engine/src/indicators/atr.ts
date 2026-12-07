@@ -16,7 +16,11 @@ export function atr(
   const out: Series = new Array(n).fill(null);
   if (n <= period) return out;
   const tr = (i: number) =>
-    Math.max(high[i]! - low[i]!, Math.abs(high[i]! - close[i - 1]!), Math.abs(low[i]! - close[i - 1]!));
+    Math.max(
+      high[i]! - low[i]!,
+      Math.abs(high[i]! - close[i - 1]!),
+      Math.abs(low[i]! - close[i - 1]!),
+    );
   let sum = 0;
   for (let i = 1; i <= period; i++) sum += tr(i);
   let prev = sum / period;

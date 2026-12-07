@@ -61,7 +61,10 @@ export type StrategyVersionDoc = Omit<StrategyVersion, "_id" | "strategyId"> & {
   _id: ObjectId;
   strategyId: ObjectId;
 };
-export type BacktestRunDoc = Omit<BacktestRun, "_id" | "strategyId" | "strategyVersionId" | "jobId"> & {
+export type BacktestRunDoc = Omit<
+  BacktestRun,
+  "_id" | "strategyId" | "strategyVersionId" | "jobId"
+> & {
   _id: ObjectId;
   strategyId: ObjectId;
   strategyVersionId: ObjectId;

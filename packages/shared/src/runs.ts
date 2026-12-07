@@ -35,12 +35,7 @@ export interface PeriodMetrics {
 }
 
 export type ExitReason =
-  | "rule"
-  | "stopLoss"
-  | "trailingStop"
-  | "takeProfit"
-  | "timeStop"
-  | "endOfData";
+  "rule" | "stopLoss" | "trailingStop" | "takeProfit" | "timeStop" | "endOfData";
 
 export type Period = "inSample" | "outOfSample";
 

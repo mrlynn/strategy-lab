@@ -6,10 +6,14 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "data:backfill": "tsx scripts/backfill.ts",
+    "data:check": "tsx scripts/check-data.ts",
+    "backtest": "tsx scripts/backtest.ts"
   },
   "dependencies": {
     "@strategy-lab/db": "^0.0.0",
+    "@strategy-lab/engine": "^0.0.0",
     "@strategy-lab/shared": "^0.0.0",
     "mongodb": "^7.10.0",
     "zod": "^4.6.7"

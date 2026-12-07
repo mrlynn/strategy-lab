@@ -70,21 +70,29 @@ export function validateStrategy(input: unknown): ValidationResult {
   }
   const s = input;
 
-  if (s.schemaVersion !== 1) err("schemaVersion", 'Set "schemaVersion": 1 (the only format version so far).');
+  if (s.schemaVersion !== 1)
+    err("schemaVersion", 'Set "schemaVersion": 1 (the only format version so far).');
 
   // Universe
-  if (!isObj(s.universe)) err("universe", 'Add a universe, e.g. { "type": "symbols", "symbols": ["SPY"] }.');
+  if (!isObj(s.universe))
+    err("universe", 'Add a universe, e.g. { "type": "symbols", "symbols": ["SPY"] }.');
   else if (s.universe.type === "symbols") {
     const syms = s.universe.symbols;
     if (!Array.isArray(syms) || syms.length === 0)
-      err("universe.symbols", "List at least one ticker symbol to trade, e.g. [\"SPY\", \"QQQ\"].");
+      err("universe.symbols", 'List at least one ticker symbol to trade, e.g. ["SPY", "QQQ"].');
     else
       syms.forEach((x, i) => {
-        if (typeof x !== "string" || !/^[A-Z][A-Z0-9.\-]{0,9}$/.test(x))
-          err(`universe.symbols[${i}]`, `"${String(x)}" doesn't look like a ticker. Use upper case, like "SPY".`);
+        if (typeof x !== "string" || !/^[A-Z][A-Z0-9.-]{0,9}$/.test(x))
+          err(
+            `universe.symbols[${i}]`,
+            `"${String(x)}" doesn't look like a ticker. Use upper case, like "SPY".`,
+          );
       });
   } else if (s.universe.type === "named") {
-    err("universe.type", 'Named universes aren\'t supported yet. Use { "type": "symbols", "symbols": [...] }.');
+    err(
+      "universe.type",
+      'Named universes aren\'t supported yet. Use { "type": "symbols", "symbols": [...] }.',
+    );
   } else err("universe.type", 'universe.type must be "symbols".');
 
   // Parameters
@@ -97,14 +105,21 @@ export function validateStrategy(input: unknown): ValidationResult {
           err(path, `Give "${name}" a numeric default, e.g. { "default": 50 }.`);
           continue;
         }
-        if (typeof p.min === "number" && p.default < p.min) err(path, `default ${p.default} is below min ${p.min}.`);
-        if (typeof p.max === "number" && p.default > p.max) err(path, `default ${p.default} is above max ${p.max}.`);
-        if (p.integer === true && !Number.isInteger(p.default)) err(path, `"${name}" is marked integer but its default isn't a whole number.`);
+        if (typeof p.min === "number" && p.default < p.min)
+          err(path, `default ${p.default} is below min ${p.min}.`);
+        if (typeof p.max === "number" && p.default > p.max)
+          err(path, `default ${p.default} is above max ${p.max}.`);
+        if (p.integer === true && !Number.isInteger(p.default))
+          err(path, `"${name}" is marked integer but its default isn't a whole number.`);
         ctx.params[name] = p.default;
       }
   }
 
-  const resolve = (n: unknown, path: string, kind: "period" | "positive" | "nonneg"): number | null => {
+  const resolve = (
+    n: unknown,
+    path: string,
+    kind: "period" | "positive" | "nonneg",
+  ): number | null => {
     let v: unknown = n;
     if (isObj(n) && typeof n.param === "string") {
       if (!(n.param in ctx.params)) {
@@ -114,7 +129,7 @@ export function validateStrategy(input: unknown): ValidationResult {
       v = ctx.params[n.param];
     }
     if (typeof v !== "number" || !Number.isFinite(v)) {
-      err(path, "Expected a number or { \"param\": \"name\" }.");
+      err(path, 'Expected a number or { "param": "name" }.');
       return null;
     }
     if (kind === "period" && (!Number.isInteger(v) || v < 1)) {
@@ -140,18 +155,29 @@ export function validateStrategy(input: unknown): ValidationResult {
     for (const [name, raw] of Object.entries(s.indicators)) {
       const path = `indicators.${name}`;
       if (!isObj(raw) || typeof raw.type !== "string" || !(raw.type in INDICATOR_OUTPUTS)) {
-        err(path, `Unknown indicator type. Use one of: ${Object.keys(INDICATOR_OUTPUTS).join(", ")}.`);
+        err(
+          path,
+          `Unknown indicator type. Use one of: ${Object.keys(INDICATOR_OUTPUTS).join(", ")}.`,
+        );
         continue;
       }
       if (raw.type === "atr" && raw.source !== undefined)
-        ctx.warnings.push({ path: `${path}.source`, message: "ATR always uses high, low and close; source is ignored." });
+        ctx.warnings.push({
+          path: `${path}.source`,
+          message: "ATR always uses high, low and close; source is ignored.",
+        });
       if (raw.source !== undefined && raw.type !== "atr") {
         const src = raw.source;
         if (typeof src === "string") {
-          if (!PRICE_FIELDS.includes(src)) err(`${path}.source`, `source must be one of ${PRICE_FIELDS.join(", ")}, or { "ref": "otherIndicator" }.`);
+          if (!PRICE_FIELDS.includes(src))
+            err(
+              `${path}.source`,
+              `source must be one of ${PRICE_FIELDS.join(", ")}, or { "ref": "otherIndicator" }.`,
+            );
         } else if (isObj(src) && typeof src.ref === "string") {
           checkRef(ctx, src.ref, src.output, `${path}.source`);
-        } else err(`${path}.source`, 'source must be a price field like "close" or { "ref": "name" }.');
+        } else
+          err(`${path}.source`, 'source must be a price field like "close" or { "ref": "name" }.');
       }
     }
     // Cycle check + lookback.
@@ -159,7 +185,10 @@ export function validateStrategy(input: unknown): ValidationResult {
     const visit = (name: string, trail: string[]): number => {
       if (state[name] === "done") return indicatorLookback[name] ?? 0;
       if (state[name] === "visiting") {
-        err(`indicators.${name}`, `Indicators refer to each other in a loop: ${[...trail, name].join(" → ")}.`);
+        err(
+          `indicators.${name}`,
+          `Indicators refer to each other in a loop: ${[...trail, name].join(" → ")}.`,
+        );
         return 0;
       }
       const spec = ctx.indicators[name] as unknown as Record<string, unknown> | undefined;
@@ -167,10 +196,15 @@ export function validateStrategy(input: unknown): ValidationResult {
       state[name] = "visiting";
       const path = `indicators.${name}`;
       const src = spec.source;
-      const base = isObj(src) && typeof src.ref === "string" && src.ref in ctx.indicators ? visit(src.ref, [...trail, name]) : 1;
+      const base =
+        isObj(src) && typeof src.ref === "string" && src.ref in ctx.indicators
+          ? visit(src.ref, [...trail, name])
+          : 1;
       const d = INDICATOR_DEFAULTS[spec.type as string] ?? {};
       const num = (key: string, kind: "period" | "positive" = "period") =>
-        spec[key] === undefined && d[key] !== undefined ? d[key]! : (resolve(spec[key], `${path}.${key}`, kind) ?? 1);
+        spec[key] === undefined && d[key] !== undefined
+          ? d[key]!
+          : (resolve(spec[key], `${path}.${key}`, kind) ?? 1);
       let lb = base;
       switch (spec.type) {
         case "sma":
@@ -207,21 +241,33 @@ export function validateStrategy(input: unknown): ValidationResult {
 
   // Rules
   let ruleLookback = 1;
-  const operand = (o: unknown, path: string, side: "entry" | "exit" | "sizing" | "rank"): number => {
+  const operand = (
+    o: unknown,
+    path: string,
+    side: "entry" | "exit" | "sizing" | "rank",
+  ): number => {
     if (!isObj(o)) {
-      err(path, 'Expected a value like { "price": "close" }, { "ref": "sma50" } or { "const": 30 }.');
+      err(
+        path,
+        'Expected a value like { "price": "close" }, { "ref": "sma50" } or { "const": 30 }.',
+      );
       return 1;
     }
     const offset = o.offset;
     let off = 0;
     if (offset !== undefined) {
-      if (typeof offset !== "number" || !Number.isInteger(offset)) err(`${path}.offset`, "offset must be a whole number of days back.");
+      if (typeof offset !== "number" || !Number.isInteger(offset))
+        err(`${path}.offset`, "offset must be a whole number of days back.");
       else if (offset < 0)
-        err(`${path}.offset`, "offset can't be negative: that would read the future (look-ahead). Use 0 for today, 1 for yesterday.");
+        err(
+          `${path}.offset`,
+          "offset can't be negative: that would read the future (look-ahead). Use 0 for today, 1 for yesterday.",
+        );
       else off = offset;
     }
     if ("price" in o) {
-      if (!PRICE_FIELDS.includes(String(o.price))) err(`${path}.price`, `price must be one of ${PRICE_FIELDS.join(", ")}.`);
+      if (!PRICE_FIELDS.includes(String(o.price)))
+        err(`${path}.price`, `price must be one of ${PRICE_FIELDS.join(", ")}.`);
       return 1 + off;
     }
     if ("ref" in o) {
@@ -233,7 +279,8 @@ export function validateStrategy(input: unknown): ValidationResult {
       return (indicatorLookback[o.ref] ?? 1) + off;
     }
     if ("const" in o) {
-      if (typeof o.const !== "number" || !Number.isFinite(o.const)) err(`${path}.const`, "const must be a number.");
+      if (typeof o.const !== "number" || !Number.isFinite(o.const))
+        err(`${path}.const`, "const must be a number.");
       return 1;
     }
     if ("param" in o) {
@@ -244,7 +291,10 @@ export function validateStrategy(input: unknown): ValidationResult {
       if (!POSITION_FIELDS.includes(String(o.position)))
         err(`${path}.position`, `position must be one of ${POSITION_FIELDS.join(", ")}.`);
       if (side === "entry" || side === "rank")
-        err(path, "Position values (like entryPrice) only exist while holding, so they can only be used in exit rules.");
+        err(
+          path,
+          "Position values (like entryPrice) only exist while holding, so they can only be used in exit rules.",
+        );
       return 1;
     }
     if ("op" in o && ARITH.includes(String(o.op))) {
@@ -252,9 +302,15 @@ export function validateStrategy(input: unknown): ValidationResult {
         err(`${path}.args`, `"${String(o.op)}" takes exactly two values in args.`);
         return 1;
       }
-      return Math.max(operand(o.args[0], `${path}.args[0]`, side), operand(o.args[1], `${path}.args[1]`, side));
+      return Math.max(
+        operand(o.args[0], `${path}.args[0]`, side),
+        operand(o.args[1], `${path}.args[1]`, side),
+      );
     }
-    err(path, 'Not a recognised value. Use price, ref, const, param, position, or { "op": "add"|"sub"|"mul"|"div", "args": [a, b] }.');
+    err(
+      path,
+      'Not a recognised value. Use price, ref, const, param, position, or { "op": "add"|"sub"|"mul"|"div", "args": [a, b] }.',
+    );
     return 1;
   };
 
@@ -271,7 +327,9 @@ export function validateStrategy(input: unknown): ValidationResult {
       return Math.max(l, r);
     }
     if (op === "crossesAbove" || op === "crossesBelow")
-      return Math.max(operand(c.left, `${path}.left`, side), operand(c.right, `${path}.right`, side)) + 1;
+      return (
+        Math.max(operand(c.left, `${path}.left`, side), operand(c.right, `${path}.right`, side)) + 1
+      );
     if (op === "between")
       return Math.max(
         operand(c.value, `${path}.value`, side),
@@ -280,7 +338,8 @@ export function validateStrategy(input: unknown): ValidationResult {
       );
     if (op === "rising" || op === "falling") {
       const bars = c.bars;
-      if (typeof bars !== "number" || !Number.isInteger(bars) || bars < 1) err(`${path}.bars`, "bars must be a whole number, 1 or more.");
+      if (typeof bars !== "number" || !Number.isInteger(bars) || bars < 1)
+        err(`${path}.bars`, "bars must be a whole number, 1 or more.");
       return operand(c.value, `${path}.value`, side) + (typeof bars === "number" ? bars : 1);
     }
     if (op === "all" || op === "any") {
@@ -293,20 +352,33 @@ export function validateStrategy(input: unknown): ValidationResult {
     if (op === "not") return condition(c.of, `${path}.of`, side);
     if (op === "persisted") {
       const bars = c.bars;
-      if (typeof bars !== "number" || !Number.isInteger(bars) || bars < 1) err(`${path}.bars`, "bars must be a whole number, 1 or more.");
+      if (typeof bars !== "number" || !Number.isInteger(bars) || bars < 1)
+        err(`${path}.bars`, "bars must be a whole number, 1 or more.");
       return condition(c.of, `${path}.of`, side) + (typeof bars === "number" ? bars - 1 : 0);
     }
-    err(`${path}.op`, `Unknown operator "${op}". Use gt, gte, lt, lte, eq, crossesAbove, crossesBelow, between, rising, falling, all, any, not or persisted.`);
+    err(
+      `${path}.op`,
+      `Unknown operator "${op}". Use gt, gte, lt, lte, eq, crossesAbove, crossesBelow, between, rising, falling, all, any, not or persisted.`,
+    );
     return 1;
   };
 
   if (!isObj(s.rules)) err("rules", 'Add rules: { "entry": [...], "exit": [...] }.');
   else {
     const { entry, exit } = s.rules;
-    if (!Array.isArray(entry) || entry.length === 0) err("rules.entry", "Add at least one entry (buy) condition.");
-    else entry.forEach((c, i) => (ruleLookback = Math.max(ruleLookback, condition(c, `rules.entry[${i}]`, "entry"))));
-    if (!Array.isArray(exit)) err("rules.exit", "rules.exit must be a list (it may be empty if stops handle exits).");
-    else exit.forEach((c, i) => (ruleLookback = Math.max(ruleLookback, condition(c, `rules.exit[${i}]`, "exit"))));
+    if (!Array.isArray(entry) || entry.length === 0)
+      err("rules.entry", "Add at least one entry (buy) condition.");
+    else
+      entry.forEach(
+        (c, i) =>
+          (ruleLookback = Math.max(ruleLookback, condition(c, `rules.entry[${i}]`, "entry"))),
+      );
+    if (!Array.isArray(exit))
+      err("rules.exit", "rules.exit must be a list (it may be empty if stops handle exits).");
+    else
+      exit.forEach(
+        (c, i) => (ruleLookback = Math.max(ruleLookback, condition(c, `rules.exit[${i}]`, "exit"))),
+      );
   }
 
   // Sizing
@@ -314,25 +386,41 @@ export function validateStrategy(input: unknown): ValidationResult {
   else {
     const t = s.sizing.type;
     if (!["percentEquity", "fixedNotional", "fixedShares", "riskPercent"].includes(String(t)))
-      err("sizing.type", "sizing.type must be percentEquity, fixedNotional, fixedShares or riskPercent.");
+      err(
+        "sizing.type",
+        "sizing.type must be percentEquity, fixedNotional, fixedShares or riskPercent.",
+      );
     const v = resolve(s.sizing.value, "sizing.value", "positive");
-    if ((t === "percentEquity" || t === "riskPercent") && v != null && v > 100) err("sizing.value", "A percentage can't be above 100.");
-    if (t === "riskPercent") ruleLookback = Math.max(ruleLookback, operand(s.sizing.stopDistance, "sizing.stopDistance", "sizing"));
-    if (s.sizing.rounding !== undefined && s.sizing.rounding !== "whole" && s.sizing.rounding !== "fractional")
+    if ((t === "percentEquity" || t === "riskPercent") && v != null && v > 100)
+      err("sizing.value", "A percentage can't be above 100.");
+    if (t === "riskPercent")
+      ruleLookback = Math.max(
+        ruleLookback,
+        operand(s.sizing.stopDistance, "sizing.stopDistance", "sizing"),
+      );
+    if (
+      s.sizing.rounding !== undefined &&
+      s.sizing.rounding !== "whole" &&
+      s.sizing.rounding !== "fractional"
+    )
       err("sizing.rounding", 'rounding must be "whole" or "fractional".');
   }
 
   // Portfolio
-  if (!isObj(s.portfolio)) err("portfolio", 'Add portfolio, e.g. { "initialCapital": 100000, "maxPositions": 10 }.');
+  if (!isObj(s.portfolio))
+    err("portfolio", 'Add portfolio, e.g. { "initialCapital": 100000, "maxPositions": 10 }.');
   else {
     if (typeof s.portfolio.initialCapital !== "number" || !(s.portfolio.initialCapital > 0))
       err("portfolio.initialCapital", "Starting money must be a number above 0.");
     const mp = s.portfolio.maxPositions;
-    if (typeof mp !== "number" || !Number.isInteger(mp) || mp < 1) err("portfolio.maxPositions", "maxPositions must be a whole number, 1 or more.");
+    if (typeof mp !== "number" || !Number.isInteger(mp) || mp < 1)
+      err("portfolio.maxPositions", "maxPositions must be a whole number, 1 or more.");
     if (s.portfolio.rankBy !== undefined) {
       const rb = s.portfolio.rankBy;
-      if (!isObj(rb) || (rb.order !== "asc" && rb.order !== "desc")) err("portfolio.rankBy", 'rankBy needs { "value": ..., "order": "asc" | "desc" }.');
-      else ruleLookback = Math.max(ruleLookback, operand(rb.value, "portfolio.rankBy.value", "rank"));
+      if (!isObj(rb) || (rb.order !== "asc" && rb.order !== "desc"))
+        err("portfolio.rankBy", 'rankBy needs { "value": ..., "order": "asc" | "desc" }.');
+      else
+        ruleLookback = Math.max(ruleLookback, operand(rb.value, "portfolio.rankBy.value", "rank"));
     }
   }
 
@@ -355,55 +443,91 @@ export function validateStrategy(input: unknown): ValidationResult {
           continue;
         }
         if (!isObj(st)) {
-          err(path, 'A stop needs { "type": "percent", "value": 10 } or { "type": "atr", "ref": "atr14", "multiple": 2 }.');
+          err(
+            path,
+            'A stop needs { "type": "percent", "value": 10 } or { "type": "atr", "ref": "atr14", "multiple": 2 }.',
+          );
           continue;
         }
         if (st.type === "percent") {
           const v = resolve(st.value, `${path}.value`, "positive");
-          if (v != null && v >= 100 && key !== "takeProfit") err(`${path}.value`, "A stop distance of 100% or more could never trigger.");
+          if (v != null && v >= 100 && key !== "takeProfit")
+            err(`${path}.value`, "A stop distance of 100% or more could never trigger.");
         } else if (st.type === "atr") {
-          if (typeof st.ref !== "string" || !(st.ref in ctx.indicators) || ctx.indicators[st.ref]?.type !== "atr")
+          if (
+            typeof st.ref !== "string" ||
+            !(st.ref in ctx.indicators) ||
+            ctx.indicators[st.ref]?.type !== "atr"
+          )
             err(`${path}.ref`, "ref must name an indicator of type atr.");
           else ruleLookback = Math.max(ruleLookback, indicatorLookback[st.ref] ?? 1);
           resolve(st.multiple, `${path}.multiple`, "positive");
         } else err(`${path}.type`, 'type must be "percent" or "atr".');
-        if (key === "trailingStop" && st.anchor !== undefined && st.anchor !== "highestClose" && st.anchor !== "highestHigh")
+        if (
+          key === "trailingStop" &&
+          st.anchor !== undefined &&
+          st.anchor !== "highestClose" &&
+          st.anchor !== "highestHigh"
+        )
           err(`${path}.anchor`, 'anchor must be "highestClose" or "highestHigh".');
       }
   }
 
   // Validation rule 5: at least one way out.
   if (isObj(s.rules) && Array.isArray(s.rules.exit) && s.rules.exit.length === 0 && !hasStop)
-    err("rules.exit", "There's no way to sell: add an exit condition or a stop, or positions would be held forever.");
+    err(
+      "rules.exit",
+      "There's no way to sell: add an exit condition or a stop, or positions would be held forever.",
+    );
 
   // Costs
-  if (!isObj(s.costs)) err("costs", 'Add costs, e.g. { "commission": { "perTrade": 0 }, "slippageBps": 5 }.');
+  if (!isObj(s.costs))
+    err("costs", 'Add costs, e.g. { "commission": { "perTrade": 0 }, "slippageBps": 5 }.');
   else {
     if (typeof s.costs.slippageBps !== "number" || s.costs.slippageBps < 0)
-      err("costs.slippageBps", "slippageBps must be 0 or more. 5 is a sensible default for big ETFs.");
-    else if (s.costs.slippageBps > 500) ctx.warnings.push({ path: "costs.slippageBps", message: "Over 5% slippage per fill is extreme. Did you mean bps (1 bp = 0.01%)?" });
-    if (!isObj(s.costs.commission)) err("costs.commission", 'commission must be an object, e.g. { "perTrade": 0 }.');
+      err(
+        "costs.slippageBps",
+        "slippageBps must be 0 or more. 5 is a sensible default for big ETFs.",
+      );
+    else if (s.costs.slippageBps > 500)
+      ctx.warnings.push({
+        path: "costs.slippageBps",
+        message: "Over 5% slippage per fill is extreme. Did you mean bps (1 bp = 0.01%)?",
+      });
+    if (!isObj(s.costs.commission))
+      err("costs.commission", 'commission must be an object, e.g. { "perTrade": 0 }.');
     else
       for (const k of Object.keys(s.costs.commission)) {
         const v = s.costs.commission[k];
-        if (!["perTrade", "perShare", "percent", "min"].includes(k)) err(`costs.commission.${k}`, "Use perTrade, perShare, percent or min.");
-        else if (typeof v !== "number" || v < 0) err(`costs.commission.${k}`, "Must be a number, 0 or more.");
+        if (!["perTrade", "perShare", "percent", "min"].includes(k))
+          err(`costs.commission.${k}`, "Use perTrade, perShare, percent or min.");
+        else if (typeof v !== "number" || v < 0)
+          err(`costs.commission.${k}`, "Must be a number, 0 or more.");
       }
   }
 
   // Execution
-  if (!isObj(s.execution)) err("execution", 'Add execution: { "fillAt": "nextOpen", "stopTrigger": "close" }.');
+  if (!isObj(s.execution))
+    err("execution", 'Add execution: { "fillAt": "nextOpen", "stopTrigger": "close" }.');
   else {
-    if (s.execution.fillAt !== "nextOpen") err("execution.fillAt", 'fillAt must be "nextOpen" (fill at the next day\'s open).');
+    if (s.execution.fillAt !== "nextOpen")
+      err("execution.fillAt", 'fillAt must be "nextOpen" (fill at the next day\'s open).');
     if (s.execution.stopTrigger !== "close" && s.execution.stopTrigger !== "intrabar")
       err("execution.stopTrigger", 'stopTrigger must be "close" or "intrabar".');
   }
 
-  if (typeof s.benchmark !== "string" || !s.benchmark) err("benchmark", 'Set a benchmark ticker, usually "SPY".');
+  if (typeof s.benchmark !== "string" || !s.benchmark)
+    err("benchmark", 'Set a benchmark ticker, usually "SPY".');
 
   const maxLookback = Math.max(ruleLookback, ...Object.values(indicatorLookback), 1);
   if (ctx.errors.length) return { ...fail(), maxLookback };
-  return { ok: true, errors: [], warnings: ctx.warnings, maxLookback, spec: s as unknown as StrategySpec };
+  return {
+    ok: true,
+    errors: [],
+    warnings: ctx.warnings,
+    maxLookback,
+    spec: s as unknown as StrategySpec,
+  };
 }
 
 function checkRef(ctx: Ctx, ref: string, output: unknown, path: string): void {
@@ -412,15 +536,21 @@ function checkRef(ctx: Ctx, ref: string, output: unknown, path: string): void {
     const names = Object.keys(ctx.indicators);
     ctx.errors.push({
       path,
-      message: `"${ref}" isn't a declared indicator.${names.length ? ` Declared: ${names.join(", ")}.` : " Declare it under \"indicators\" first."}`,
+      message: `"${ref}" isn't a declared indicator.${names.length ? ` Declared: ${names.join(", ")}.` : ' Declare it under "indicators" first.'}`,
     });
     return;
   }
   const outputs: readonly string[] = INDICATOR_OUTPUTS[spec.type] ?? [];
   if (output !== undefined && !outputs.includes(String(output)))
-    ctx.errors.push({ path: `${path}.output`, message: `${spec.type} has outputs ${outputs.join(", ")}.` });
+    ctx.errors.push({
+      path: `${path}.output`,
+      message: `${spec.type} has outputs ${outputs.join(", ")}.`,
+    });
   if (output === undefined && outputs.length > 1)
-    ctx.errors.push({ path, message: `${spec.type} has several lines (${outputs.join(", ")}). Pick one with "output".` });
+    ctx.errors.push({
+      path,
+      message: `${spec.type} has several lines (${outputs.join(", ")}). Pick one with "output".`,
+    });
 }
 
 /** Spec section 5: close > highest(close, N) at offset 0 can never be true. */
@@ -442,14 +572,22 @@ function warnSelfBreakout(ctx: Ctx, c: Condition, path: string): void {
 }
 
 /** Replace every { "param": name } with its value: defaults, then overrides. */
-export function resolveParameters(spec: StrategySpec, overrides: Record<string, number> = {}): Record<string, number> {
+export function resolveParameters(
+  spec: StrategySpec,
+  overrides: Record<string, number> = {},
+): Record<string, number> {
   const out: Record<string, number> = {};
   for (const [k, p] of Object.entries(spec.parameters ?? {})) out[k] = p.default;
   for (const [k, v] of Object.entries(overrides)) {
-    if (!(k in out)) throw new Error(`Unknown parameter "${k}". Declared: ${Object.keys(out).join(", ") || "none"}.`);
+    if (!(k in out))
+      throw new Error(
+        `Unknown parameter "${k}". Declared: ${Object.keys(out).join(", ") || "none"}.`,
+      );
     const p = spec.parameters![k]!;
     if ((p.min !== undefined && v < p.min) || (p.max !== undefined && v > p.max))
-      throw new Error(`Parameter "${k}" = ${v} is outside its allowed range ${p.min ?? "-∞"} to ${p.max ?? "∞"}.`);
+      throw new Error(
+        `Parameter "${k}" = ${v} is outside its allowed range ${p.min ?? "-∞"} to ${p.max ?? "∞"}.`,
+      );
     out[k] = v;
   }
   return out;

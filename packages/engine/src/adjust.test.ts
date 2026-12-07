@@ -8,7 +8,12 @@ describe("adjustBars", () => {
   it("divides prices before a split and leaves later prices alone", () => {
     const s = adjustBars(
       "X",
-      [bar("2020-01-02", 400), bar("2020-01-03", 404), bar("2020-01-06", 101), bar("2020-01-07", 102)],
+      [
+        bar("2020-01-02", 400),
+        bar("2020-01-03", 404),
+        bar("2020-01-06", 101),
+        bar("2020-01-07", 102),
+      ],
       [{ symbol: "X", exDate: "2020-01-06", type: "split", ratio: 4 }],
     );
     expect(s.adj.c).toEqual([100, 101, 101, 102]);
@@ -43,6 +48,8 @@ describe("adjustBars", () => {
   });
 
   it("refuses unsorted bars", () => {
-    expect(() => adjustBars("X", [bar("2020-01-03", 1), bar("2020-01-02", 1)], [])).toThrow(/sorted/);
+    expect(() => adjustBars("X", [bar("2020-01-03", 1), bar("2020-01-02", 1)], [])).toThrow(
+      /sorted/,
+    );
   });
 });

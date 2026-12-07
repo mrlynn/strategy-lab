@@ -1,4 +1,10 @@
-import type { EquityPoint, PeriodMetrics, RunMetrics, TradeRecord, Verdict } from "@strategy-lab/shared";
+import type {
+  EquityPoint,
+  PeriodMetrics,
+  RunMetrics,
+  TradeRecord,
+  Verdict,
+} from "@strategy-lab/shared";
 
 export const TRADING_DAYS_PER_YEAR = 252;
 
@@ -49,7 +55,8 @@ export function computeMetrics(
   const losses = closed.filter((t) => t.pnl <= 0);
   const grossWin = wins.reduce((a, t) => a + t.pnl, 0);
   const grossLoss = -losses.reduce((a, t) => a + t.pnl, 0);
-  const avg = (xs: TradeRecord[]) => (xs.length ? xs.reduce((a, t) => a + t.pnlPct, 0) / xs.length : null);
+  const avg = (xs: TradeRecord[]) =>
+    xs.length ? xs.reduce((a, t) => a + t.pnlPct, 0) / xs.length : null;
 
   return {
     startDate: points[0]?.date ?? "",
@@ -91,11 +98,14 @@ export function splitMetrics(
   return {
     full: computeMetrics(pts, initial, trades),
     inSample: isPts.length ? computeMetrics(isPts, initial, isTrades) : null,
-    outOfSample: oosPts.length ? computeMetrics(oosPts, isPts.at(-1)?.value ?? initial, oosTrades) : null,
+    outOfSample: oosPts.length
+      ? computeMetrics(oosPts, isPts.at(-1)?.value ?? initial, oosTrades)
+      : null,
   };
 }
 
-const pct = (x: number | null | undefined, digits = 1) => (x == null ? "n/a" : `${(x * 100).toFixed(digits)}%`);
+const pct = (x: number | null | undefined, digits = 1) =>
+  x == null ? "n/a" : `${(x * 100).toFixed(digits)}%`;
 const fix = (x: number | null | undefined) => (x == null ? "n/a" : x.toFixed(2));
 
 /**
@@ -127,25 +137,35 @@ export function judge(m: PeriodMetrics, bench: PeriodMetrics, benchSymbol: strin
     return {
       level: "info",
       headline: "The strategy never traded, so there's nothing to judge yet.",
-      details: [...details, "Check that the rules can actually be true together, and that the date range is longer than the warm-up period."],
+      details: [
+        ...details,
+        "Check that the rules can actually be true together, and that the date range is longer than the warm-up period.",
+      ],
     };
 
   if (trades < 10)
-    details.push(`Only ${trades} finished trades. With this few, luck dominates: treat every number here as an anecdote.`);
+    details.push(
+      `Only ${trades} finished trades. With this few, luck dominates: treat every number here as an anecdote.`,
+    );
 
   const collapsed =
     is &&
     oos &&
-    ((is.sharpe ?? 0) > 0.3 && ((oos.sharpe ?? 0) < (is.sharpe ?? 0) * 0.5 || (oos.totalReturn < 0 && is.totalReturn > 0)));
+    (is.sharpe ?? 0) > 0.3 &&
+    ((oos.sharpe ?? 0) < (is.sharpe ?? 0) * 0.5 || (oos.totalReturn < 0 && is.totalReturn > 0));
   if (collapsed)
     return {
       level: "warning",
-      headline: "Results fell apart in the test period. That's the classic sign of overfitting: the rules fit the past, not something lasting.",
+      headline:
+        "Results fell apart in the test period. That's the classic sign of overfitting: the rules fit the past, not something lasting.",
       details,
     };
 
   const beat =
-    oos && bo && ((oos.cagr ?? -Infinity) >= (bo.cagr ?? Infinity) || (oos.sharpe ?? -Infinity) >= (bo.sharpe ?? Infinity));
+    oos &&
+    bo &&
+    ((oos.cagr ?? -Infinity) >= (bo.cagr ?? Infinity) ||
+      (oos.sharpe ?? -Infinity) >= (bo.sharpe ?? Infinity));
   const gentler = oos && bo && oos.maxDrawdown > bo.maxDrawdown * 0.6;
   if (oos && bo && !beat && !gentler)
     return {
@@ -155,7 +175,11 @@ export function judge(m: PeriodMetrics, bench: PeriodMetrics, benchSymbol: strin
     };
 
   if (trades < 10)
-    return { level: "caution", headline: "Promising, but there are too few trades to trust it.", details };
+    return {
+      level: "caution",
+      headline: "Promising, but there are too few trades to trust it.",
+      details,
+    };
 
   return {
     level: "good",

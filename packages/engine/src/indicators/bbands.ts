@@ -14,7 +14,13 @@ export function bbands(values: readonly number[], period = 20, stdDev = 2): Bban
   if (!(stdDev > 0)) throw new RangeError(`stdDev must be above 0, got ${stdDev}`);
   const n = values.length;
   const mk = (): Series => new Array(n).fill(null);
-  const out: BbandsOutput = { upper: mk(), middle: mk(), lower: mk(), bandwidth: mk(), percentB: mk() };
+  const out: BbandsOutput = {
+    upper: mk(),
+    middle: mk(),
+    lower: mk(),
+    bandwidth: mk(),
+    percentB: mk(),
+  };
   for (let i = period - 1; i < n; i++) {
     let sum = 0;
     for (let j = i - period + 1; j <= i; j++) sum += values[j]!;

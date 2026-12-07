@@ -30,7 +30,17 @@ export async function insertMissingBars(
   for (const b of bars) {
     if (have.has(b.date)) continue;
     have.add(b.date);
-    docs.push({ ts: dateToTs(b.date), meta: { symbol }, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v, source, ingestedAt });
+    docs.push({
+      ts: dateToTs(b.date),
+      meta: { symbol },
+      o: b.o,
+      h: b.h,
+      l: b.l,
+      c: b.c,
+      v: b.v,
+      source,
+      ingestedAt,
+    });
   }
   if (docs.length) await barsCollection(db).insertMany(docs, { ordered: false });
   return docs.length;
@@ -67,7 +77,10 @@ export async function loadBars(
   return out;
 }
 
-export async function lastBarDates(db: Db, symbols: readonly string[]): Promise<Record<string, string | null>> {
+export async function lastBarDates(
+  db: Db,
+  symbols: readonly string[],
+): Promise<Record<string, string | null>> {
   const rows = await barsCollection(db)
     .aggregate<{ _id: string; last: Date }>([
       { $match: { "meta.symbol": { $in: [...symbols] } } },

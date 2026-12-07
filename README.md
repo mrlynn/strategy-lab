@@ -49,6 +49,77 @@ a worker dies, its job is requeued once the lease expires (up to `maxAttempts`, 
 4. Sign in, open **System**, and press **Queue test job**. The worker picks it up and the progress
    bar fills over about five seconds.
 
+## Getting market data
+
+Prices come from Alpaca's free plan: daily bars for US stocks and ETFs back to 2016. You need a free
+**paper trading** account (play money only, nothing here can place real orders).
+
+1. Sign up at <https://app.alpaca.markets/signup> with an email and password.
+2. Log in and pick the **Paper Trading** account in the top-left account switcher.
+3. On the paper account's home page, find the **API Keys** panel and press **Generate New Keys**.
+4. Copy the **Key** and the **Secret** into `.env.local` as `ALPACA_API_KEY_ID` and
+   `ALPACA_API_SECRET_KEY`. The secret is shown only once; if you lose it, generate new keys.
+5. Download the data (about a minute for the default 13 ETFs from 2016):
+
+   ```sh
+   npm run data:backfill            # or: npm run data:backfill -- SPY QQQ --from 2016-01-01
+   npm run data:check               # compares our adjusted prices with Alpaca's (and Tiingo's, if set)
+   ```
+
+After that the worker refreshes the same symbols every weekday after 4:30 PM New York time.
+
+Optional second opinion: a free Tiingo account (<https://www.tiingo.com>) gives a token for
+`TIINGO_API_TOKEN`. `data:check` then compares raw and adjusted prices against an independent source.
+
+**How prices are stored.** `bars` keeps the **raw** prices, as they traded. Splits and dividends go in
+`corporate_actions`. When a backtest runs, the engine builds **adjusted** prices from the two, so a
+4-for-1 split doesn't look like a 75% crash. The rules read adjusted prices; share counts, cash and
+profit use raw prices, the dollars you'd really have paid. Bars are never overwritten, and every run
+records a data snapshot time, so rerunning an old backtest gives the same trades.
+
+## Running a backtest
+
+```sh
+npm run backtest                         # 20/50-day moving average crossover on SPY
+npm run backtest -- golden-cross         # 50/200-day crossover with a 10% trailing stop, 10 ETFs
+npm run backtest -- my-idea.json --start 2017-01-01 --oos 2023-01-01 --param fast=10
+```
+
+Each run is saved in MongoDB (`backtest_runs` and `trades`) and writes `out/<name>/`:
+
+- `report.md`: a plain-English verdict, what the rules do, every metric with what it means and what
+  a good value looks like, and the trade list with the reason each trade closed.
+- `trades.csv`: every number needed to recompute each trade's profit by hand.
+- `daily-<SYMBOL>.csv`: one row per day with raw and adjusted prices, every indicator value, the
+  signal, cash and account value, and the buy-and-hold benchmark.
+
+Every run splits time in two. The first 70% of tradable days is the **training period
+(in-sample)**, where you're allowed to tinker. The last 30% is the **test period (out-of-sample)**,
+which shows whether the idea works on data you didn't tune it on. The report flags a strategy
+whose results collapse in the test period.
+
+Strategy files use the JSON rule format in `packages/shared/src/strategy-spec.ts`. Examples are in
+`packages/engine/src/examples.ts`. Mistakes come back as plain messages pointing at the exact spot,
+for example `rules.entry[0].left.offset: offset can't be negative: that would read the future`.
+
+### Checking the engine by hand (Milestone 1)
+
+1. `npm run backtest` and open `out/sma-cross/daily-SPY.csv` in a spreadsheet.
+2. Recompute `smaFast` as the average of the last 20 `close_adj` values and `smaSlow` over 50.
+3. A **BUY next open** row should be the first day `smaFast` > `smaSlow` after a day where it wasn't.
+   The buy happens at the next row's `open_raw` × 1.0005 (5 bps slippage), plus a $1 commission.
+4. Shares = floor(95% of the `equity` on the signal row ÷ that row's `close_raw`).
+5. Compare with `trades.csv`: profit = shares × (sell price − buy price) − $2 commission + dividends.
+
+### How the engine avoids look-ahead
+
+- Rules are checked after each day's close; orders fill at the next day's open. The engine asserts
+  every fill is on a later day than its signal.
+- Rules read prices through a view that refuses later bars, and the format has no way to name
+  tomorrow (negative offsets are rejected).
+- Each indicator has a test proving its value on day N doesn't change when later days are removed.
+- A test changes every price after a cut-off day and checks that no earlier decision changes.
+
 ## Secrets
 
 All secrets come from environment variables, read from `.env.local` at the repo root and validated
@@ -72,6 +143,9 @@ the full list.
 | `npm run db:setup`                                | Create collections and indexes (safe to rerun) |
 | `npm run lint` / `npm run typecheck` / `npm test` | Checks, as CI runs them                        |
 | `npm run build`                                   | Production build of the web app                |
+| `npm run data:backfill`                           | Download daily bars, splits and dividends      |
+| `npm run data:check`                              | Cross-check stored prices with Alpaca / Tiingo |
+| `npm run backtest`                                | Run a strategy, save it, write report and CSVs |
 
 `npm test` starts an in-memory MongoDB for the job queue tests, downloading a binary the first
 time. Set `MONGODB_TEST_URI` to use a server you already have instead; the tests create and drop

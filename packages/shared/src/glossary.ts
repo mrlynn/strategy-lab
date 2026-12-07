@@ -22,7 +22,8 @@ export const METRIC_GLOSSARY = {
   },
   cagr: {
     term: "CAGR (compound annual growth rate)",
-    short: "The steady yearly growth rate that would turn the starting money into the ending money.",
+    short:
+      "The steady yearly growth rate that would turn the starting money into the ending money.",
     long: "If $100,000 became $200,000 over 7 years, CAGR is about 10.4% a year. It smooths out good and bad years into one number, so you can compare tests of different lengths.",
     goodBad:
       "For context, the US stock market (SPY) has averaged roughly 10% a year over long periods. A strategy that makes less than simply holding SPY needs another reason to exist, such as much smaller drawdowns.",
@@ -61,7 +62,8 @@ export const METRIC_GLOSSARY = {
     term: "Profit factor",
     short: "Dollars won on winning trades divided by dollars lost on losing trades.",
     long: "If winners made $30,000 in total and losers lost $20,000, the profit factor is 1.5. Below 1 means the strategy lost money overall.",
-    goodBad: "Under 1 loses money, 1 to 1.3 is thin (costs can wipe it out), 1.5 to 2 is solid, above 3 with few trades is probably luck.",
+    goodBad:
+      "Under 1 loses money, 1 to 1.3 is thin (costs can wipe it out), 1.5 to 2 is solid, above 3 with few trades is probably luck.",
   },
   avgWin: {
     term: "Average win",
@@ -82,7 +84,8 @@ export const METRIC_GLOSSARY = {
     term: "Trade count",
     short: "How many round trips (buy, then sell) the strategy made.",
     long: "Small numbers make every other metric unreliable. With fewer than about 30 trades, one or two lucky trades can make a strategy look great.",
-    goodBad: "Under 10 trades: treat results as anecdotes. 30 or more: the numbers start to mean something.",
+    goodBad:
+      "Under 10 trades: treat results as anecdotes. 30 or more: the numbers start to mean something.",
   },
 } as const satisfies Record<string, GlossaryEntry>;
 
@@ -96,17 +99,20 @@ export const EXIT_REASON_GLOSSARY = {
   },
   stopLoss: {
     term: "Stop loss",
-    short: "The price fell a set amount below what you paid, so the position was sold to cap the loss.",
+    short:
+      "The price fell a set amount below what you paid, so the position was sold to cap the loss.",
     long: "An 8% stop loss on a $100 purchase sells once the price closes at $92 or lower. It's insurance against one bad trade doing a lot of damage.",
   },
   trailingStop: {
     term: "Trailing stop",
-    short: "The price fell a set amount below its best close since you bought, so the position was sold.",
+    short:
+      "The price fell a set amount below its best close since you bought, so the position was sold.",
     long: "A 10% trailing stop follows the price up but never down. If you bought at $100 and the best close since then was $120, the stop sits at $108. It lets winners run and gives back at most a fixed slice of the gains.",
   },
   takeProfit: {
     term: "Take profit",
-    short: "The price rose a set amount above what you paid, so the position was sold to lock in the gain.",
+    short:
+      "The price rose a set amount above what you paid, so the position was sold to lock in the gain.",
     long: "A 25% take profit on a $100 purchase sells once the price closes at $125 or higher.",
   },
   timeStop: {
@@ -134,7 +140,8 @@ export const CONCEPT_GLOSSARY = {
   },
   outOfSample: {
     term: "Out-of-sample",
-    short: "The later part of the history, kept aside to check the rules on data they weren't tuned on.",
+    short:
+      "The later part of the history, kept aside to check the rules on data they weren't tuned on.",
     long: "This is the honest test. If a strategy does well in-sample and badly out-of-sample, it probably memorized the past (overfitting) instead of finding something real.",
   },
   overfitting: {
@@ -154,7 +161,8 @@ export const CONCEPT_GLOSSARY = {
   },
   slippage: {
     term: "Slippage",
-    short: "Getting a slightly worse price than the one you saw, because markets move and there's a gap between buy and sell prices.",
+    short:
+      "Getting a slightly worse price than the one you saw, because markets move and there's a gap between buy and sell prices.",
     long: "Measured in basis points (bps). 1 bp is 0.01%. With 5 bps, a $100 share costs $100.05 to buy and sells for $99.95. The engine always makes slippage work against you.",
   },
   commission: {

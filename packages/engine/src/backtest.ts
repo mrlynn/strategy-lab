@@ -72,7 +72,8 @@ interface Order {
   rank: number;
 }
 
-const money = (x: number) => `$${x.toFixed(2)}`;
+const money = (x: number) =>
+  `${x < 0 ? "-" : ""}$${Math.abs(x).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /**
  * Runs a strategy over daily bars. Deterministic: same inputs, same output.
@@ -91,22 +92,31 @@ const money = (x: number) => `$${x.toFixed(2)}`;
 export function runBacktest(input: BacktestInput): BacktestResult {
   const check = validateStrategy(input.spec);
   if (!check.ok) {
-    throw new Error(`The strategy has problems:\n${check.errors.map((e) => `  - ${e.path}: ${e.message}`).join("\n")}`);
+    throw new Error(
+      `The strategy has problems:\n${check.errors.map((e) => `  - ${e.path}: ${e.message}`).join("\n")}`,
+    );
   }
   const spec = input.spec;
   const params = resolveParameters(spec, input.parameters);
   const { start, end } = input.range;
   if (!(start <= end)) throw new Error(`The start date ${start} is after the end date ${end}.`);
-  if (spec.universe.type !== "symbols") throw new Error("Only symbol-list universes are supported.");
+  if (spec.universe.type !== "symbols")
+    throw new Error("Only symbol-list universes are supported.");
 
   const universe = [...new Set(spec.universe.symbols)].sort();
   const notes: RunNote[] = [];
   const slip = spec.costs.slippageBps / 10_000;
   const comm = spec.costs.commission;
   const commission = (shares: number, price: number) =>
-    Math.max(comm.min ?? 0, (comm.perTrade ?? 0) + (comm.perShare ?? 0) * shares + ((comm.percent ?? 0) / 100) * shares * price);
+    Math.max(
+      comm.min ?? 0,
+      (comm.perTrade ?? 0) +
+        (comm.perShare ?? 0) * shares +
+        ((comm.percent ?? 0) / 100) * shares * price,
+    );
   const fractional = spec.sizing.rounding === "fractional";
-  const roundShares = (x: number) => (fractional ? Math.max(0, Math.floor(x * 1e6) / 1e6) : Math.max(0, Math.floor(x + 1e-9)));
+  const roundShares = (x: number) =>
+    fractional ? Math.max(0, Math.floor(x * 1e6) / 1e6) : Math.max(0, Math.floor(x + 1e-9));
 
   // Prepare each symbol: adjust, compute indicators, index by date.
   const states = new Map<string, SymbolState>();
@@ -120,15 +130,26 @@ export function runBacktest(input: BacktestInput): BacktestResult {
   for (const sym of universe) {
     const st = prepare(sym);
     if (st) states.set(sym, st);
-    else notes.push({ date: start, symbol: sym, kind: "missingBar", message: `No price data for ${sym}, so it was left out.` });
+    else
+      notes.push({
+        date: start,
+        symbol: sym,
+        kind: "missingBar",
+        message: `No price data for ${sym}, so it was left out.`,
+      });
   }
-  if (!states.size) throw new Error("None of the strategy's symbols have price data in this range. Download data first.");
+  if (!states.size)
+    throw new Error(
+      "None of the strategy's symbols have price data in this range. Download data first.",
+    );
   const bench = states.get(spec.benchmark) ?? prepare(spec.benchmark);
-  if (!bench) throw new Error(`No price data for the benchmark ${spec.benchmark}. Download it first.`);
+  if (!bench)
+    throw new Error(`No price data for the benchmark ${spec.benchmark}. Download it first.`);
 
   // Trading calendar: every date in range on which any symbol traded.
   const dateSet = new Set<string>();
-  for (const st of [...states.values(), bench]) for (const d of st.series.dates) if (d >= start && d <= end) dateSet.add(d);
+  for (const st of [...states.values(), bench])
+    for (const d of st.series.dates) if (d >= start && d <= end) dateSet.add(d);
   const calendar = [...dateSet].sort();
   if (!calendar.length) throw new Error(`No trading days between ${start} and ${end}.`);
 
@@ -163,7 +184,13 @@ export function runBacktest(input: BacktestInput): BacktestResult {
     unrealizedPct: (st.series.adj.c[i]! / p.entryAdj - 1) * 100,
   });
 
-  const closeTrade = (p: Position, fill: Fill, reason: ExitReason, why: string, stopLevel?: number) => {
+  const closeTrade = (
+    p: Position,
+    fill: Fill,
+    reason: ExitReason,
+    why: string,
+    stopLevel?: number,
+  ) => {
     const proceeds = p.shares * fill.price - fill.commission;
     cash += proceeds;
     const pnl = proceeds - p.entryCost + p.dividends;
@@ -183,7 +210,13 @@ export function runBacktest(input: BacktestInput): BacktestResult {
     positions.delete(p.symbol);
   };
 
-  const distance = (d: { type: "percent"; value: unknown } | { type: "atr"; ref: string; multiple: unknown }, st: SymbolState, i: number, anchor: number, dir: 1 | -1): number | undefined => {
+  const distance = (
+    d: { type: "percent"; value: unknown } | { type: "atr"; ref: string; multiple: unknown },
+    st: SymbolState,
+    i: number,
+    anchor: number,
+    dir: 1 | -1,
+  ): number | undefined => {
     if (d.type === "percent") return anchor * (1 + (dir * num(d.value as never, params)) / 100);
     const a = st.ind[d.ref]?.value?.[i];
     if (a == null) return undefined;
@@ -202,36 +235,62 @@ export function runBacktest(input: BacktestInput): BacktestResult {
         if (a.type === "split" && a.ratio) {
           const before = p.shares;
           p.shares = fractional ? p.shares * a.ratio : Math.floor(p.shares * a.ratio + 1e-9);
-          notes.push({ date, symbol: p.symbol, kind: "split", message: `${p.symbol} split ${a.ratio}-for-1: ${before} shares became ${p.shares}.` });
+          notes.push({
+            date,
+            symbol: p.symbol,
+            kind: "split",
+            message: `${p.symbol} split ${a.ratio}-for-1: ${before} shares became ${p.shares}.`,
+          });
         } else if (a.type === "dividend" && a.amount) {
           const cashIn = p.shares * a.amount;
           cash += cashIn;
           p.dividends += cashIn;
-          notes.push({ date, symbol: p.symbol, kind: "dividend", message: `${p.symbol} paid a ${money(a.amount)}/share dividend: ${money(cashIn)} added to cash.` });
+          notes.push({
+            date,
+            symbol: p.symbol,
+            kind: "dividend",
+            message: `${p.symbol} paid a ${money(a.amount)}/share dividend: ${money(cashIn)} added to cash.`,
+          });
         }
       }
     }
 
     // 2. Fills at the open: sells first (frees cash), then buys in rank order.
     const carry: Order[] = [];
-    const orders = [...pending].sort((a, b) => (a.side === b.side ? a.rank - b.rank : a.side === "sell" ? -1 : 1));
-    pending = [];
+    const orders = [...pending].sort((a, b) =>
+      a.side === b.side ? a.rank - b.rank : a.side === "sell" ? -1 : 1,
+    );
     for (const o of orders) {
       const st = states.get(o.symbol)!;
       const i = st.index.get(date);
       if (i === undefined) {
         if (o.side === "sell") carry.push(o);
-        else notes.push({ date, symbol: o.symbol, kind: "orderCancelled", message: `Buy of ${o.symbol} cancelled: no price for it on ${date}.` });
+        else
+          notes.push({
+            date,
+            symbol: o.symbol,
+            kind: "orderCancelled",
+            message: `Buy of ${o.symbol} cancelled: no price for it on ${date}.`,
+          });
         continue;
       }
-      if (!(t > o.signalCal)) throw new Error("Engine bug: an order tried to fill on or before its signal day.");
+      if (!(t > o.signalCal))
+        throw new Error("Engine bug: an order tried to fill on or before its signal day.");
       const open = st.series.raw.o[i]!;
       const factor = st.series.factor[i]!;
       if (o.side === "sell") {
         const p = positions.get(o.symbol);
         if (!p) continue;
         const price = open * (1 - slip);
-        const fill: Fill = { signalDate: o.signalDate, date, price, adjPrice: price * factor, open, slippage: (open - price) * p.shares, commission: commission(p.shares, price) };
+        const fill: Fill = {
+          signalDate: o.signalDate,
+          date,
+          price,
+          adjPrice: price * factor,
+          open,
+          slippage: (open - price) * p.shares,
+          commission: commission(p.shares, price),
+        };
         closeTrade(p, fill, o.reason!, o.why, o.stopLevel);
         exitedToday.add(o.symbol);
       } else {
@@ -241,21 +300,41 @@ export function runBacktest(input: BacktestInput): BacktestResult {
         if (cost > cash) {
           const per = price * (1 + (comm.percent ?? 0) / 100) + (comm.perShare ?? 0);
           shares = roundShares((cash - (comm.perTrade ?? 0)) / per);
-          while (shares > 0 && shares * price + commission(shares, price) > cash) shares = fractional ? shares * 0.999 : shares - 1;
+          while (shares > 0 && shares * price + commission(shares, price) > cash)
+            shares = fractional ? shares * 0.999 : shares - 1;
           shares = roundShares(shares);
           cost = shares * price + commission(shares, price);
           if (shares <= 0) {
-            notes.push({ date, symbol: o.symbol, kind: "orderCancelled", message: `Buy of ${o.symbol} cancelled: not enough cash (${money(cash)}) for even one share at ${money(price)}.` });
+            notes.push({
+              date,
+              symbol: o.symbol,
+              kind: "orderCancelled",
+              message: `Buy of ${o.symbol} cancelled: not enough cash (${money(cash)}) for even one share at ${money(price)}.`,
+            });
             continue;
           }
-          notes.push({ date, symbol: o.symbol, kind: "orderCut", message: `Buy of ${o.symbol} cut from ${o.shares} to ${shares} shares: only ${money(cash)} cash was free.` });
+          notes.push({
+            date,
+            symbol: o.symbol,
+            kind: "orderCut",
+            message: `Buy of ${o.symbol} cut from ${o.shares} to ${shares} shares: only ${money(cash)} cash was free.`,
+          });
         }
         cash -= cost;
         const adj = price * factor;
         const p: Position = {
           symbol: o.symbol,
           shares,
-          entry: { signalDate: o.signalDate, date, price, adjPrice: adj, open, slippage: (price - open) * shares, commission: commission(shares, price), why: o.why },
+          entry: {
+            signalDate: o.signalDate,
+            date,
+            price,
+            adjPrice: adj,
+            open,
+            slippage: (price - open) * shares,
+            commission: commission(shares, price),
+            why: o.why,
+          },
           entryCost: cost,
           entryAdj: adj,
           barsHeld: 0,
@@ -289,14 +368,36 @@ export function runBacktest(input: BacktestInput): BacktestResult {
         const level = down.length ? Math.max(...down) : undefined;
         let hit: { level: number; adjFill: number; reason: ExitReason } | undefined;
         if (level !== undefined && al[i]! <= level)
-          hit = { level, adjFill: Math.min(ao[i]!, level), reason: level === p.trail && p.trail !== p.stopLoss ? "trailingStop" : "stopLoss" };
+          hit = {
+            level,
+            adjFill: Math.min(ao[i]!, level),
+            reason: level === p.trail && p.trail !== p.stopLoss ? "trailingStop" : "stopLoss",
+          };
         else if (p.takeProfit !== undefined && ah[i]! >= p.takeProfit)
-          hit = { level: p.takeProfit, adjFill: Math.max(ao[i]!, p.takeProfit), reason: "takeProfit" };
+          hit = {
+            level: p.takeProfit,
+            adjFill: Math.max(ao[i]!, p.takeProfit),
+            reason: "takeProfit",
+          };
         if (!hit) continue;
         const rawLevel = hit.adjFill / factor;
         const price = rawLevel * (1 - slip);
-        const fill: Fill = { signalDate: date, date, price, adjPrice: price * factor, open: st.series.raw.o[i]!, slippage: (rawLevel - price) * p.shares, commission: commission(p.shares, price) };
-        closeTrade(p, fill, hit.reason, `${hit.reason === "takeProfit" ? "Take profit" : hit.reason === "trailingStop" ? "Trailing stop" : "Stop loss"} order hit during the day at ${money(hit.level)} (adjusted). Gaps past the level fill at the open instead.`, hit.level);
+        const fill: Fill = {
+          signalDate: date,
+          date,
+          price,
+          adjPrice: price * factor,
+          open: st.series.raw.o[i]!,
+          slippage: (rawLevel - price) * p.shares,
+          commission: commission(p.shares, price),
+        };
+        closeTrade(
+          p,
+          fill,
+          hit.reason,
+          `${hit.reason === "takeProfit" ? "Take profit" : hit.reason === "trailingStop" ? "Trailing stop" : "Stop loss"} order hit during the day at ${money(hit.level)} (adjusted). Gaps past the level fill at the open instead.`,
+          hit.level,
+        );
         exitedToday.add(p.symbol);
       }
     }
@@ -322,7 +423,11 @@ export function runBacktest(input: BacktestInput): BacktestResult {
       let exit: { reason: ExitReason; why: string; stopLevel?: number } | undefined;
       const closeMode = spec.execution.stopTrigger === "close";
       if (closeMode && p.stopLoss !== undefined && c <= p.stopLoss)
-        exit = { reason: "stopLoss", stopLevel: p.stopLoss, why: `Stop loss: the close (${money(c)}) fell to or below the stop at ${money(p.stopLoss)}, set from the price paid (${money(p.entryAdj)}).` };
+        exit = {
+          reason: "stopLoss",
+          stopLevel: p.stopLoss,
+          why: `Stop loss: the close (${money(c)}) fell to or below the stop at ${money(p.stopLoss)}, set from the price paid (${money(p.entryAdj)}).`,
+        };
       else if (closeMode && p.trail !== undefined && c <= p.trail)
         exit = {
           reason: "trailingStop",
@@ -330,27 +435,56 @@ export function runBacktest(input: BacktestInput): BacktestResult {
           why: `Trailing stop: the close (${money(c)}) fell to or below the stop at ${money(p.trail)}, which trails the best ${spec.stops?.trailingStop?.anchor === "highestHigh" ? "high" : "close"} since buying (${money(spec.stops?.trailingStop?.anchor === "highestHigh" ? p.highestHigh : p.highestClose)}).`,
         };
       else if (closeMode && p.takeProfit !== undefined && c >= p.takeProfit)
-        exit = { reason: "takeProfit", stopLevel: p.takeProfit, why: `Take profit: the close (${money(c)}) reached the target of ${money(p.takeProfit)}.` };
+        exit = {
+          reason: "takeProfit",
+          stopLevel: p.takeProfit,
+          why: `Take profit: the close (${money(c)}) reached the target of ${money(p.takeProfit)}.`,
+        };
       else if (spec.stops?.timeStop && p.barsHeld >= num(spec.stops.timeStop.maxBars, params))
-        exit = { reason: "timeStop", why: `Time stop: held for ${p.barsHeld} trading days, the most this strategy allows.` };
+        exit = {
+          reason: "timeStop",
+          why: `Time stop: held for ${p.barsHeld} trading days, the most this strategy allows.`,
+        };
       else if (spec.rules.exit.length) {
         const view = new BarView(st.series, st.ind, spec, params, i, positionView(p, st, i));
         const hits = spec.rules.exit.filter((r) => view.test(r) === true);
-        if (hits.length) exit = { reason: "rule", why: `Sell signal on ${date}: ${hits.map((h) => describeCondition(h, spec, params)).join("; and ")}.` };
+        if (hits.length)
+          exit = {
+            reason: "rule",
+            why: `Sell signal on ${date}: ${hits.map((h) => describeCondition(h, spec, params)).join("; and ")}.`,
+          };
       }
-      if (exit) pending.push({ side: "sell", symbol: p.symbol, signalDate: date, signalCal: t, shares: p.shares, why: exit.why, reason: exit.reason, stopLevel: exit.stopLevel, rank: 0 });
+      if (exit)
+        pending.push({
+          side: "sell",
+          symbol: p.symbol,
+          signalDate: date,
+          signalCal: t,
+          shares: p.shares,
+          why: exit.why,
+          reason: exit.reason,
+          stopLevel: exit.stopLevel,
+          rank: 0,
+        });
     }
 
     // 5. Mark to market at the close.
     let value = cash;
     for (const p of positions.values()) value += p.shares * p.lastRawClose;
     const bi = bench.index.get(date);
-    if (bi !== undefined && benchStartAdj !== undefined) benchValue = (spec.portfolio.initialCapital * bench.series.adj.c[bi]!) / benchStartAdj;
+    if (bi !== undefined && benchStartAdj !== undefined)
+      benchValue = (spec.portfolio.initialCapital * bench.series.adj.c[bi]!) / benchStartAdj;
     equity.push({ date, equity: value, cash, positions: positions.size, benchmark: benchValue });
 
     // 6. Entry rules on flat symbols. Orders fill at the next open.
     if (t === calendar.length - 1) break;
-    const candidates: { symbol: string; rankValue: number | undefined; view: BarView; st: SymbolState; i: number }[] = [];
+    const candidates: {
+      symbol: string;
+      rankValue: number | undefined;
+      view: BarView;
+      st: SymbolState;
+      i: number;
+    }[] = [];
     for (const [sym, st] of states) {
       const i = st.index.get(date);
       if (i === undefined || positions.has(sym) || exitedToday.has(sym)) continue;
@@ -378,7 +512,12 @@ export function runBacktest(input: BacktestInput): BacktestResult {
     let rank = 0;
     for (const c of candidates) {
       if (slots <= 0) {
-        notes.push({ date, symbol: c.symbol, kind: "info", message: `Buy signal for ${c.symbol} skipped: already at the limit of ${spec.portfolio.maxPositions} positions.` });
+        notes.push({
+          date,
+          symbol: c.symbol,
+          kind: "info",
+          message: `Buy signal for ${c.symbol} skipped: already at the limit of ${spec.portfolio.maxPositions} positions.`,
+        });
         continue;
       }
       const rawClose = c.st.series.raw.c[c.i]!;
@@ -404,11 +543,24 @@ export function runBacktest(input: BacktestInput): BacktestResult {
         sizeWhy = `risking ${v}% of ${money(value)} with a ${money(rawDist)}/share stop distance = ${shares} shares`;
       }
       if (shares <= 0) {
-        notes.push({ date, symbol: c.symbol, kind: "orderCancelled", message: `Buy signal for ${c.symbol} skipped: the position size worked out to 0 shares.` });
+        notes.push({
+          date,
+          symbol: c.symbol,
+          kind: "orderCancelled",
+          message: `Buy signal for ${c.symbol} skipped: the position size worked out to 0 shares.`,
+        });
         continue;
       }
       const why = `Buy signal on ${date}: ${spec.rules.entry.map((r) => describeCondition(r, spec, params)).join(", and ")}. Size: ${sizeWhy}.`;
-      pending.push({ side: "buy", symbol: c.symbol, signalDate: date, signalCal: t, shares, why, rank: rank++ });
+      pending.push({
+        side: "buy",
+        symbol: c.symbol,
+        signalDate: date,
+        signalCal: t,
+        shares,
+        why,
+        rank: rank++,
+      });
       slots--;
     }
 
@@ -418,7 +570,12 @@ export function runBacktest(input: BacktestInput): BacktestResult {
   // End of data: unfilled orders are cancelled; open positions are marked, not closed.
   const last = calendar.at(-1)!;
   for (const o of pending)
-    notes.push({ date: last, symbol: o.symbol, kind: "orderCancelled", message: `${o.side === "buy" ? "Buy" : "Sell"} of ${o.symbol} decided on ${o.signalDate} was never filled: the test ended before the next open.` });
+    notes.push({
+      date: last,
+      symbol: o.symbol,
+      kind: "orderCancelled",
+      message: `${o.side === "buy" ? "Buy" : "Sell"} of ${o.symbol} decided on ${o.signalDate} was never filled: the test ended before the next open.`,
+    });
   for (const p of [...positions.values()].sort((a, b) => (a.symbol < b.symbol ? -1 : 1))) {
     const marked = p.shares * p.lastRawClose;
     const pnl = marked - p.entryCost + p.dividends;
@@ -435,12 +592,34 @@ export function runBacktest(input: BacktestInput): BacktestResult {
       open: true,
     });
   }
-  trades.sort((a, b) => (a.entry.date === b.entry.date ? (a.symbol < b.symbol ? -1 : 1) : a.entry.date < b.entry.date ? -1 : 1));
+  trades.sort((a, b) =>
+    a.entry.date === b.entry.date
+      ? a.symbol < b.symbol
+        ? -1
+        : 1
+      : a.entry.date < b.entry.date
+        ? -1
+        : 1,
+  );
   input.onProgress?.(100);
 
   const initial = spec.portfolio.initialCapital;
-  const metrics = splitMetrics(equity, initial, trades, oosStart, (p) => p.equity, (p) => p.positions > 0);
-  const benchMetrics = splitMetrics(equity, initial, [], oosStart, (p) => p.benchmark, () => true);
+  const metrics = splitMetrics(
+    equity,
+    initial,
+    trades,
+    oosStart,
+    (p) => p.equity,
+    (p) => p.positions > 0,
+  );
+  const benchMetrics = splitMetrics(
+    equity,
+    initial,
+    [],
+    oosStart,
+    (p) => p.benchmark,
+    () => true,
+  );
   return {
     engineVersion: ENGINE_VERSION,
     range: { start: calendar[0]!, end: last },
@@ -457,7 +636,10 @@ export function runBacktest(input: BacktestInput): BacktestResult {
 }
 
 /** The last 30% of the days on which the strategy could trade. */
-export function defaultOutOfSampleStart(calendar: readonly string[], firstTradable: string | null): string {
+export function defaultOutOfSampleStart(
+  calendar: readonly string[],
+  firstTradable: string | null,
+): string {
   const from = firstTradable ? Math.max(0, calendar.indexOf(firstTradable)) : 0;
   const k = from + Math.floor((calendar.length - from) * 0.7);
   return calendar[Math.min(k, calendar.length - 1)]!;

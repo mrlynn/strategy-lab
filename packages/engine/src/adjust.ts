@@ -20,11 +20,15 @@ export function adjustBars(
 ): AdjustedSeries {
   for (let i = 1; i < bars.length; i++) {
     if (bars[i]!.date <= bars[i - 1]!.date) {
-      throw new Error(`${symbol}: bars must be sorted by date with no duplicates (${bars[i]!.date})`);
+      throw new Error(
+        `${symbol}: bars must be sorted by date with no duplicates (${bars[i]!.date})`,
+      );
     }
   }
   const n = bars.length;
-  const mine = actions.filter((a) => a.symbol === symbol).sort((a, b) => (a.exDate < b.exDate ? -1 : 1));
+  const mine = actions
+    .filter((a) => a.symbol === symbol)
+    .sort((a, b) => (a.exDate < b.exDate ? -1 : 1));
   const actionsByDate = new Map<string, CorporateAction[]>();
   for (const a of mine) {
     const list = actionsByDate.get(a.exDate) ?? [];

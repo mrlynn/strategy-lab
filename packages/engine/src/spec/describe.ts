@@ -36,7 +36,11 @@ function ago(offset = 0): string {
   return ` ${offset} days ago`;
 }
 
-export function describeIndicator(spec: IndicatorSpec, params: Record<string, number>, indicators: Record<string, IndicatorSpec>): string {
+export function describeIndicator(
+  spec: IndicatorSpec,
+  params: Record<string, number>,
+  indicators: Record<string, IndicatorSpec>,
+): string {
   const src = "source" in spec && spec.source !== undefined ? spec.source : "close";
   const of =
     typeof src === "string"
@@ -64,7 +68,11 @@ export function describeIndicator(spec: IndicatorSpec, params: Record<string, nu
   }
 }
 
-export function describeOperand(o: Operand, spec: StrategySpec, params: Record<string, number>): string {
+export function describeOperand(
+  o: Operand,
+  spec: StrategySpec,
+  params: Record<string, number>,
+): string {
   if ("price" in o) return `the ${FIELD[o.price] ?? o.price}${ago(o.offset)}`;
   if ("ref" in o) {
     const ind = spec.indicators[o.ref];
@@ -81,7 +89,11 @@ export function describeOperand(o: Operand, spec: StrategySpec, params: Record<s
   return `(${a} ${sym} ${b})`;
 }
 
-export function describeCondition(c: Condition, spec: StrategySpec, params: Record<string, number>): string {
+export function describeCondition(
+  c: Condition,
+  spec: StrategySpec,
+  params: Record<string, number>,
+): string {
   const d = (o: Operand) => describeOperand(o, spec, params);
   switch (c.op) {
     case "gt":
@@ -118,18 +130,33 @@ export function describeCondition(c: Condition, spec: StrategySpec, params: Reco
 /** A short paragraph describing the whole strategy. */
 export function describeStrategy(spec: StrategySpec, params: Record<string, number>): string[] {
   const lines: string[] = [];
-  const syms = spec.universe.type === "symbols" ? spec.universe.symbols.join(", ") : spec.universe.id;
+  const syms =
+    spec.universe.type === "symbols" ? spec.universe.symbols.join(", ") : spec.universe.id;
   lines.push(`Trades: ${syms}.`);
-  lines.push(`Buy at the next day's open when ${spec.rules.entry.map((c) => describeCondition(c, spec, params)).join(", and ")}.`);
+  lines.push(
+    `Buy at the next day's open when ${spec.rules.entry.map((c) => describeCondition(c, spec, params)).join(", and ")}.`,
+  );
   if (spec.rules.exit.length)
-    lines.push(`Sell at the next day's open when ${spec.rules.exit.map((c) => describeCondition(c, spec, params)).join(", or when ")}.`);
+    lines.push(
+      `Sell at the next day's open when ${spec.rules.exit.map((c) => describeCondition(c, spec, params)).join(", or when ")}.`,
+    );
   const st = spec.stops ?? {};
-  const dist = (x: { type: "percent"; value: Num } | { type: "atr"; ref: string; multiple: Num }) =>
-    x.type === "percent" ? `${n(x.value, params)}%` : `${n(x.multiple, params)}× the average daily range`;
-  if (st.stopLoss) lines.push(`Stop loss: sell if the close falls ${dist(st.stopLoss)} below the price paid.`);
-  if (st.trailingStop) lines.push(`Trailing stop: sell if the close falls ${dist(st.trailingStop)} below its best ${st.trailingStop.anchor === "highestHigh" ? "high" : "close"} since buying.`);
-  if (st.takeProfit) lines.push(`Take profit: sell if the close rises ${dist(st.takeProfit)} above the price paid.`);
-  if (st.timeStop) lines.push(`Time stop: sell after ${n(st.timeStop.maxBars, params)} trading days.`);
+  const dist = (
+    x: { type: "percent"; value: Num } | { type: "atr"; ref: string; multiple: Num },
+  ) =>
+    x.type === "percent"
+      ? `${n(x.value, params)}%`
+      : `${n(x.multiple, params)}× the average daily range`;
+  if (st.stopLoss)
+    lines.push(`Stop loss: sell if the close falls ${dist(st.stopLoss)} below the price paid.`);
+  if (st.trailingStop)
+    lines.push(
+      `Trailing stop: sell if the close falls ${dist(st.trailingStop)} below its best ${st.trailingStop.anchor === "highestHigh" ? "high" : "close"} since buying.`,
+    );
+  if (st.takeProfit)
+    lines.push(`Take profit: sell if the close rises ${dist(st.takeProfit)} above the price paid.`);
+  if (st.timeStop)
+    lines.push(`Time stop: sell after ${n(st.timeStop.maxBars, params)} trading days.`);
   const sz = spec.sizing;
   const sv = n(sz.value, params);
   lines.push(
@@ -141,7 +168,9 @@ export function describeStrategy(spec: StrategySpec, params: Record<string, numb
           ? `Each buy is ${sv} shares.`
           : `Each buy risks ${sv}% of the account between the entry and the stop distance.`,
   );
-  lines.push(`At most ${spec.portfolio.maxPositions} positions at once, starting with $${spec.portfolio.initialCapital.toLocaleString("en-US")}.`);
+  lines.push(
+    `At most ${spec.portfolio.maxPositions} position${spec.portfolio.maxPositions === 1 ? "" : "s"} at once, starting with $${spec.portfolio.initialCapital.toLocaleString("en-US")}.`,
+  );
   const c = spec.costs.commission;
   lines.push(
     `Costs: ${spec.costs.slippageBps} bps slippage per fill (${(spec.costs.slippageBps / 100).toFixed(2)}% worse price) and ${c.perTrade ? `$${c.perTrade}` : "$0"} commission per trade${c.perShare ? ` plus $${c.perShare}/share` : ""}${c.percent ? ` plus ${c.percent}%` : ""}.`,

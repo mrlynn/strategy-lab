@@ -1,9 +1,17 @@
 import { hostname } from "node:os";
 import { getDbEnv, parseEnv } from "@strategy-lab/db";
+import { DEFAULT_ETF_UNIVERSE } from "@strategy-lab/engine";
 import { z } from "zod";
 
 const workerEnvSchema = z.object({
-  MARKET_DATA_API_KEY: z.string().optional(),
+  ALPACA_API_KEY_ID: z.string().optional(),
+  ALPACA_API_SECRET_KEY: z.string().optional(),
+  TIINGO_API_TOKEN: z.string().optional(),
+  DATA_UNIVERSE: z.string().optional(),
+  DATA_START: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "DATA_START must look like 2016-01-01")
+    .default("2016-01-01"),
   WORKER_ID: z.string().optional(),
   WORKER_POLL_MS: z.coerce.number().int().positive().default(5000),
 });
@@ -11,16 +19,36 @@ const workerEnvSchema = z.object({
 export interface WorkerEnv {
   workerId: string;
   pollMs: number;
-  marketDataApiKey?: string;
+  alpaca?: { keyId: string; secretKey: string };
+  tiingoToken?: string;
+  /** Symbols the nightly refresh keeps up to date. */
+  universe: string[];
+  dataStart: string;
 }
 
 /** Validate everything the worker needs at startup, so it fails fast. */
-export function getWorkerEnv(): WorkerEnv {
-  getDbEnv();
-  const env = parseEnv(workerEnvSchema);
+export function getWorkerEnv(source: NodeJS.ProcessEnv = process.env, needDb = true): WorkerEnv {
+  if (needDb) getDbEnv(source);
+  const env = parseEnv(workerEnvSchema, source);
+  const keyId = env.ALPACA_API_KEY_ID || undefined;
+  const secretKey = env.ALPACA_API_SECRET_KEY || undefined;
+  if (Boolean(keyId) !== Boolean(secretKey)) {
+    throw new Error("Set both ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY, or neither.");
+  }
+  const universe = env.DATA_UNIVERSE
+    ? env.DATA_UNIVERSE.split(",")
+        .map((s) => s.trim().toUpperCase())
+        .filter(Boolean)
+    : [...DEFAULT_ETF_UNIVERSE];
   return {
     workerId: env.WORKER_ID || `${hostname()}:${process.pid}`,
     pollMs: env.WORKER_POLL_MS,
-    marketDataApiKey: env.MARKET_DATA_API_KEY || undefined,
+    ...(keyId && secretKey ? { alpaca: { keyId, secretKey } } : {}),
+    ...(env.TIINGO_API_TOKEN ? { tiingoToken: env.TIINGO_API_TOKEN } : {}),
+    universe,
+    dataStart: env.DATA_START,
   };
 }
+
+export const NO_ALPACA_KEYS =
+  "No Alpaca keys yet. Create a free Alpaca paper trading account, generate API keys on its dashboard, and put them in .env.local as ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY. See README, 'Getting market data'.";
