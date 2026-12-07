@@ -115,7 +115,13 @@ Each ready stock has its own page: what simply holding it did (total return, ret
 drop, how far below its high it is now), a price chart with the 200-day average, and three rules to
 try on it with one click: sell after a 15% drop (buy back above the 50-day average), hold only above
 the 200-day average, and buy dips in an uptrend. Each run trades only that stock and is compared
-with holding that same stock. Runs you've tried are listed underneath. In the strategy editor your
+with holding that same stock. Runs you've tried are listed underneath.
+
+The stock page also has a time range picker (1, 3, 5 years or all), indicators you can tick on and
+off (50- and 200-day averages, Bollinger Bands, RSI), each with a one-line explanation, and a
+"growth of $100" chart against market and sector funds (S&P 500, Dow, Nasdaq 100, small companies,
+sector ETFs) or your other stocks. **Compare them with the market** on the My stocks page puts all
+of your stocks and the funds you pick on one chart, with a table of return and worst drop. In the strategy editor your
 stocks appear first in the ticker picker, with "Add all my stocks" and "Only my stocks" buttons.
 
 One stock's history is a small sample, so treat single-stock results as anecdotes, and the lab
