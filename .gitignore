@@ -11,3 +11,6 @@ next-env.d.ts
 
 # Backtest reports and spreadsheets from npm run backtest
 out/
+
+# Written by `next dev` on every start; not project docs
+apps/web/AGENTS.md

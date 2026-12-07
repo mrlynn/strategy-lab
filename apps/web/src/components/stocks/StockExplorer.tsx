@@ -276,8 +276,10 @@ export function StockExplorer({ data }: { data: ExplorerData }) {
             Compared with the market
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            Every line starts at $100 on the first day shown, so you compare how much each grew, not
-            their prices. Dividends count as reinvested. Pick what to compare with:
+            Each line shows how much it rose or fell, in percent, since the first day shown, so a
+            $30 stock and a $500 fund can share one chart. Dividends count as reinvested. The table
+            shows each one&apos;s price on the first and last day (older prices are adjusted for
+            splits and dividends). Pick what to compare with:
           </Typography>
           <Stack spacing={1} sx={{ mb: 2 }}>
             {groups.map((g) => (
