@@ -10,6 +10,7 @@ import { getDb } from "@/lib/db";
 import { TextLink } from "./links";
 import { ExploreMenu, type ExploreItem } from "./ExploreMenu";
 import { NavButton } from "./NavButton";
+import { StockSearch } from "./research/StockSearch";
 
 const EXPLORE: ExploreItem[] = [
   { href: "/lab", label: "Backtest lab", hint: "Test rules against years of past prices" },
@@ -52,8 +53,12 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
           <NavButton href="/today">Today</NavButton>
           <NavButton href="/pots">Play money</NavButton>
           <NavButton href="/stocks">My stocks</NavButton>
+          <NavButton href="/research">Research</NavButton>
           <ExploreMenu items={explore} />
           <Box sx={{ flexGrow: 1 }} />
+          <Box sx={{ display: { xs: "none", lg: "block" }, mr: 1 }}>
+            <StockSearch size="small" width={240} placeholder="Look up a stock" />
+          </Box>
           {session?.user && (
             <form
               action={async () => {

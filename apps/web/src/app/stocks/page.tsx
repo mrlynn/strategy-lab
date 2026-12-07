@@ -57,7 +57,8 @@ export default async function MyStocksPage() {
           Add the stocks you own or are curious about. The lab checks each ticker, downloads its
           daily prices back to 2016, and keeps them up to date every evening. Then you can try a
           rule on any of them, such as “sell after a 15% drop”, and see how it would have done
-          against simply holding.
+          against simply holding. Looking for new ones?{" "}
+          <TextLink href="/research">Research stocks and browse ideas</TextLink>.
         </Typography>
 
         <Card>

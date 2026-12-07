@@ -8,6 +8,9 @@ export const JOB_TYPES = [
   "refresh-bars",
   "add-stocks",
   "daily-update",
+  "refresh-symbols",
+  "refresh-screener",
+  "look-up-stock",
 ] as const;
 export type JobType = (typeof JOB_TYPES)[number];
 
@@ -52,12 +55,29 @@ export interface AddStocksPayload {
   symbols: string[];
 }
 
+/** Download the list of every US stock and fund ticker, for the search box. */
+export type RefreshSymbolsPayload = Record<string, never>;
+
+/** Download prices for the screener's companies (S&P 500), then work out their numbers. */
+export interface RefreshScreenerPayload {
+  /** Trading date (America/New_York) the refresh covers, YYYY-MM-DD. */
+  tradingDate: string;
+}
+
+/** Fetch one ticker's prices and facts so its research page can show it. */
+export interface LookUpStockPayload {
+  symbol: string;
+}
+
 export interface JobPayloads {
   echo: EchoPayload;
   backtest: BacktestPayload;
   "refresh-bars": RefreshBarsPayload;
   "add-stocks": AddStocksPayload;
   "daily-update": DailyUpdatePayload;
+  "refresh-symbols": RefreshSymbolsPayload;
+  "refresh-screener": RefreshScreenerPayload;
+  "look-up-stock": LookUpStockPayload;
 }
 
 export interface Job<T extends JobType = JobType> {

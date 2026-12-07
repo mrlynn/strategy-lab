@@ -12,3 +12,4 @@ export * from "./analysis";
 export * from "./stock-rules";
 export * from "./signals";
 export * from "./aggressive";
+export * from "./stock-stats";

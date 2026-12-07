@@ -4,6 +4,7 @@ import { backtest } from "./backtest";
 import { dailyUpdateHandler } from "./daily-update";
 import { echo } from "./echo";
 import { refreshBars } from "./refresh-bars";
+import { lookUpStockHandler, refreshScreenerHandler, refreshSymbolsHandler } from "./research";
 import type { JobHandler } from "./types";
 
 export const handlers: { [T in JobType]: JobHandler<T> } = {
@@ -12,6 +13,9 @@ export const handlers: { [T in JobType]: JobHandler<T> } = {
   "refresh-bars": refreshBars,
   "add-stocks": addStocksHandler,
   "daily-update": dailyUpdateHandler,
+  "refresh-symbols": refreshSymbolsHandler,
+  "refresh-screener": refreshScreenerHandler,
+  "look-up-stock": lookUpStockHandler,
 };
 
 export type { JobContext, JobHandler } from "./types";

@@ -8,8 +8,11 @@ import type {
   Job,
   MyStock,
   JobType,
+  ScreenerState,
+  StockStats,
   Strategy,
   StrategyVersion,
+  SymbolInfo,
   Trade,
 } from "@strategy-lab/shared";
 
@@ -27,6 +30,9 @@ export const COLLECTIONS = {
   dailySignals: "daily_signals",
   pots: "pots",
   appState: "app_state",
+  symbolDirectory: "symbol_directory",
+  stockStats: "stock_stats",
+  stockProfiles: "stock_profiles",
 } as const;
 
 /** A daily bar. Prices are raw (unadjusted); adjustments are applied on read. */
@@ -155,8 +161,43 @@ export function potsCollection(db: Db) {
 }
 
 /** Small app-wide settings, one document per concern (e.g. _id "onboarding"). */
-export type AppStateDoc = { _id: string } & OnboardingFlags;
+export type AppStateDoc = { _id: string } & OnboardingFlags & ScreenerState;
 
 export function appStateCollection(db: Db) {
   return db.collection<AppStateDoc>(COLLECTIONS.appState);
+}
+
+/** Every US stock and fund ticker Alpaca lists, for the search box. */
+export type SymbolDirectoryDoc = SymbolInfo & { _id?: ObjectId; updatedAt: Date };
+
+export function symbolDirectoryCollection(db: Db) {
+  return db.collection<SymbolDirectoryDoc>(COLLECTIONS.symbolDirectory);
+}
+
+/** Research and screener numbers, one document per symbol, recomputed after each refresh. */
+export type StockStatsDoc = StockStats & { _id?: ObjectId; computedAt: Date };
+
+export function stockStatsCollection(db: Db) {
+  return db.collection<StockStatsDoc>(COLLECTIONS.stockStats);
+}
+
+/** Facts fetched for one ticker on demand: name, exchange and a description. */
+export interface StockProfileDoc {
+  _id?: ObjectId;
+  symbol: string;
+  name?: string;
+  exchange?: string;
+  /** "active" or "inactive" (no longer trading), from Alpaca. */
+  status?: string;
+  /** About the company, from Tiingo when a token is set. */
+  description?: string;
+  /** Set when Alpaca has never heard of the ticker. */
+  notFound?: boolean;
+  /** Why the last lookup failed, in plain words. */
+  error?: string;
+  updatedAt: Date;
+}
+
+export function stockProfilesCollection(db: Db) {
+  return db.collection<StockProfileDoc>(COLLECTIONS.stockProfiles);
 }

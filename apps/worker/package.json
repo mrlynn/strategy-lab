@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "data:backfill": "tsx scripts/backfill.ts",
     "data:check": "tsx scripts/check-data.ts",
+    "data:sp500": "tsx scripts/update-sp500.ts",
     "backtest": "tsx scripts/backtest.ts"
   },
   "dependencies": {
