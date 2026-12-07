@@ -93,6 +93,49 @@ export async function lastBarDates(
   return out;
 }
 
+const nyParts = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/New_York",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** True if `ingestedAt` is before 4:30 PM New York time on the bar's own date. */
+export function savedBeforeClose(barDate: string, ingestedAt: Date): boolean {
+  const p = Object.fromEntries(nyParts.formatToParts(ingestedAt).map((x) => [x.type, x.value]));
+  const date = `${p.year}-${p.month}-${p.day}`;
+  if (date !== barDate) return date < barDate;
+  return Number(p.hour) * 60 + Number(p.minute) < 16 * 60 + 30;
+}
+
+/**
+ * Remove bars that were stored before their trading day had finished (for
+ * example, a download run at 11am saves a half day). The next download
+ * stores the finished bar in their place.
+ */
+export async function deleteIncompleteBars(
+  db: Db,
+  symbols: readonly string[],
+): Promise<{ symbol: string; date: string }[]> {
+  // Narrow with the database (saved within a day of the bar's date), then check exactly.
+  const candidates = await barsCollection(db)
+    .find(
+      {
+        "meta.symbol": { $in: [...symbols] },
+        $expr: { $lt: ["$ingestedAt", { $add: ["$ts", 86_400_000] }] },
+      },
+      { projection: { _id: 0, ts: 1, meta: 1, ingestedAt: 1 } },
+    )
+    .toArray();
+  const bad = candidates.filter((b) => savedBeforeClose(tsToDate(b.ts), b.ingestedAt));
+  for (const b of bad)
+    await barsCollection(db).deleteMany({ "meta.symbol": b.meta.symbol, ts: b.ts });
+  return bad.map((b) => ({ symbol: b.meta.symbol, date: tsToDate(b.ts) }));
+}
+
 /** Insert splits and dividends we haven't seen. knownAt records when we learned of each one. */
 export async function upsertCorporateActions(
   db: Db,

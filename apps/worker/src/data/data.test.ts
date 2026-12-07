@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { AlpacaClient, alpacaBarDate, yearWindows } from "./alpaca";
 import { compareAdjusted } from "./crosscheck";
+import { savedBeforeClose } from "@strategy-lab/db";
+import { getWorkerEnv } from "../env";
 import { safeEnd } from "./ingest";
 import { qualityWarnings } from "./quality";
 
@@ -70,7 +72,7 @@ describe("Alpaca client", () => {
   it("never asks the free plan for the last 15 minutes", () => {
     const now = new Date("2026-12-07T18:00:00Z");
     expect(safeEnd("2026-12-04", now)).toBe("2026-12-04");
-    expect(safeEnd("2026-12-07", now)).toBe("2026-12-07T17:40:00.000Z");
+    expect(safeEnd("2026-12-07", now)).toBe("2026-12-06");
   });
 });
 
@@ -114,5 +116,41 @@ describe("data checks", () => {
       "tiingo",
     );
     expect(missing.badDays[0]!.date).toBe("2024-01-02");
+  });
+});
+
+describe("unfinished days", () => {
+  it("stops at yesterday while the market is open, and includes today after 4:30 PM", () => {
+    // 11:32 AM New York time on a Monday.
+    expect(safeEnd("2026-12-07", new Date("2026-12-07T16:32:00Z"))).toBe("2026-12-06");
+    // 5:00 PM New York time.
+    expect(safeEnd("2026-12-07", new Date("2026-12-07T22:00:00Z"))).toBe(
+      "2026-12-07T21:40:00.000Z",
+    );
+  });
+
+  it("knows which stored bars were saved before their day closed", () => {
+    expect(savedBeforeClose("2026-12-07", new Date("2026-12-07T16:32:00Z"))).toBe(true);
+    expect(savedBeforeClose("2026-12-07", new Date("2026-12-07T21:31:00Z"))).toBe(false);
+    // Summer: 4:45 PM EDT is 20:45 UTC.
+    expect(savedBeforeClose("2026-07-07", new Date("2026-07-07T20:45:00Z"))).toBe(false);
+    expect(savedBeforeClose("2026-07-07", new Date("2026-07-07T20:15:00Z"))).toBe(true);
+    expect(savedBeforeClose("2016-03-11", new Date("2026-12-07T16:32:00Z"))).toBe(false);
+  });
+
+  it("flags a high far above the open and close", () => {
+    const w = qualityWarnings(
+      "SPY",
+      [{ date: "2016-03-11", o: 201.26, h: 210.55, l: 199.5179, c: 202.76, v: 1 }],
+      [],
+    );
+    expect(w.join("\n")).toMatch(/high \(210.55\)/);
+  });
+});
+
+describe("worker env", () => {
+  it("accepts ALPACA_API_SECRET as the secret's name", () => {
+    const env = getWorkerEnv({ ALPACA_API_KEY_ID: "id", ALPACA_API_SECRET: "s" }, false);
+    expect(env.alpaca).toEqual({ keyId: "id", secretKey: "s" });
   });
 });

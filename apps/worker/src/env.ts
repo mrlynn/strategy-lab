@@ -6,6 +6,8 @@ import { z } from "zod";
 const workerEnvSchema = z.object({
   ALPACA_API_KEY_ID: z.string().optional(),
   ALPACA_API_SECRET_KEY: z.string().optional(),
+  /** Accepted as another name for ALPACA_API_SECRET_KEY. */
+  ALPACA_API_SECRET: z.string().optional(),
   TIINGO_API_TOKEN: z.string().optional(),
   DATA_UNIVERSE: z.string().optional(),
   DATA_START: z
@@ -31,7 +33,7 @@ export function getWorkerEnv(source: NodeJS.ProcessEnv = process.env, needDb = t
   if (needDb) getDbEnv(source);
   const env = parseEnv(workerEnvSchema, source);
   const keyId = env.ALPACA_API_KEY_ID || undefined;
-  const secretKey = env.ALPACA_API_SECRET_KEY || undefined;
+  const secretKey = env.ALPACA_API_SECRET_KEY || env.ALPACA_API_SECRET || undefined;
   if (Boolean(keyId) !== Boolean(secretKey)) {
     throw new Error("Set both ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY, or neither.");
   }

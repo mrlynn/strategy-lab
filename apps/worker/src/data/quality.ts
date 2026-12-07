@@ -20,6 +20,12 @@ export function qualityWarnings(
       out.push(
         `${symbol} ${b.date}: prices don't add up (low ${b.l}, high ${b.h}, open ${b.o}, close ${b.c}).`,
       );
+    const top = Math.max(b.o, b.c);
+    const bottom = Math.min(b.o, b.c);
+    if (b.h / top - 1 > 0.03 || 1 - b.l / bottom > 0.03)
+      out.push(
+        `${symbol} ${b.date}: the day's ${b.h / top - 1 > 0.03 ? `high (${b.h})` : `low (${b.l})`} is more than 3% away from both the open and close. Possibly a bad tick from the data feed. Rules using high/low would see it.`,
+      );
     if (i === 0) continue;
     const prev = bars[i - 1]!;
     const gapDays = (Date.parse(b.date) - Date.parse(prev.date)) / 86_400_000;

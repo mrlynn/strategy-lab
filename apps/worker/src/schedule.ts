@@ -6,6 +6,9 @@
 
 const REFRESH_AFTER_MINUTES = 16 * 60 + 30;
 
+/** A day's bar counts as finished once New York time passes 4:30 PM on that day. */
+export const DAY_COMPLETE_MINUTES = REFRESH_AFTER_MINUTES;
+
 export interface NyClock {
   date: string; // YYYY-MM-DD
   weekday: number; // 0 = Sunday
