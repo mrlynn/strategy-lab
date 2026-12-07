@@ -3,6 +3,7 @@ import { MongoClient, type Db } from "mongodb";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   backtestRunsCollection,
+  deleteIncompleteBars,
   ensureCollections,
   insertMissingBars,
   loadBars,
@@ -116,5 +117,22 @@ describe("stored data and runs", () => {
       { now: t2 },
     );
     expect(old.result.range.end).toBe(series[299]!.date);
+  });
+
+  it("replaces a bar saved while its day was still trading", async () => {
+    const bar = { date: "2026-12-07", o: 680, h: 685, l: 679, c: 682, v: 12_900_000 };
+    // 11:32 AM New York time, market open.
+    await insertMissingBars(db, "QQQ", [bar], "test", new Date("2026-12-07T16:32:00Z"));
+    await insertMissingBars(
+      db,
+      "QQQ",
+      [{ ...bar, date: "2026-12-04" }],
+      "test",
+      new Date("2026-12-07T16:32:00Z"),
+    );
+    const removed = await deleteIncompleteBars(db, ["QQQ"]);
+    expect(removed).toEqual([{ symbol: "QQQ", date: "2026-12-07" }]);
+    const left = await loadBars(db, ["QQQ"], { to: "2030-01-01" }, new Date("2030-01-01"));
+    expect(left.QQQ!.map((b) => b.date)).toEqual(["2026-12-04"]);
   });
 });

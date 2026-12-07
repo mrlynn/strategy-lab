@@ -1,10 +1,12 @@
 import type { Db } from "mongodb";
 import {
   dataSnapshotsCollection,
+  deleteIncompleteBars,
   insertMissingBars,
   upsertCorporateActions,
 } from "@strategy-lab/db";
 import type { AlpacaClient } from "./alpaca";
+import { DAY_COMPLETE_MINUTES, nyClock } from "../schedule";
 import { qualityWarnings } from "./quality";
 
 export const ALPACA_HISTORY_START = "2016-01-01";
@@ -23,8 +25,12 @@ export interface IngestReport {
  * request for "today" is capped to 20 minutes before now.
  */
 export function safeEnd(to: string, now: Date): string {
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(now);
-  if (to < today) return to;
+  const clock = nyClock(now);
+  if (to < clock.date) return to;
+  // Before the close settles, today's bar is half a day: stop at yesterday.
+  if (clock.minutes < DAY_COMPLETE_MINUTES) {
+    return new Date(Date.parse(`${clock.date}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  }
   return new Date(now.getTime() - 20 * 60_000).toISOString();
 }
 
@@ -54,6 +60,16 @@ export async function ingestBars(opts: {
     actionsInserted: 0,
     warnings: [],
   };
+
+  // A bar saved while its day was still trading is replaced with the finished one.
+  const incomplete = await deleteIncompleteBars(opts.db, symbols);
+  if (incomplete.length)
+    report.warnings.push(
+      `Replaced ${incomplete.length} bar(s) that were saved before their day's close: ${incomplete
+        .slice(0, 5)
+        .map((b) => `${b.symbol} ${b.date}`)
+        .join(", ")}${incomplete.length > 5 ? ", …" : ""}.`,
+    );
 
   await opts.onProgress?.(2, "Downloading splits and dividends");
   const actions = await opts.alpaca.corporateActions(symbols, opts.from, end.slice(0, 10));
