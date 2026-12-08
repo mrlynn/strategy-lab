@@ -171,7 +171,9 @@ Paper reports are scanned images and are listed with a link instead of being rea
 
 Each person's page has a copy test: $1,000 into every reported stock or fund purchase at the market open **after the report went public** (never the trade date, which nobody outside knew), sales copied for shares bought from that person, compared with the same dollars in SPY on the same days. Their own trade-date timing is shown too, as the impossible upper bound. From there you can start a play-money pot that copies them from today on.
 
-After pulling this, run `npm run db:setup` to create the `politician_filings`, `politician_trades` and `followed_politicians` collections.
+**Search.** One box searches names, tickers, company names and states or seats (`TX`, `CA-11`); every word has to match, so `pelosi nvda` finds Pelosi's NVIDIA trades. While typing it suggests people (opens their page) and stocks (filters to that ticker); `/` jumps to it. Segmented controls filter buys or sells, chamber and party; menus pick the period and a minimum amount. Columns sort, pages hold 50 rows, and every choice is in the URL, so the back button undoes it and a search can be bookmarked. A **People** view lists who trades, sortable by trades, delay or latest report, with a star to follow. Party (and each senator's state, which Senate reports leave out) comes from the public-domain [congress-legislators](https://github.com/unitedstates/congress-legislators) list, matched on each run into `politician_profiles`.
+
+After pulling this, run `npm run db:setup` to create the `politician_filings`, `politician_trades`, `politician_profiles` and `followed_politicians` collections and the search indexes.
 
 ## Running a backtest from the command line
 

@@ -1,5 +1,6 @@
 import type { Db } from "mongodb";
 import {
+  distinctPoliticians,
   enqueueJob,
   knownFilingIds,
   listFollowedPoliticians,
@@ -7,6 +8,7 @@ import {
   politicianSymbols,
   recentlyBoughtSymbols,
   saveFiling,
+  saveProfiles,
   setPoliticianStatus,
   symbolDirectoryCollection,
   type PoliticianFilingDoc,
@@ -17,6 +19,7 @@ import type { AlpacaClient } from "../data/alpaca";
 import { ingestSome } from "../research";
 import { lateBy } from "./house";
 import { HOUSE_BASE, parseHouseIndex, parseHousePtr, pdfItems, type HouseIndexRow } from "./house";
+import { LEGISLATORS_URL, matchMembers, type Legislator } from "./members";
 import { SenateClient, parseSenatePtr, type SenateReportRow } from "./senate";
 import type { ParsedTrade } from "./types";
 
@@ -36,6 +39,7 @@ export interface PoliticianRefreshReport {
     error?: string;
   };
   prices?: { symbols: number; skipped?: string };
+  members?: { matched: number; error?: string };
   potsQueued: number;
 }
 
@@ -222,6 +226,22 @@ export async function refreshPoliticians(
       report.senate.failed++;
     }
     await sleep(pause);
+  }
+
+  // ---- Party and official names, from the public current-members list ----
+  try {
+    check();
+    await opts.onProgress?.(89, "Matching people to the current members of Congress");
+    const res = await f(LEGISLATORS_URL, { headers: { "User-Agent": UA } });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const profiles = matchMembers(
+      await distinctPoliticians(db),
+      (await res.json()) as Legislator[],
+    );
+    await saveProfiles(db, profiles, now);
+    report.members = { matched: profiles.length };
+  } catch (e) {
+    report.members = { matched: 0, error: e instanceof Error ? e.message : String(e) };
   }
 
   // ---- Prices for the tickers people will look at ----

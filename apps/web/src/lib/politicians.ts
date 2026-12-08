@@ -6,31 +6,11 @@ import {
   type AdjustedSeries,
   type CopyResult,
 } from "@strategy-lab/engine";
-import type { PoliticianTradeType, TradeOwner } from "@strategy-lab/shared";
 import { getDb } from "./db";
+import type { TradeView } from "./politician-filters";
 import { loadAdjusted } from "./prices";
 
-export const TYPE_LABEL: Record<PoliticianTradeType, string> = {
-  buy: "Bought",
-  sell: "Sold all",
-  "partial-sell": "Sold some",
-  exchange: "Exchanged",
-  other: "Other",
-};
-
-export const OWNER_LABEL: Record<TradeOwner, string> = {
-  self: "Their own",
-  spouse: "Spouse",
-  joint: "Joint",
-  child: "Child",
-  unknown: "Not stated",
-};
-
-export const CHAMBER_LABEL = { house: "House", senate: "Senate" } as const;
-
-/** "CA11" -> "California, 11th district" is overkill; "CA-11" reads fine. */
-export const placeLabel = (chamber: "house" | "senate", state?: string) =>
-  chamber === "house" && state ? `${state.slice(0, 2)}-${state.slice(2)}` : (state ?? "");
+export { CHAMBER_LABEL, OWNER_LABEL, TYPE_LABEL, placeLabel } from "./politician-filters";
 
 export interface CopyTest {
   since: string;
@@ -119,5 +99,37 @@ export async function withWhatIfs(
             amount,
           )
         : null,
+  }));
+}
+
+/** Trade lines with their what-ifs, ready to hand to a client component. */
+export async function tradeViews(trades: PoliticianTradeDoc[]): Promise<TradeView[]> {
+  return (await withWhatIfs(trades)).map(({ id, trade: t, whatIf }) => ({
+    id,
+    memberKey: t.memberKey,
+    memberName: t.memberName,
+    chamber: t.chamber,
+    ...(t.state ? { state: t.state } : {}),
+    ...(t.party ? { party: t.party } : {}),
+    ...(t.symbol ? { symbol: t.symbol } : {}),
+    copyable: t.copyable,
+    assetName: t.assetName,
+    ...(t.assetType ? { assetType: t.assetType } : {}),
+    type: t.type,
+    owner: t.owner,
+    tradeDate: t.tradeDate,
+    disclosedDate: t.disclosedDate,
+    lateDays: t.lateDays,
+    amountText: t.amountText,
+    amountMin: t.amountMin,
+    amountMax: t.amountMax ?? null,
+    url: t.url,
+    copied: whatIf?.fromDisclosure
+      ? { value: whatIf.fromDisclosure.value, change: whatIf.fromDisclosure.change }
+      : null,
+    theirs: whatIf?.fromTrade
+      ? { value: whatIf.fromTrade.value, change: whatIf.fromTrade.change }
+      : null,
+    copyPending: !!whatIf && !whatIf.fromDisclosure,
   }));
 }
