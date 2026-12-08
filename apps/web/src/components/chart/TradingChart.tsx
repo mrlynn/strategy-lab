@@ -47,43 +47,43 @@ type Scale = "normal" | "log" | "percent";
 type Overlay = "sma20" | "sma50" | "sma200" | "ema20" | "bbands";
 type Lower = "volume" | "rsi" | "macd";
 
-const UP = "#26a69a";
-const DOWN = "#ef5350";
+const UP = "#34C759";
+const DOWN = "#FF3B30";
 
 const OVERLAYS: { id: Overlay; label: string; term: string; color: string; what: string }[] = [
   {
     id: "sma20",
     label: "20-day avg",
     term: "sma",
-    color: "#ffd54f",
+    color: "#E0A800",
     what: "Average close of the last 20 trading days (about a month): the short-term trend.",
   },
   {
     id: "sma50",
     label: "50-day avg",
     term: "sma",
-    color: "#ffa726",
+    color: "#FF9500",
     what: "Average close of the last 50 trading days (about 2 months): the medium-term trend.",
   },
   {
     id: "sma200",
     label: "200-day avg",
     term: "sma",
-    color: "#ce93d8",
+    color: "#AF52DE",
     what: "Average close of the last 200 trading days (about 10 months): the long-term trend. A fall below it is a classic warning sign.",
   },
   {
     id: "ema20",
     label: "20-day EMA",
     term: "ema",
-    color: "#4dd0e1",
+    color: "#5E5CE6",
     what: "Like the 20-day average, but recent days count more, so it turns sooner.",
   },
   {
     id: "bbands",
     label: "Bollinger Bands",
     term: "bbands",
-    color: "#80cbc4",
+    color: "#30B0C7",
     what: "Lines two 'typical swings' above and below the 20-day average. They widen when the stock gets jumpy; closes outside them are unusually big moves.",
   },
 ];
@@ -371,7 +371,7 @@ export function TradingChart({
           pane,
         )
         .setData(line(ind.macd));
-      chart.addSeries(LineSeries, overlayOpts("#ffa726"), pane).setData(line(ind.macdSignal));
+      chart.addSeries(LineSeries, overlayOpts("#FF9500"), pane).setData(line(ind.macdSignal));
     }
     const panes = chart.panes();
     panes[0]?.setStretchFactor(3);
@@ -684,7 +684,7 @@ export function TradingChart({
               </Box>
             ))}
             {overlays.includes("bbands") && (
-              <Box component="span" sx={{ color: "#80cbc4", mr: 1.5 }}>
+              <Box component="span" sx={{ color: "#30B0C7", mr: 1.5 }}>
                 Bands {val(ind.bbLower)}–{val(ind.bbUpper)}
               </Box>
             )}

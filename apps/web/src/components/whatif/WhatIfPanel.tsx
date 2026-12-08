@@ -185,11 +185,13 @@ function ValueChart({
           showMark: false,
           valueFormatter: (v: number | null) => (v == null ? "" : whole(v)),
         }))}
-        sx={Object.fromEntries(
-          lines
-            .filter((l) => l.dashed)
-            .map((l) => [`& path[data-series="${l.id}"]`, { strokeDasharray: "5 4" }]),
-        )}
+        sx={
+          Object.fromEntries(
+            lines
+              .filter((l) => l.dashed)
+              .map((l) => [`& path[data-series="${l.id}"]`, { strokeDasharray: "5 4" }]),
+          ) as Record<string, Record<string, string | number>>
+        }
         grid={{ horizontal: true }}
         margin={{ right: 12 }}
       />

@@ -128,7 +128,7 @@ export function RunCharts({
             valueFormatter: percent,
           },
         ]}
-        sx={{ "& .MuiAreaElement-root": { fillOpacity: 0.25 } }}
+        sx={{ "& .MuiLineChart-area": { fillOpacity: 0.25 } }}
       >
         {testLine}
       </LineChart>

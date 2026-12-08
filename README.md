@@ -77,6 +77,17 @@ Optional second opinion: a free Tiingo account (<https://www.tiingo.com>) gives 
 profit use raw prices, the dollars you'd really have paid. Bars are never overwritten, and every run
 records a data snapshot time, so rerunning an old backtest gives the same trades.
 
+## Look and navigation
+
+Every page sits in one frame (`components/nav/AppFrame.tsx`): a sidebar on the left, grouped into
+**Every day** (Today, Play money, Watchlist), **My money** (What I own, Stock awards, My stocks),
+**Research** (Look up & screen, Thinking of buying?, Compare, Politicians' trades, Ask AI),
+**Backtest lab** (Lab, Strategies, Past tests) and **Help & settings** (Glossary, Settings, System).
+The page list lives in `components/nav/nav-items.ts`. On narrow screens the sidebar becomes a
+slide-out menu. The theme (`src/theme.ts`) follows Apple's interface guidelines loosely: system font,
+one blue accent, light and dark modes that follow your computer (switch at the bottom of the
+sidebar), and reduced motion when the operating system asks for it.
+
 ## Start here
 
 The app opens on **Start here** until its four steps are done: add the stocks you own (and mark
@@ -84,8 +95,8 @@ long-term holdings), start a $10,000 play-money pot with "Ride the strongest sec
 follow the SPY trend filter on Today, and read the routine (what to check, what "good" looks like,
 when to decide). Steps tick themselves off from the data; the few choices with nothing to detect
 ("I don't own individual stocks", "Skip this", "Got it") are stored in the `app_state` collection.
-Once finished, `/` opens **Today**, and Start here moves under **Explore** with the advanced pages
-(Backtest lab at `/lab`, Strategies, Past tests, Glossary, System). Run `npm run db:setup` once
+Once finished, `/` opens **Today**, and Start here moves down to the sidebar's **Help & settings**
+section. Run `npm run db:setup` once
 after pulling to create `app_state` (it's also created on first use).
 
 ## Using the app (Milestone 2)
@@ -100,7 +111,7 @@ after pulling to create `app_state` (it's also created on first use).
 - **Result page**: the verdict first, then every metric for the training and test periods next to
   holding SPY, each with a one-line meaning and a rough "what's good" range; account value and
   drawdown charts; a month-by-month table; and every trade with the reason it was bought and sold.
-- **Past tests** (under Explore) lists every run; **Glossary** has every term. Hover any dotted-underlined word for
+- **Past tests** (sidebar, Backtest lab) lists every run; **Glossary** has every term. Hover any dotted-underlined word for
   its explanation.
 
 ## My stocks
@@ -151,7 +162,7 @@ How it stays honest:
 
 ## Politicians' trades
 
-Explore → **Politicians' trades** (`/politicians`) lists the stock trades members of Congress report under the STOCK Act, from the two free, official sources:
+Sidebar → Research → **Politicians' trades** (`/politicians`) lists the stock trades members of Congress report under the STOCK Act, from the two free, official sources:
 
 - **House**: the Clerk's yearly index (`disclosures-clerk.house.gov/public_disc/financial-pdfs/{YEAR}FD.zip`) and each online-filed report's PDF, read by text position with pdf.js.
 - **Senate**: the eFD site (`efdsearch.senate.gov`). The site asks visitors to accept its terms first (no commercial use, credit ratings or fundraising); the worker accepts them for personal use on each run.
