@@ -9,3 +9,4 @@ export * from "./onboarding";
 export * from "./research";
 export * from "./assistant";
 export * from "./holdings";
+export * from "./rsu";

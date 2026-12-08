@@ -23,6 +23,7 @@ import { Term } from "@/components/Term";
 import { getDb } from "@/lib/db";
 import { day, int, money, signedPct } from "@/lib/format";
 import { loadPortfolio } from "@/lib/holdings";
+import { loadAwards } from "@/lib/rsu";
 
 export const dynamic = "force-dynamic";
 
@@ -38,8 +39,16 @@ const STATUS: Record<
 };
 
 export default async function MyStocksPage() {
-  const [stocks, pf] = await Promise.all([listMyStocks(getDb()), loadPortfolio()]);
+  const [stocks, pf, awards] = await Promise.all([
+    listMyStocks(getDb()),
+    loadPortfolio(),
+    loadAwards(),
+  ]);
+  const unvestedBy = new Map<string, number>();
+  for (const v of awards.grants)
+    unvestedBy.set(v.grant.symbol, (unvestedBy.get(v.grant.symbol) ?? 0) + v.summary.unvested);
   const owns = pf.rows.length > 0;
+  const showOwnColumn = owns || unvestedBy.size > 0;
   const busy = stocks.some((s) => s.status === "checking" || s.status === "downloading");
 
   return (
@@ -114,7 +123,7 @@ export default async function MyStocksPage() {
                 <TableRow>
                   <TableCell>Ticker</TableCell>
                   <TableCell>Name</TableCell>
-                  {owns && <TableCell align="right">You own</TableCell>}
+                  {showOwnColumn && <TableCell align="right">You own</TableCell>}
                   <TableCell>Status</TableCell>
                   <TableCell>Prices stored</TableCell>
                   <TableCell>
@@ -128,6 +137,7 @@ export default async function MyStocksPage() {
                   const st = STATUS[s.status];
                   const working = s.status === "checking" || s.status === "downloading";
                   const pos = positionOf(pf, s.symbol);
+                  const unvested = unvestedBy.get(s.symbol) ?? 0;
                   return (
                     <TableRow key={s.symbol} hover>
                       <TableCell sx={{ fontWeight: 700 }}>
@@ -147,7 +157,7 @@ export default async function MyStocksPage() {
                           </Typography>
                         )}
                       </TableCell>
-                      {owns && (
+                      {showOwnColumn && (
                         <TableCell align="right">
                           {pos ? (
                             <>
@@ -164,9 +174,20 @@ export default async function MyStocksPage() {
                                 )}
                               </Typography>
                             </>
-                          ) : (
+                          ) : !unvested ? (
                             <Typography variant="body2" color="text.secondary">
                               —
+                            </Typography>
+                          ) : null}
+                          {unvested > 0 && (
+                            <Typography
+                              variant="caption"
+                              color="text.secondary"
+                              sx={{ display: "block" }}
+                            >
+                              <TextLink href="/holdings/awards">
+                                + {sharesText(unvested)} unvested
+                              </TextLink>
                             </Typography>
                           )}
                         </TableCell>
