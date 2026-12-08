@@ -29,7 +29,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { StockSearch } from "@/components/research/StockSearch";
-import { saveTicker } from "./actions";
+import { saveTicker } from "../actions";
 
 export interface SymbolStatus {
   name: string | null;

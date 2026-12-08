@@ -9,6 +9,7 @@ import { loadCoverage } from "@/lib/coverage";
 import { loadMyStockOptions } from "@/lib/my-stocks";
 import { getDb } from "@/lib/db";
 import { PageHeader } from "@/components/PageHeader";
+import { loadSettings } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -16,11 +17,12 @@ export default async function StrategyPage({ params }: { params: Promise<{ id: s
   const { id } = await params;
   if (!isObjectId(id)) notFound();
   const db = getDb();
-  const [strategy, versions, coverage, myStocks] = await Promise.all([
+  const [strategy, versions, coverage, myStocks, settings] = await Promise.all([
     getStrategy(db, id),
     listStrategyVersions(db, id),
     loadCoverage(),
     loadMyStockOptions(),
+    loadSettings(),
   ]);
   if (!strategy) notFound();
   const latest = versions[0];
@@ -38,6 +40,7 @@ export default async function StrategyPage({ params }: { params: Promise<{ id: s
             : {})}
           coverage={{ first: coverage.first, last: coverage.last }}
           myStocks={myStocks}
+          testPercent={settings.testing.testPercent}
         />
       </Stack>
     </AppShell>

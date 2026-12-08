@@ -37,14 +37,17 @@ export function NewPotForm({
   examples,
   strategies,
   myStocks,
+  defaultAmount = 10_000,
 }: {
   examples: ExampleOption[];
   strategies: StrategyOption[];
   myStocks: string[];
+  /** Settings > Testing defaults. */
+  defaultAmount?: number;
 }) {
   const router = useRouter();
   const [name, setName] = useState("Aggressive play money");
-  const [amount, setAmount] = useState("10000");
+  const [amount, setAmount] = useState(String(defaultAmount));
   const [picked, setPicked] = useState<string[]>(["momentum-rotation"]);
   const [savedPicked, setSavedPicked] = useState<string[]>([]);
   const [withMine, setWithMine] = useState(false);

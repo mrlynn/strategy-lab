@@ -22,6 +22,13 @@ describe("refresh schedule", () => {
     expect(refreshDue(new Date("2026-07-06T20:30:00Z"))).toBe("2026-07-06");
   });
 
+  it("waits for the start time chosen in Settings, never before 16:30", () => {
+    // 2026-12-07 19:00 EST is 2026-12-08 00:00 UTC.
+    expect(refreshDue(new Date("2026-12-07T23:59:00Z"), 19 * 60)).toBeNull();
+    expect(refreshDue(new Date("2026-12-08T00:00:00Z"), 19 * 60)).toBe("2026-12-07");
+    expect(refreshDue(new Date("2026-12-07T21:29:00Z"), 9 * 60)).toBeNull();
+  });
+
   it("skips weekends", () => {
     expect(refreshDue(new Date("2026-12-05T23:00:00Z"))).toBeNull(); // Saturday
   });

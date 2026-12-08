@@ -1,6 +1,7 @@
 /**
  * The worker's line to the local language model (Ollama), for reading news
- * overnight. Same settings as the web app's Ask AI: OLLAMA_HOST, AI_MODEL.
+ * overnight. Same model as the web app's Ask AI: the Settings page's pick, else
+ * AI_MODEL, else the best installed. OLLAMA_HOST says where Ollama runs.
  * Nothing leaves the machine.
  */
 
@@ -21,6 +22,8 @@ const PREFERRED = [
 /** The model to use, or null (with why) when Ollama isn't running or has none. */
 export async function pickModel(
   fetchImpl: typeof fetch = fetch,
+  /** The model chosen in Settings, which wins over AI_MODEL. */
+  chosen?: string,
 ): Promise<{ model: string } | { model: null; problem: string }> {
   let names: string[];
   try {
@@ -34,12 +37,15 @@ export async function pickModel(
   } catch {
     return { model: null, problem: `Ollama isn't running at ${HOST()}. Open the Ollama app.` };
   }
-  const wanted = process.env.AI_MODEL?.trim();
+  const wanted = chosen?.trim() || process.env.AI_MODEL?.trim();
   if (wanted) {
     const hit = names.find((n) => n === wanted || n === `${wanted}:latest`);
     return hit
       ? { model: hit }
-      : { model: null, problem: `AI_MODEL is ${wanted}, but Ollama doesn't have it.` };
+      : {
+          model: null,
+          problem: `${chosen ? "Settings pick" : "AI_MODEL is"} ${wanted}, but Ollama doesn't have it.`,
+        };
   }
   const rank = (n: string) => {
     const i = PREFERRED.findIndex((re) => re.test(n));

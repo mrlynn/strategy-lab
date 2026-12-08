@@ -1,4 +1,4 @@
-import type { AskEvent } from "@strategy-lab/shared";
+import { ANSWER_LENGTHS, type AskEvent } from "@strategy-lab/shared";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/auth";
@@ -45,6 +45,7 @@ export async function POST(req: Request) {
           return;
         }
         send({ type: "facts", sheet, model: status.model });
+        const length = ANSWER_LENGTHS[status.settings.answerLength];
         if (!sheet.facts.length) {
           send({
             type: "error",
@@ -56,11 +57,21 @@ export async function POST(req: Request) {
           return;
         }
         const messages: ChatMessage[] = [
-          { role: "system", content: `${askSystemPrompt(context)}\n\n${factsText(sheet)}` },
+          {
+            role: "system",
+            content: `${askSystemPrompt(context, length.words)}\n\n${factsText(sheet)}`,
+          },
           ...history.slice(-8),
           { role: "user", content: question },
         ];
-        for await (const text of chatStream({ model: status.model, messages, signal: req.signal }))
+        for await (const text of chatStream({
+          model: status.model,
+          messages,
+          signal: req.signal,
+          think: status.settings.think,
+          // Thinking uses up tokens before the answer starts.
+          maxTokens: length.maxTokens * (status.settings.think ? 3 : 1),
+        }))
           send({ type: "text", text });
         send({ type: "done" });
       } catch (e) {

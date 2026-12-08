@@ -15,9 +15,18 @@ import { startCopyPot } from "@/app/politicians/actions";
 const num = (s: string) => Number(s.replace(/[^0-9.]/g, ""));
 
 /** Start a play-money pot that copies one person's future reports. */
-export function CopyPotForm({ memberKey, memberName }: { memberKey: string; memberName: string }) {
+export function CopyPotForm({
+  memberKey,
+  memberName,
+  defaultAmount = 10_000,
+}: {
+  memberKey: string;
+  memberName: string;
+  /** Settings > Testing defaults. */
+  defaultAmount?: number;
+}) {
   const router = useRouter();
-  const [amount, setAmount] = useState("10000");
+  const [amount, setAmount] = useState(String(defaultAmount));
   const [perBuy, setPerBuy] = useState("1000");
   const [family, setFamily] = useState(true);
   const [pending, startTransition] = useTransition();

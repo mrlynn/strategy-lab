@@ -50,6 +50,8 @@ export interface RefreshOptions {
   memberKeys?: string[];
   alpaca?: AlpacaClient;
   dataStart: string;
+  /** Which chambers to check (Settings). Both by default. */
+  chambers?: { house: boolean; senate: boolean };
   tradingDate: string;
   fetchFn?: typeof fetch;
   /** Pause between requests to the government sites, to be polite. */
@@ -108,7 +110,9 @@ export async function refreshPoliticians(
   await opts.onProgress?.(1, "Reading the House's list of trade reports");
   const knownHouse = opts.reparse ? new Set<string>() : await knownFilingIds(db, "house");
   const houseRows: HouseIndexRow[] = [];
-  for (let y = opts.fromYear; y <= thisYear; y++) {
+  const doHouse = opts.chambers?.house ?? true;
+  const doSenate = opts.chambers?.senate ?? true;
+  for (let y = opts.fromYear; doHouse && y <= thisYear; y++) {
     check();
     const res = await f(`${HOUSE_BASE}/financial-pdfs/${y}FD.zip`, {
       headers: { "User-Agent": UA },
@@ -129,25 +133,26 @@ export async function refreshPoliticians(
   // ---- Senate: search since the start year ----
   let newSenate: SenateReportRow[] = [];
   const senate = new SenateClient(f);
-  try {
-    await opts.onProgress?.(3, "Reading the Senate's list of trade reports");
-    const knownSenate = opts.reparse ? new Set<string>() : await knownFilingIds(db, "senate");
-    const rows: SenateReportRow[] = [];
-    for (let start = 0; ; start += 100) {
-      check();
-      const page = await senate.search(`${opts.fromYear}-01-01`, start);
-      rows.push(...page.rows);
-      await sleep(pause);
-      if (!page.rows.length || rows.length >= page.total) break;
+  if (doSenate)
+    try {
+      await opts.onProgress?.(3, "Reading the Senate's list of trade reports");
+      const knownSenate = opts.reparse ? new Set<string>() : await knownFilingIds(db, "senate");
+      const rows: SenateReportRow[] = [];
+      for (let start = 0; ; start += 100) {
+        check();
+        const page = await senate.search(`${opts.fromYear}-01-01`, start);
+        rows.push(...page.rows);
+        await sleep(pause);
+        if (!page.rows.length || rows.length >= page.total) break;
+      }
+      report.senate.checked = rows.length;
+      // Oldest first, so an amendment is read after the report it corrects.
+      newSenate = rows
+        .filter((r) => !knownSenate.has(`senate-${r.reportId}`))
+        .sort((a, b) => (a.filedDate < b.filedDate ? -1 : 1));
+    } catch (e) {
+      report.senate.error = e instanceof Error ? e.message : String(e);
     }
-    report.senate.checked = rows.length;
-    // Oldest first, so an amendment is read after the report it corrects.
-    newSenate = rows
-      .filter((r) => !knownSenate.has(`senate-${r.reportId}`))
-      .sort((a, b) => (a.filedDate < b.filedDate ? -1 : 1));
-  } catch (e) {
-    report.senate.error = e instanceof Error ? e.message : String(e);
-  }
 
   const total = newHouse.length + newSenate.length || 1;
   let done = 0;

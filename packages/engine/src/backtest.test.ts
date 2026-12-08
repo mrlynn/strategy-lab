@@ -1,6 +1,6 @@
 import type { StrategySpec } from "@strategy-lab/shared";
 import { describe, expect, it } from "vitest";
-import { runBacktest, type BacktestInput } from "./backtest";
+import { defaultOutOfSampleStart, runBacktest, type BacktestInput } from "./backtest";
 import { dailyTraceCsv, tradesCsv } from "./csv";
 import { SMA_CROSS_EXAMPLE } from "./examples";
 import { computeMetrics } from "./metrics";
@@ -344,5 +344,16 @@ describe("validateStrategy", () => {
     });
     expect(v.ok).toBe(true);
     expect(v.warnings[0]!.message).toContain('"offset": 1');
+  });
+});
+
+describe("defaultOutOfSampleStart", () => {
+  const days = Array.from({ length: 100 }, (_, i) => `2020-01-${String(i).padStart(3, "0")}`);
+  it("keeps back the last 30% by default", () => {
+    expect(defaultOutOfSampleStart(days, null)).toBe(days[70]);
+  });
+  it("uses the share chosen in Settings", () => {
+    expect(defaultOutOfSampleStart(days, null, 0.2)).toBe(days[80]);
+    expect(defaultOutOfSampleStart(days, days[50]!, 0.5)).toBe(days[75]);
   });
 });

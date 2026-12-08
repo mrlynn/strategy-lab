@@ -1,15 +1,17 @@
 import "server-only";
+import { ANSWER_LENGTHS, type AiSettings } from "@strategy-lab/shared";
+import { loadSettings } from "../settings";
 
 /**
  * A local language model through Ollama's HTTP API (free, runs on this Mac,
- * nothing leaves the machine). Settings in .env.local:
+ * nothing leaves the machine). The model, "think first" and answer length are
+ * chosen on Settings > Ask AI. .env.local still works as the fallback:
  *   OLLAMA_HOST  default http://localhost:11434
- *   AI_MODEL     default: the best installed model, Qwen 4 first
- *   AI_THINK     "true" lets a thinking model reason before answering (slower)
+ *   AI_MODEL     used when Settings says "Automatic"; else the best installed model, Qwen 4 first
+ *   AI_THINK     "true" turns "think first" on until it's changed in Settings
  */
 
 export const OLLAMA_HOST = (process.env.OLLAMA_HOST || "http://localhost:11434").replace(/\/$/, "");
-const THINK = process.env.AI_THINK === "true";
 
 // Best first, when AI_MODEL isn't set. Same order the name generator uses.
 const PREFERRED = [
@@ -31,6 +33,16 @@ export interface AiStatus {
   installed: string[];
   /** What's wrong and how to fix it, when not available. */
   problem?: string;
+  /** Settings > Ask AI, with AI_THINK applied when never saved. */
+  settings: AiSettings;
+  /** The model "Automatic" would pick. */
+  automatic: string | null;
+}
+
+/** The Settings page's choices; AI_THINK counts until think mode is saved there. */
+export async function aiSettings(): Promise<AiSettings> {
+  const s = (await loadSettings()).ai;
+  return s.think || process.env.AI_THINK !== "true" ? s : { ...s, think: true };
 }
 
 async function installedModels(): Promise<string[] | null> {
@@ -51,39 +63,56 @@ async function installedModels(): Promise<string[] | null> {
 }
 
 export async function aiStatus(): Promise<AiStatus> {
-  const installed = await installedModels();
+  const [installed, settings] = await Promise.all([installedModels(), aiSettings()]);
+  const base = { host: OLLAMA_HOST, settings };
   if (installed == null)
     return {
+      ...base,
       available: false,
-      host: OLLAMA_HOST,
       model: null,
+      automatic: null,
       installed: [],
       problem: `Couldn't reach Ollama at ${OLLAMA_HOST}. Open the Ollama app (or run \`ollama serve\`) and reload.`,
     };
-  const wanted = process.env.AI_MODEL?.trim();
-  if (wanted) {
-    const hit = installed.find((n) => n === wanted || n === `${wanted}:latest`);
-    return hit
-      ? { available: true, host: OLLAMA_HOST, model: hit, installed }
-      : {
-          available: false,
-          host: OLLAMA_HOST,
-          model: null,
-          installed,
-          problem: `AI_MODEL is ${wanted}, but Ollama doesn't have it. Run \`ollama pull ${wanted}\`, or change AI_MODEL in .env.local.`,
-        };
-  }
   const rank = (n: string) => {
     const i = PREFERRED.findIndex((re) => re.test(n));
     return i === -1 ? PREFERRED.length : i;
   };
-  const best = [...installed].sort((a, b) => rank(a) - rank(b))[0] ?? null;
-  return best
-    ? { available: true, host: OLLAMA_HOST, model: best, installed }
+  const envModel = process.env.AI_MODEL?.trim();
+  const envHit = envModel
+    ? installed.find((n) => n === envModel || n === `${envModel}:latest`)
+    : undefined;
+  const automatic = envHit ?? [...installed].sort((a, b) => rank(a) - rank(b))[0] ?? null;
+  const wanted = settings.model;
+  if (wanted) {
+    const hit = installed.find((n) => n === wanted || n === `${wanted}:latest`);
+    return hit
+      ? { ...base, available: true, model: hit, automatic, installed }
+      : {
+          ...base,
+          available: false,
+          model: null,
+          automatic,
+          installed,
+          problem: `Settings picks ${wanted}, but Ollama doesn't have it. Run \`ollama pull ${wanted}\`, or pick another model in Settings > Ask AI.`,
+        };
+  }
+  if (envModel && !envHit)
+    return {
+      ...base,
+      available: false,
+      model: null,
+      automatic: null,
+      installed,
+      problem: `AI_MODEL is ${envModel}, but Ollama doesn't have it. Run \`ollama pull ${envModel}\`, or pick a model in Settings > Ask AI.`,
+    };
+  return automatic
+    ? { ...base, available: true, model: automatic, automatic, installed }
     : {
+        ...base,
         available: false,
-        host: OLLAMA_HOST,
         model: null,
+        automatic: null,
         installed,
         problem:
           "Ollama is running but has no chat model. Run `ollama pull qwen4` (or a smaller one, like `ollama pull qwen3:8b`).",
@@ -101,6 +130,10 @@ export async function* chatStream(opts: {
   messages: ChatMessage[];
   temperature?: number;
   signal?: AbortSignal;
+  /** Let a thinking model reason first (Settings > Ask AI). */
+  think?: boolean;
+  /** Longest answer, in tokens (from the answer length setting). */
+  maxTokens?: number;
 }): AsyncGenerator<string> {
   const res = await fetch(`${OLLAMA_HOST}/api/chat`, {
     method: "POST",
@@ -108,10 +141,14 @@ export async function* chatStream(opts: {
     body: JSON.stringify({
       model: opts.model,
       stream: true,
-      think: THINK,
+      think: opts.think ?? false,
       keep_alive: "15m",
       // Low temperature: this is explaining numbers, not brainstorming.
-      options: { temperature: opts.temperature ?? 0.3, num_ctx: 16384, num_predict: 1200 },
+      options: {
+        temperature: opts.temperature ?? 0.3,
+        num_ctx: 16384,
+        num_predict: opts.maxTokens ?? ANSWER_LENGTHS.normal.maxTokens,
+      },
       messages: opts.messages,
     }),
   });

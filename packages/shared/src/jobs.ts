@@ -41,6 +41,8 @@ export interface BacktestPayload {
   range: { start: string; end: string };
   /** Defaults to the start of the last 30% of the range. */
   outOfSampleStart?: string;
+  /** Share of the history kept back for testing when outOfSampleStart isn't given (Settings). */
+  testShare?: number;
   /** Override the parameter defaults, e.g. { "fast": 20 }. */
   parameters?: Record<string, number>;
 }

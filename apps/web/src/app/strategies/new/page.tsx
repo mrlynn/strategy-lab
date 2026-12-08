@@ -8,6 +8,8 @@ import { loadCoverage } from "@/lib/coverage";
 import { getDb } from "@/lib/db";
 import { loadMyStockOptions } from "@/lib/my-stocks";
 import { PageHeader } from "@/components/PageHeader";
+import { loadSettings } from "@/lib/settings";
+import { withTestingDefaults } from "@strategy-lab/shared";
 
 export const dynamic = "force-dynamic";
 
@@ -29,10 +31,11 @@ export default async function NewStrategyPage({
         }
       : undefined;
   const ex = fromStock ?? LEARNING_EXAMPLES.find((e) => e.id === example);
-  const [coverage, existing, myStocks] = await Promise.all([
+  const [coverage, existing, myStocks, settings] = await Promise.all([
     loadCoverage(),
     listStrategies(getDb()),
     loadMyStockOptions(),
+    loadSettings(),
   ]);
   // Example names must be unique as strategy names; number the copy if needed.
   const taken = new Set(existing.map((s) => s.name));
@@ -54,7 +57,9 @@ export default async function NewStrategyPage({
         <StrategyEditor
           name={name}
           description={ex?.tagline ?? ""}
-          spec={ex?.spec ?? BLANK_SPEC}
+          // Starting money, costs and benchmark from Settings > Testing defaults.
+          spec={withTestingDefaults(ex?.spec ?? BLANK_SPEC, settings.testing)}
+          testPercent={settings.testing.testPercent}
           coverage={{ first: coverage.first, last: coverage.last }}
           myStocks={myStocks}
           {...(ex ? { intro: { idea: ex.idea, watchFor: ex.watchFor, terms: ex.terms } } : {})}

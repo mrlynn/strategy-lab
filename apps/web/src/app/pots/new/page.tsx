@@ -7,12 +7,17 @@ import { Term } from "@/components/Term";
 import { getDb } from "@/lib/db";
 import { latestRunsByStrategy, recordLine } from "@/lib/records";
 import { PageHeader } from "@/components/PageHeader";
+import { loadSettings } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
 export default async function NewPotPage() {
   const db = getDb();
-  const [strategies, mine] = await Promise.all([listStrategies(db), readyMyStockSymbols(db)]);
+  const [strategies, mine, settings] = await Promise.all([
+    listStrategies(db),
+    readyMyStockSymbols(db),
+    loadSettings(),
+  ]);
   const runs = await latestRunsByStrategy(strategies.map((s) => s._id));
   const byName = new Map(strategies.map((s) => [s.name, s]));
   const exampleNames = new Set(
@@ -37,6 +42,7 @@ export default async function NewPotPage() {
           }
         />
         <NewPotForm
+          defaultAmount={settings.testing.potAmount}
           examples={AGGRESSIVE_EXAMPLES.map((e) => {
             const s = byName.get(e.name);
             const record = s ? recordLine(runs.get(s._id.toHexString())) : undefined;

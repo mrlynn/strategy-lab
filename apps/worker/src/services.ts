@@ -53,6 +53,7 @@ export async function loadBacktestInput(
     actions,
     range: payload.range,
     ...(payload.outOfSampleStart ? { outOfSampleStart: payload.outOfSampleStart } : {}),
+    ...(payload.testShare ? { testShare: payload.testShare } : {}),
   };
 }
 

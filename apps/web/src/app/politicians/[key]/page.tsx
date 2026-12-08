@@ -24,6 +24,7 @@ import { PoliticianExplorer } from "@/components/politicians/PoliticianExplorer"
 import { AutoRefresh } from "@/components/run/AutoRefresh";
 import { Term } from "@/components/Term";
 import { getDb } from "@/lib/db";
+import { loadSettings } from "@/lib/settings";
 import { day, int, money, pct, signedPct } from "@/lib/format";
 import { nyDate } from "@/lib/ny";
 import { parseFilters } from "@/lib/politician-filters";
@@ -284,7 +285,11 @@ export default async function PoliticianPage({
             <Typography variant="h2" gutterBottom>
               Copy them with play money from now on
             </Typography>
-            <CopyPotForm memberKey={key} memberName={person.memberName} />
+            <CopyPotForm
+              memberKey={key}
+              memberName={person.memberName}
+              defaultAmount={(await loadSettings()).testing.potAmount}
+            />
           </CardContent>
         </Card>
 

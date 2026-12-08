@@ -40,6 +40,8 @@ export interface EditorProps {
   coverage: { first: string | null; last: string | null };
   /** Downloaded tickers from the My stocks page, offered in the ticker picker. */
   myStocks?: MyStockOption[];
+  /** Settings > Testing defaults: share of the days kept back when no test start is picked. */
+  testPercent?: number;
 }
 
 export function StrategyEditor(props: EditorProps) {
@@ -340,7 +342,7 @@ export function StrategyEditor(props: EditorProps) {
                   slotProps={{ inputLabel: { shrink: true } }}
                   helperText={
                     <>
-                      Blank = the last 30% of the days. That part is the{" "}
+                      Blank = the last {props.testPercent ?? 30}% of the days. That part is the{" "}
                       <Term k="outOfSample">test period</Term>; the rest is the{" "}
                       <Term k="inSample">training period</Term>.
                     </>
