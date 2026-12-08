@@ -35,6 +35,9 @@ export const COLLECTIONS = {
   stockProfiles: "stock_profiles",
   stockNotes: "stock_notes",
   priceAlerts: "price_alerts",
+  holdings: "holdings",
+  brokerAccounts: "broker_accounts",
+  holdingImports: "holding_imports",
 } as const;
 
 /** A daily bar. Prices are raw (unadjusted); adjustments are applied on read. */

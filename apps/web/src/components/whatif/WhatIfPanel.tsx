@@ -197,17 +197,27 @@ function ValueChart({
   );
 }
 
+/** Your real position, from What I own. */
+export interface OwnedPosition {
+  shares: number;
+  costPerShare: number | null;
+  value: number | null;
+}
+
 /** "What if" scenarios for one stock, next to the S&P 500. */
 export function WhatIfPanel({
   data,
   onShow,
   suggested,
+  owned = null,
 }: {
   data: ChartData;
   /** Show a date window on the main chart. */
   onShow: (w: DateWindow) => void;
   /** The window currently on the main chart, offered as a starting date. */
   suggested?: DateWindow | null;
+  /** When you own it, the drop test starts from your real shares. */
+  owned?: OwnedPosition | null;
 }) {
   const theme = useTheme();
   const first = data.dates[0]!;
@@ -224,8 +234,9 @@ export function WhatIfPanel({
   const [end, setEnd] = useState(last);
   const [monthly, setMonthly] = useState(500);
   const [mStart, setMStart] = useState(() => yearsBack(last, 5, first));
-  const [holdMode, setHoldMode] = useState<"dollars" | "shares">("dollars");
-  const [holding, setHolding] = useState(10_000);
+  const [holdMode, setHoldMode] = useState<"dollars" | "shares">(owned ? "shares" : "dollars");
+  const [holding, setHolding] = useState(owned ? owned.shares : 10_000);
+  const usingMine = owned != null && holdMode === "shares" && holding === owned.shares;
   const [drop, setDrop] = useState(20);
 
   const si = Math.max(0, indexOnOrAfter(data.dates, start));
@@ -516,6 +527,8 @@ export function WhatIfPanel({
           <Typography variant="body2" color="text.secondary">
             A stress test: what a fall would do to a holding, and how often {sym} has actually
             fallen that far since {day(first)}.
+            {usingMine &&
+              " It starts from the shares you really own; change the number to try others."}
           </Typography>
           <Stack direction="row" sx={{ gap: 2, flexWrap: "wrap", alignItems: "center" }}>
             <ToggleButtonGroup
@@ -609,6 +622,28 @@ export function WhatIfPanel({
               />
             </Grid>
           </Grid>
+          {usingMine && owned.costPerShare != null && (
+            <Typography variant="body2">
+              {(() => {
+                const after = lastPrice * (1 - drop / 100);
+                const paid = owned.costPerShare;
+                const vsPaid = (after - paid) * owned.shares;
+                return vsPaid >= 0 ? (
+                  <>
+                    After a {drop}% fall the price would be about {money(after)}, still above the{" "}
+                    {money(paid)} a share you paid, so you&apos;d still be{" "}
+                    {colored(1, `+${whole(vsPaid)}`)} ahead overall.
+                  </>
+                ) : (
+                  <>
+                    After a {drop}% fall the price would be about {money(after)}, below the{" "}
+                    {money(paid)} a share you paid, so you&apos;d be{" "}
+                    {colored(-1, `−${whole(-vsPaid)}`)} behind what you put in.
+                  </>
+                );
+              })()}
+            </Typography>
+          )}
           {beta != null && beta < 0.3 && (
             <Alert severity="info" variant="outlined">
               If the whole market fell {drop}%: over the past year {sym} barely moved with the

@@ -17,7 +17,9 @@ import {
   listStrategies,
   unseenTriggeredAlerts,
 } from "@strategy-lab/db";
-import type { SignalRow } from "@strategy-lab/shared";
+import { positionOf, sharesText, type SignalRow } from "@strategy-lab/shared";
+import { PortfolioSummary } from "@/components/holdings/PortfolioSummary";
+import { loadPortfolio } from "@/lib/holdings";
 import { ActionButton } from "@/components/ActionButton";
 import { AppShell } from "@/components/AppShell";
 import { LinkButton, TextLink } from "@/components/links";
@@ -37,7 +39,7 @@ const ORDER = { sell: 0, buy: 1, hold: 2, wait: 3 } as const;
 
 export default async function TodayPage() {
   const db = getDb();
-  const [readings, strategies, pots, busy, fired] = await Promise.all([
+  const [readings, strategies, pots, busy, fired, pf] = await Promise.all([
     latestDailySignals(db),
     listStrategies(db),
     listPots(db),
@@ -46,6 +48,7 @@ export default async function TodayPage() {
       status: { $in: ["queued", "running"] },
     }),
     unseenTriggeredAlerts(db),
+    loadPortfolio(),
   ]);
   const followedIds = new Set(readings.map((r) => r.follow.strategyId.toHexString()));
   const pickable = strategies
@@ -130,6 +133,34 @@ export default async function TodayPage() {
           it doesn&apos;t know your finances or taxes, and a rule that worked in the past can stop
           working. The lab never places real orders.
         </Alert>
+
+        {pf.rows.length > 0 ? (
+          <Card>
+            <CardContent>
+              <Stack direction="row" sx={{ alignItems: "center", mb: 2 }}>
+                <Typography variant="h2" sx={{ flexGrow: 1 }}>
+                  What you own{pf.asOf ? ` after the ${day(pf.asOf)} close` : ""}
+                </Typography>
+                <LinkButton size="small" href="/holdings">
+                  Details
+                </LinkButton>
+              </Stack>
+              <PortfolioSummary totals={pf.totals} asOf={pf.asOf} compact />
+            </CardContent>
+          </Card>
+        ) : (
+          <Alert
+            severity="info"
+            action={
+              <LinkButton color="inherit" size="small" href="/holdings/import">
+                Import from E*TRADE
+              </LinkButton>
+            }
+          >
+            Tell the lab what you own and this page will also show what your stocks are worth and
+            how they moved today.
+          </Alert>
+        )}
 
         {readings.length === 0 ? (
           <Card>
@@ -263,27 +294,38 @@ export default async function TodayPage() {
                             </TableRow>
                           </TableHead>
                           <TableBody>
-                            {rows.map((row) => (
-                              <TableRow key={row.symbol}>
-                                <TableCell sx={{ fontWeight: 700 }}>{row.symbol}</TableCell>
-                                <TableCell>
-                                  <Stack spacing={0.5} sx={{ alignItems: "flex-start" }}>
-                                    <SignalChip action={row.action} muted={row.longTerm} />
-                                    {row.longTerm && (
+                            {rows.map((row) => {
+                              const pos = positionOf(pf, row.symbol);
+                              return (
+                                <TableRow key={row.symbol}>
+                                  <TableCell>
+                                    <Typography sx={{ fontWeight: 700 }}>{row.symbol}</Typography>
+                                    {pos && (
                                       <Typography variant="caption" color="text.secondary">
-                                        Long-term: info only
+                                        You own {sharesText(pos.shares)}
+                                        {pos.value != null ? ` (${money(pos.value, 0)})` : ""}
                                       </Typography>
                                     )}
-                                  </Stack>
-                                </TableCell>
-                                <TableCell>
-                                  <Typography variant="body2">{row.why}</Typography>
-                                </TableCell>
-                                <TableCell align="right">
-                                  {row.lastClose !== undefined ? money(row.lastClose) : "—"}
-                                </TableCell>
-                              </TableRow>
-                            ))}
+                                  </TableCell>
+                                  <TableCell>
+                                    <Stack spacing={0.5} sx={{ alignItems: "flex-start" }}>
+                                      <SignalChip action={row.action} muted={row.longTerm} />
+                                      {row.longTerm && (
+                                        <Typography variant="caption" color="text.secondary">
+                                          Long-term: info only
+                                        </Typography>
+                                      )}
+                                    </Stack>
+                                  </TableCell>
+                                  <TableCell>
+                                    <Typography variant="body2">{row.why}</Typography>
+                                  </TableCell>
+                                  <TableCell align="right">
+                                    {row.lastClose !== undefined ? money(row.lastClose) : "—"}
+                                  </TableCell>
+                                </TableRow>
+                              );
+                            })}
                           </TableBody>
                         </Table>
                         {latest.rows.some((r) => r.action === "hold") && (
@@ -293,7 +335,8 @@ export default async function TodayPage() {
                             sx={{ display: "block", mt: 1 }}
                           >
                             Gains and losses are for the rule&apos;s own simulated trade since it
-                            last bought, not your real position.
+                            last bought, not your real position (that&apos;s on{" "}
+                            <TextLink href="/holdings">What I own</TextLink>).
                           </Typography>
                         )}
                       </>

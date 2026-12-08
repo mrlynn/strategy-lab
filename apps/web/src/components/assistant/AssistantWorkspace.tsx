@@ -25,6 +25,7 @@ const OVERVIEW_QUESTIONS = [
   "Which of my stocks swing the most, and what does that mean?",
   "Are any of my stocks showing a setup right now? How did that setup go before?",
   "How are my stocks doing compared with the S&P 500 this year?",
+  "How spread out is my money? Is a lot of it in one stock?",
 ];
 
 /** The /assistant page: all my stocks, one stock, or testing a hunch. */

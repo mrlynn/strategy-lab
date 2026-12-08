@@ -149,6 +149,31 @@ export const CONCEPT_GLOSSARY = {
     short: "A stock you mean to keep for years, whatever the short-term rules say.",
     long: "Marking a stock this way keeps its daily signals on the Today page but labels them as information only. Selling long-term winners has real costs: taxes on the gain, and the risk of missing the rebound.",
   },
+  costBasis: {
+    term: "Price paid (cost basis)",
+    short: "What you paid for your shares, including any you added later.",
+    long: "If you bought 10 shares at $100 and later 10 more at $150, you paid $2,500 in total, an average of $125 a share. Brokers call this the cost basis. It's what your gain or loss is measured against, and what taxes are worked out from when you sell.",
+  },
+  marketValue: {
+    term: "Value",
+    short: "What your shares are worth at the latest closing price.",
+    long: "Shares times the latest price. 40 shares of a $195 stock are worth $7,800. It changes every trading day, and you only get it if you sell.",
+  },
+  unrealizedGain: {
+    term: "Gain since you bought (unrealized)",
+    short: "Value now minus what you paid, for shares you still own.",
+    long: "Shares bought for $5,000 that are worth $7,800 today show a $2,800 gain, or 56%. It's called unrealized because it's on paper until you sell; it can grow or shrink before then. Dividends you were paid in cash aren't counted.",
+  },
+  daysGain: {
+    term: "Today's change",
+    short: "How much your holdings' value moved from the previous close to the latest close.",
+    long: "If your stocks were worth $30,000 yesterday and $30,300 at today's close, today's change is +$300, or +1%. Day-to-day moves of 1 or 2% are normal for stocks and say little about the long run.",
+  },
+  portfolioWeight: {
+    term: "Share of your portfolio",
+    short: "How much of your invested money is in this one holding.",
+    long: "$7,800 in one stock out of $31,000 invested is 25%. A big share in one company means its bad days are your bad days. Many people keep any single stock under 5 to 10%, though funds like an S&P 500 ETF already hold hundreds of companies.",
+  },
   momentum: {
     term: "Momentum",
     short: "The tendency of prices that have been rising to keep rising for a while.",

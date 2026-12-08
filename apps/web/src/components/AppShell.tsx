@@ -58,6 +58,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
           {!finished && <NavButton href="/start">Start here</NavButton>}
           <NavButton href="/today">Today</NavButton>
           <NavButton href="/pots">Play money</NavButton>
+          <NavButton href="/holdings">What I own</NavButton>
           <NavButton href="/stocks">My stocks</NavButton>
           <NavButton href="/research">Research</NavButton>
           <NavButton href="/assistant">Ask AI</NavButton>

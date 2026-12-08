@@ -26,7 +26,9 @@ import {
   readyMyStockSymbols,
 } from "@strategy-lab/db";
 import { STOCK_RULES, computeStockStats, sma } from "@strategy-lab/engine";
-import { parseTickers, sp500Member } from "@strategy-lab/shared";
+import { parseTickers, positionOf, sharesText, sp500Member } from "@strategy-lab/shared";
+import { SignedMoney } from "@/components/holdings/PortfolioSummary";
+import { loadPortfolio } from "@/lib/holdings";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { AskAiCard } from "@/components/assistant/AskAiCard";
@@ -196,7 +198,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
   }
 
   const others = (await readyMyStockSymbols(db)).filter((s) => s !== symbol);
-  const [adjusted, strategies, runs, profile, dirInfo, notes, alerts] = await Promise.all([
+  const [adjusted, strategies, runs, profile, dirInfo, notes, alerts, pf] = await Promise.all([
     loadAdjusted([symbol, ...COMPARE_FUNDS.map((f) => f.symbol), ...others]),
     listStrategies(db),
     backtestRunsCollection(db)
@@ -211,8 +213,10 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
     getSymbolInfo(db, symbol),
     listNotes(db, symbol),
     listAlerts(db, symbol),
+    loadPortfolio(),
   ]);
   const series = adjusted.get(symbol);
+  const pos = positionOf(pf, symbol);
   if (!series) return <LookUpView symbol={symbol} />;
 
   // Tickers outside the evening refresh get topped up when someone looks at them.
@@ -289,6 +293,60 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
           </Grid>
         )}
 
+        {pos && (
+          <Card sx={{ borderLeft: 4, borderColor: "primary.main" }}>
+            <CardContent>
+              <Stack direction="row" sx={{ alignItems: "center", mb: 1 }}>
+                <Typography variant="h2" sx={{ flexGrow: 1 }}>
+                  Your {symbol}
+                </Typography>
+                <LinkButton size="small" href="/holdings">
+                  Edit
+                </LinkButton>
+              </Stack>
+              <Grid container spacing={2}>
+                {[
+                  { label: "Shares", value: sharesText(pos.shares) },
+                  {
+                    label: <Term k="costBasis">Paid (each, average)</Term>,
+                    value: money(pos.costPerShare),
+                    sub: pos.cost != null ? `${money(pos.cost, 0)} in total` : "Not known",
+                  },
+                  {
+                    label: <Term k="marketValue">Worth now</Term>,
+                    value: money(pos.value, 0),
+                    sub: pos.weight != null ? `${pct(pos.weight, 0)} of what you own` : undefined,
+                  },
+                  {
+                    label: <Term k="unrealizedGain">Gain since you bought</Term>,
+                    value: <SignedMoney value={pos.gain} />,
+                    sub: pos.gainPct != null ? signedPct(pos.gainPct) : undefined,
+                  },
+                ].map((m, i) => (
+                  <Grid key={i} size={{ xs: 6, md: 3 }}>
+                    <Typography variant="body2" color="text.secondary">
+                      {m.label}
+                    </Typography>
+                    <Typography variant="h5" sx={{ fontWeight: 600 }}>
+                      {m.value}
+                    </Typography>
+                    {m.sub && (
+                      <Typography variant="caption" color="text.secondary">
+                        {m.sub}
+                      </Typography>
+                    )}
+                  </Grid>
+                ))}
+              </Grid>
+              {pos.accounts.length > 1 && (
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                  Across {pos.accounts.join(" and ")}.
+                </Typography>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
         <Card>
           <CardContent>
             <Typography variant="h2" gutterBottom>
@@ -340,6 +398,9 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
 
         <StockResearch
           data={chartData}
+          owned={
+            pos ? { shares: pos.shares, costPerShare: pos.costPerShare, value: pos.value } : null
+          }
           notes={notes.map((n) => ({ id: n._id.toHexString(), date: n.date, text: n.text }))}
           alerts={alerts.map((a) => ({
             id: a._id.toHexString(),

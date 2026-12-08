@@ -22,7 +22,8 @@ import {
   type ForwardStats,
 } from "@strategy-lab/engine";
 import type { AssistantContext, Fact, FactSheet, RunMetrics } from "@strategy-lab/shared";
-import { sp500Member } from "@strategy-lab/shared";
+import { positionOf, sharesText, sp500Member } from "@strategy-lab/shared";
+import { loadPortfolio, type PortfolioView } from "../holdings";
 import { getDb } from "../db";
 import { fixed, money, pct, signedPct } from "../format";
 import { loadAdjusted } from "../prices";
@@ -63,10 +64,32 @@ function forwardText(f: ForwardStats): string {
   return `${f.count} times; median ${signedPct(f.median)}; ended higher ${pct(f.upShare, 0)} of the time; worst ${signedPct(f.worst)}, best ${signedPct(f.best)}`;
 }
 
+/** "You own 40 shares worth $7,800 (25% of your holdings); paid $120.50 each; gain +$2,980 (+62%)". */
+function positionText(pf: PortfolioView, symbol: string): string | null {
+  const p = positionOf(pf, symbol);
+  if (!p) return null;
+  return [
+    `${sharesText(p.shares)} shares`,
+    p.value != null ? `worth ${money(p.value, 0)}` : "no price yet",
+    p.weight != null ? `${pct(p.weight, 0)} of everything you own in stocks and funds` : "",
+    p.costPerShare != null
+      ? `paid ${money(p.costPerShare)} a share on average (${money(p.cost, 0)} in total)`
+      : "price paid not known",
+    p.gain != null
+      ? `gain since bought ${p.gain >= 0 ? "+" : "−"}${money(Math.abs(p.gain), 0)} (${signedPct(p.gainPct)})`
+      : "",
+    p.dayGain != null
+      ? `change at the latest close ${p.dayGain >= 0 ? "+" : "−"}${money(Math.abs(p.dayGain), 0)}`
+      : "",
+  ]
+    .filter(Boolean)
+    .join("; ");
+}
+
 export async function stockFacts(symbol: string): Promise<FactSheet> {
   const db = getDb();
   const s = symbol.toUpperCase();
-  const [series, info, runs, alerts, strategies] = await Promise.all([
+  const [series, info, runs, alerts, strategies, pf] = await Promise.all([
     loadAdjusted([s, "SPY"]),
     getSymbolInfo(db, s),
     backtestRunsCollection(db)
@@ -76,6 +99,7 @@ export async function stockFacts(symbol: string): Promise<FactSheet> {
       .toArray(),
     listAlerts(db, s),
     listStrategies(db),
+    loadPortfolio(),
   ]);
   const ser = series.get(s);
   const sheet = new Sheet();
@@ -88,6 +112,12 @@ export async function stockFacts(symbol: string): Promise<FactSheet> {
       "Company",
       `${name} (${s})${member ? `, ${member.sector} sector, in the S&P 500` : ""}`,
     );
+  const mine = positionText(pf, s);
+  sheet.add(
+    "Your real position in it",
+    mine ?? "you don't own it (according to What I own)",
+    "From the holdings you imported or typed in. Gains don't count cash dividends.",
+  );
   if (stats) {
     sheet.add("Last stored trading day", stats.asOf);
     sheet.add("Price history stored since", stats.firstDate);
@@ -312,11 +342,12 @@ export async function runFacts(runId: string): Promise<FactSheet> {
 
 export async function overviewFacts(): Promise<FactSheet> {
   const db = getDb();
-  const mine = await readyMyStockSymbols(db);
+  const [mine, pf] = await Promise.all([readyMyStockSymbols(db), loadPortfolio()]);
+  const owned = [...new Set(pf.rows.map((r) => r.holding.symbol))];
   const alertSyms = (await listAlerts(db))
     .filter((a) => a.status === "active")
     .map((a) => a.symbol);
-  const symbols = [...new Set([...mine, ...alertSyms])].slice(0, 30);
+  const symbols = [...new Set([...owned, ...mine, ...alertSyms])].slice(0, 30);
   const series = await loadAdjusted([...symbols, "SPY"]);
   const spy = series.get("SPY");
   const sheet = new Sheet();
@@ -324,6 +355,33 @@ export async function overviewFacts(): Promise<FactSheet> {
     "Stocks covered",
     symbols.length ? symbols.join(", ") : "none yet (add some on My stocks)",
   );
+  if (pf.rows.length) {
+    const t = pf.totals;
+    sheet.add(
+      "What you own in total",
+      [
+        `${owned.length} stocks and funds worth ${money(t.value, 0)}`,
+        t.gainPct != null
+          ? `gain since bought ${t.gain >= 0 ? "+" : "−"}${money(Math.abs(t.gain), 0)} (${signedPct(t.gainPct)}) on ${money(t.cost, 0)} paid`
+          : "",
+        t.dayGainPct != null
+          ? `change at the latest close ${t.dayGain >= 0 ? "+" : "−"}${money(Math.abs(t.dayGain), 0)} (${signedPct(t.dayGainPct, 2)})`
+          : "",
+        t.cash ? `plus ${money(t.cash, 0)} cash` : "",
+      ]
+        .filter(Boolean)
+        .join("; "),
+      "The person's real holdings, imported from their broker or typed in.",
+    );
+    const top = pf.rows
+      .filter((r) => r.weight != null)
+      .slice(0, 3)
+      .map((r) => `${r.holding.symbol} ${pct(r.weight, 0)}`);
+    if (top.length) sheet.add("Biggest holdings by share of the total", top.join(", "));
+    if (t.noCost) sheet.add("Holdings with no price paid recorded", String(t.noCost));
+  } else {
+    sheet.add("What you own", "not recorded yet (import it on What I own)");
+  }
   if (spy) {
     const st = computeStockStats(spy);
     if (st) {
@@ -341,8 +399,10 @@ export async function overviewFacts(): Promise<FactSheet> {
     if (!st) continue;
     const rep = setupReport(ser);
     const now = rep?.setups.filter((x) => x.activeNow).map((x) => x.name) ?? [];
+    const pos = positionText(pf, s);
+    if (pos) sheet.add(`${s}: your position`, pos);
     sheet.add(
-      `${s}${mine.includes(s) ? "" : " (price alert)"}`,
+      `${s}${owned.includes(s) || mine.includes(s) ? "" : " (price alert)"}`,
       [
         `close ${money(st.lastClose)}`,
         `1 month ${signedPct(st.change.m1)}`,
