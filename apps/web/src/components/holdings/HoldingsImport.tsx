@@ -158,6 +158,15 @@ export function HoldingsImport({ existingAccounts }: { existingAccounts: string[
               </TableBody>
             </Table>
           </Box>
+          {parsed.notes && parsed.notes.length > 0 && (
+            <Alert severity="info" variant="outlined">
+              {parsed.notes.map((n) => (
+                <Typography key={n} variant="body2">
+                  {n}
+                </Typography>
+              ))}
+            </Alert>
+          )}
           {parsed.skipped.length > 0 && (
             <Alert severity="warning" variant="outlined">
               <Typography variant="subtitle2">Left out ({parsed.skipped.length})</Typography>

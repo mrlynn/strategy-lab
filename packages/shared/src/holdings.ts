@@ -177,6 +177,8 @@ export interface ParsedPortfolio {
   asOf: string | null;
   /** Set when nothing could be read, in plain words. */
   error?: string;
+  /** Things worth knowing that aren't problems, e.g. unvested shares left out. */
+  notes?: string[];
 }
 
 const STOCK_TICKER = /^[A-Z]{1,5}(\.[A-Z]{1,2})?$/;
@@ -217,6 +219,8 @@ function findDate(text: string): string | null {
  */
 export function parsePortfolioCsv(text: string): ParsedPortfolio {
   const rows = csvRows(text);
+  const planHeader = rows.findIndex(isStockPlanHeader);
+  if (planHeader >= 0) return parseStockPlan(rows, planHeader);
   const isEtrade =
     /view summary|qty #|price paid \$|generated at|account summary/i.test(text) ||
     /e\*?trade/i.test(text);
@@ -514,4 +518,127 @@ export function sharesText(n: number): string {
   return Number.isInteger(n)
     ? n.toLocaleString("en-US")
     : n.toLocaleString("en-US", { maximumFractionDigits: 4 });
+}
+
+// ---------------------------------------------------------------------------
+// E*TRADE stock plan downloads (RSUs, ESPP)
+
+/**
+ * The stock plan "Download expanded" file stacks several kinds of rows (one
+ * per grant, one per vest, tax rows...) under a single wide header in which
+ * some names repeat, such as "Sellable Qty.". Each kind of row fills its own
+ * stretch of columns, named by "Record Type" in the first column.
+ */
+function isStockPlanHeader(cells: string[]): boolean {
+  const n = cells.map(norm);
+  return (
+    n.includes("record type") && n.includes("symbol") && n.some((c) => c.startsWith("sellable qty"))
+  );
+}
+
+const PLAN_COST = [
+  "est. cost basis (per share):",
+  "est. cost basis (per share)",
+  "cost basis (per share)",
+  "cost basis per share",
+  "purchase price",
+];
+
+function parseStockPlan(rows: string[][], headerAt: number): ParsedPortfolio {
+  const header = rows[headerAt]!.map(norm);
+  const idx = (pred: (h: string) => boolean) => header.flatMap((h, i) => (pred(h) ? [i] : []));
+  const symCol = header.indexOf("symbol");
+  const typeCol = header.indexOf("record type");
+  const sellable = idx((h) => h.startsWith("sellable qty"));
+  const unvestedCol = header.findIndex((h) => h.startsWith("unvested qty"));
+  const costCols = idx((h) => PLAN_COST.includes(h));
+  const isEspp = header.some((h) => h === "purchase date" || h === "purchase price");
+  const isRsu = header.some((h) => h === "grant date" || h.startsWith("vest"));
+  const name =
+    isEspp && !isRsu ? "Stock plan (ESPP)" : isRsu && !isEspp ? "Stock plan (RSUs)" : "Stock plan";
+  const result: ParsedPortfolio = {
+    broker: "E*TRADE",
+    accounts: [],
+    skipped: [],
+    asOf: findDate(rows.map((r) => r.join(" ")).join("\n")),
+    notes: [],
+  };
+
+  const shares = new Map<string, number>();
+  const unvested = new Map<string, number>();
+  const cost = new Map<string, { sum: number; weight: number }>();
+  const order: string[] = [];
+  let current: string | null = null;
+
+  for (let r = headerAt + 1; r < rows.length; r++) {
+    const cells = rows[r]!;
+    if (!cells.some((c) => c !== "")) continue;
+    const type = (cells[typeCol] ?? "").trim();
+    if (/total|summary/i.test(type)) continue;
+    const rawSym = (cells[symCol] ?? "").trim().toUpperCase();
+    if (rawSym) {
+      const sym = rawSym.replace(/^([A-Z]{1,5})[\s/-]+([A-Z]{1,2})$/, "$1.$2");
+      if (!STOCK_TICKER.test(sym)) {
+        result.skipped.push({ line: r + 1, what: rawSym, reason: "Not a stock ticker." });
+        current = null;
+        continue;
+      }
+      current = sym;
+      if (!order.includes(sym)) order.push(sym);
+      // The first "Sellable Qty." column belongs to the row that names the ticker
+      // (a grant or purchase): shares that are yours now and can be sold.
+      const q = parseAmount(cells[sellable[0]!]);
+      if (q != null && q > 0) shares.set(sym, (shares.get(sym) ?? 0) + q);
+      const u = unvestedCol >= 0 ? parseAmount(cells[unvestedCol]) : null;
+      if (u != null && u > 0) unvested.set(sym, (unvested.get(sym) ?? 0) + u);
+    }
+    if (!current) continue;
+    // Price paid per share, weighted by the sellable shares on the same row
+    // (the nearest "Sellable Qty." to its left), else counted once.
+    for (const cc of costCols) {
+      const c = parseAmount(cells[cc]);
+      if (c == null || c <= 0) continue;
+      const near = sellable.filter((i) => i < cc).at(-1);
+      const w =
+        (near != null ? parseAmount(cells[near]) : null) ?? parseAmount(cells[sellable[0]!]) ?? 1;
+      if (w <= 0) continue;
+      const e = cost.get(current) ?? { sum: 0, weight: 0 };
+      e.sum += c * w;
+      e.weight += w;
+      cost.set(current, e);
+      break;
+    }
+  }
+
+  const positions: ParsedPosition[] = [];
+  for (const sym of order) {
+    const q = shares.get(sym) ?? 0;
+    const u = unvested.get(sym);
+    if (u)
+      result.notes!.push(
+        `${sharesText(u)} ${sym} shares haven't vested yet, so they aren't yours to sell and are left out.`,
+      );
+    if (q <= 0) {
+      result.notes!.push(`No sellable ${sym} shares in this file.`);
+      continue;
+    }
+    const c = cost.get(sym);
+    positions.push({
+      account: name,
+      symbol: sym,
+      shares: q,
+      costPerShare: c && c.weight > 0 ? c.sum / c.weight : null,
+      lastPrice: null,
+      value: null,
+    });
+  }
+  if (positions.length) result.accounts.push({ name, cash: null, positions });
+  else
+    result.error =
+      "This looks like an E*TRADE stock plan file, but it has no shares you can sell yet (only unvested ones, or none).";
+  if (positions.some((p) => p.costPerShare == null))
+    result.notes!.push(
+      "Some price-paid values weren't in the file. For RSUs that's the share price on the day they vested; you can type it in with Edit after saving.",
+    );
+  return result;
 }
