@@ -5,12 +5,14 @@ import {
   completeJob,
   enqueueJob,
   failJob,
+  getAppSettings,
   jobsCollection,
   recoverExpiredJobs,
   renewLease,
   setProgress,
   type JobDoc,
 } from "@strategy-lab/db";
+import { DEFAULT_SETTINGS, type DataSettings } from "@strategy-lab/shared";
 import { handlers } from "./handlers/index";
 import { refreshDue } from "./schedule";
 
@@ -72,7 +74,8 @@ export class Runner {
     const { requeued, failed } = await recoverExpiredJobs(this.db);
     if (requeued || failed) this.log(`expired leases: ${requeued} requeued, ${failed} failed`);
 
-    const tradingDate = refreshDue(new Date());
+    const data = await this.dataSettings();
+    const tradingDate = data.nightly ? refreshDue(new Date(), data.refreshAt) : null;
     if (tradingDate) {
       const { created } = await enqueueJob(
         this.db,
@@ -82,6 +85,22 @@ export class Runner {
       );
       if (created) this.log(`queued refresh-bars for ${tradingDate}`);
     }
+  }
+
+  private settingsCache: { at: number; data: DataSettings } | null = null;
+
+  /** The Settings page's nightly download choices, re-read once a minute. */
+  private async dataSettings(): Promise<DataSettings> {
+    const now = Date.now();
+    if (!this.settingsCache || now - this.settingsCache.at > 60_000) {
+      try {
+        this.settingsCache = { at: now, data: (await getAppSettings(this.db)).data };
+      } catch (err) {
+        this.log(`couldn't read settings: ${String(err)}`);
+        return this.settingsCache?.data ?? DEFAULT_SETTINGS.data;
+      }
+    }
+    return this.settingsCache.data;
   }
 
   private async execute(job: JobDoc): Promise<void> {

@@ -16,5 +16,6 @@ export * from "./holdings";
 export * from "./rsu";
 export * from "./politicians";
 export * from "./ticker";
+export * from "./settings";
 export * from "./politician-search";
 export * from "./news";

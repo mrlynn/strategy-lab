@@ -1,15 +1,102 @@
 "use server";
 
 import {
+  clearNewsReadings,
+  clearOldJobs,
   enqueueJob,
   lastBarDates,
+  resetOnboardingFlags,
+  resetSettingsSection,
+  saveSettingsSection,
   saveTickerSettings,
   stockProfilesCollection,
 } from "@strategy-lab/db";
-import type { TickerSettings } from "@strategy-lab/shared";
+import {
+  isSettingsSection,
+  type AppSettings,
+  type SettingsSection,
+  type TickerSettings,
+} from "@strategy-lab/shared";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { getDb } from "@/lib/db";
+import { HIDDEN_NOTES_COOKIE } from "@/lib/page-notes";
 import { requireSession } from "@/lib/session";
+
+export type SettingsOutcome<K extends SettingsSection> =
+  { ok: true; value: AppSettings[K] } | { ok: false; error: string };
+
+/** Save one section of Settings. Values are checked and cleaned before they're stored. */
+export async function saveSettings<K extends SettingsSection>(
+  section: K,
+  value: AppSettings[K],
+): Promise<SettingsOutcome<K>> {
+  await requireSession();
+  if (!isSettingsSection(section)) return { ok: false, error: "Unknown settings section." };
+  try {
+    const saved = await saveSettingsSection(getDb(), section, value);
+    revalidatePath("/", "layout");
+    return { ok: true, value: saved[section] };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Put one section back to how it came. */
+export async function resetSettings<K extends SettingsSection>(
+  section: K,
+): Promise<SettingsOutcome<K>> {
+  await requireSession();
+  if (!isSettingsSection(section)) return { ok: false, error: "Unknown settings section." };
+  const saved = await resetSettingsSection(getDb(), section);
+  revalidatePath("/", "layout");
+  return { ok: true, value: saved[section] };
+}
+
+export type ActionOutcome = { ok: true; message: string } | { ok: false; error: string };
+
+/** Show the Start here checklist again, with its skipped steps asked afresh. */
+export async function restartStartHere(): Promise<ActionOutcome> {
+  await requireSession();
+  await resetOnboardingFlags(getDb());
+  revalidatePath("/", "layout");
+  return {
+    ok: true,
+    message: "Start here is back. Steps you've actually done (like a pot you started) stay ticked.",
+  };
+}
+
+/** Unfold every "What this page means" note that was folded away. */
+export async function showAllPageNotes(): Promise<ActionOutcome> {
+  await requireSession();
+  (await cookies()).delete(HIDDEN_NOTES_COOKIE);
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Every page's explanation will show again." };
+}
+
+/** Forget the AI's news readings, so it reads everything afresh on the next check. */
+export async function clearNewsAi(): Promise<ActionOutcome> {
+  await requireSession();
+  const { items, rollups } = await clearNewsReadings(getDb());
+  revalidatePath("/", "layout");
+  return {
+    ok: true,
+    message: `Cleared ${items} AI readings and ${rollups} stock summaries. The next news check reads them again.`,
+  };
+}
+
+/** Delete old background job records (the System page's history). */
+export async function clearJobHistory(): Promise<ActionOutcome> {
+  await requireSession();
+  const n = await clearOldJobs(getDb());
+  revalidatePath("/system");
+  return {
+    ok: true,
+    message: n
+      ? `Deleted ${n} finished jobs older than a week.`
+      : "Nothing to clear: no finished jobs older than a week.",
+  };
+}
 
 /**
  * Saves the ticker settings. Any ticker with no stored prices gets the same

@@ -55,3 +55,8 @@ export async function loadOnboarding(
   const [facts, flags] = await Promise.all([onboardingFacts(db), getOnboardingFlags(db)]);
   return { facts, flags, progress: onboardingProgress(facts, flags) };
 }
+
+/** Forget the Start here choices (skips and "Got it"), so the checklist asks again. */
+export async function resetOnboardingFlags(db: Db): Promise<void> {
+  await appStateCollection(db).deleteOne({ _id: ID });
+}

@@ -1,5 +1,7 @@
 import { hostname } from "node:os";
-import { getDbEnv, parseEnv } from "@strategy-lab/db";
+import { getAppSettings, getDbEnv, parseEnv } from "@strategy-lab/db";
+import { dataStartFor, type AppSettings } from "@strategy-lab/shared";
+import type { Db } from "mongodb";
 import { DEFAULT_ETF_UNIVERSE } from "@strategy-lab/engine";
 import { z } from "zod";
 
@@ -65,3 +67,13 @@ export function getWorkerEnv(source: NodeJS.ProcessEnv = process.env, needDb = t
 
 export const NO_ALPACA_KEYS =
   "No Alpaca keys yet. Create a free Alpaca paper trading account, generate API keys on its dashboard, and put them in .env.local as ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY. See README, 'Getting market data'.";
+
+/**
+ * The worker's environment with the Settings page applied on top: today that's
+ * the first year to download for a new stock. Keys always come from .env.local.
+ */
+export async function getJobEnv(db: Db): Promise<{ env: WorkerEnv; settings: AppSettings }> {
+  const env = getWorkerEnv();
+  const settings = await getAppSettings(db);
+  return { env: { ...env, dataStart: dataStartFor(settings.data, env.dataStart) }, settings };
+}

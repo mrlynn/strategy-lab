@@ -35,10 +35,14 @@ export function nyClock(now: Date): NyClock {
   };
 }
 
-/** The trading date to refresh now, or null if it isn't time yet. */
-export function refreshDue(now: Date): string | null {
+/**
+ * The trading date to refresh now, or null if it isn't time yet. `after` is the
+ * Settings page's start time (minutes after midnight, New York); it never goes
+ * earlier than 4:30 PM, when the day's prices have settled.
+ */
+export function refreshDue(now: Date, after = REFRESH_AFTER_MINUTES): string | null {
   const clock = nyClock(now);
   const isWeekday = clock.weekday >= 1 && clock.weekday <= 5;
-  if (!isWeekday || clock.minutes < REFRESH_AFTER_MINUTES) return null;
+  if (!isWeekday || clock.minutes < Math.max(after, REFRESH_AFTER_MINUTES)) return null;
   return clock.date;
 }

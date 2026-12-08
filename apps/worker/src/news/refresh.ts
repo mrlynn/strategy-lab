@@ -51,6 +51,10 @@ export interface RefreshNewsOptions extends NewsSources {
   symbols: readonly string[];
   deep?: boolean;
   reanalyze?: boolean;
+  /** Settings: fetch only, don't have the AI read anything. */
+  skipAi?: boolean;
+  /** Settings: the Ollama model to use (else AI_MODEL, else the best installed). */
+  model?: string;
   now?: Date;
   signal?: AbortSignal;
   /** For tests: the language model's HTTP calls. */
@@ -393,7 +397,9 @@ export async function refreshNews(db: Db, opts: RefreshNewsOptions): Promise<Ref
     report.newItems += await fetchSymbol(db, symbol, opts, { deep: !!opts.deep, now }, warnings);
   }
 
-  const picked = await pickModel(opts.ollamaFetch);
+  const picked = opts.skipAi
+    ? { model: null, problem: "AI reading is switched off in Settings." }
+    : await pickModel(opts.ollamaFetch, opts.model);
   if (picked.model === null) {
     report.aiProblem = "problem" in picked ? picked.problem : "No AI model.";
   } else {

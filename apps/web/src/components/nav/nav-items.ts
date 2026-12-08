@@ -148,7 +148,7 @@ export const FOOTER_ITEMS: NavItem[] = [
     href: "/settings",
     label: "Settings",
     icon: "settings",
-    hint: "Choose what the price ticker shows",
+    hint: "Appearance, news, AI, defaults and more",
   },
   { href: "/system", label: "System", icon: "system", hint: "Data downloads and background jobs" },
 ];

@@ -1,6 +1,7 @@
 import { loadOnboarding } from "@strategy-lab/db";
 import { auth, signOut } from "@/auth";
 import { getDb } from "@/lib/db";
+import { appearanceCss, loadSettings } from "@/lib/settings";
 import { AppFrame } from "./nav/AppFrame";
 import { TickerStrip } from "./ticker/TickerStrip";
 
@@ -20,15 +21,28 @@ async function signOutAction() {
 
 /** Every signed-in page: the sidebar, the price ticker, and the page itself. */
 export async function AppShell({ children }: { children: React.ReactNode }) {
-  const [session, onboarding] = await Promise.all([auth(), onboardingState()]);
+  const [session, onboarding, settings] = await Promise.all([
+    auth(),
+    onboardingState(),
+    loadSettings(),
+  ]);
+  const css = appearanceCss(settings.appearance);
   return (
-    <AppFrame
-      onboarding={onboarding}
-      userName={session?.user ? (session.user.name ?? session.user.email ?? "You") : null}
-      signOutAction={signOutAction}
-      ticker={<TickerStrip />}
-    >
-      {children}
-    </AppFrame>
+    <>
+      {/* Accent color and text size from Settings > Appearance. */}
+      {css && (
+        <style precedence="default" href="appearance-settings">
+          {css}
+        </style>
+      )}
+      <AppFrame
+        onboarding={onboarding}
+        userName={session?.user ? (session.user.name ?? session.user.email ?? "You") : null}
+        signOutAction={signOutAction}
+        ticker={<TickerStrip />}
+      >
+        {children}
+      </AppFrame>
+    </>
   );
 }

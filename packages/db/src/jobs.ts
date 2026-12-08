@@ -178,3 +178,15 @@ export async function listRecentJobs(db: Db, limit = 20): Promise<JobDoc[]> {
 function isDuplicateKey(err: unknown): boolean {
   return typeof err === "object" && err !== null && (err as { code?: unknown }).code === 11000;
 }
+
+/**
+ * Delete finished and failed background jobs older than a week. Recent ones stay:
+ * they stop the nightly jobs from running twice on the same day.
+ */
+export async function clearOldJobs(db: Db, now = new Date()): Promise<number> {
+  const res = await jobsCollection(db).deleteMany({
+    status: { $in: ["complete", "failed"] },
+    finishedAt: { $lt: new Date(now.getTime() - 7 * 86_400_000) },
+  });
+  return res.deletedCount;
+}

@@ -1,5 +1,13 @@
 import type { AnyBulkWriteOperation, Db, Filter } from "mongodb";
-import type { Leaning, NewsAnalysis, NewsItem, NewsKind, NewsRollup } from "@strategy-lab/shared";
+import {
+  DEFAULT_SETTINGS,
+  type Leaning,
+  type NewsAnalysis,
+  type NewsItem,
+  type NewsKind,
+  type NewsRollup,
+  type NewsSettings,
+} from "@strategy-lab/shared";
 import { appStateCollection, COLLECTIONS, myStocksCollection } from "./collections";
 import { activeAlertSymbols } from "./watch";
 import { savedTickerSymbols } from "./ticker";
@@ -246,25 +254,66 @@ export async function newsStatus(db: Db): Promise<Omit<NewsStatusDoc, "_id"> | n
  * stock awards, price alerts, the ticker strip, and what the politicians you
  * follow bought in the last four months. Funds are kept (they have news too).
  */
-export async function followedNewsSymbols(db: Db, now = new Date()): Promise<string[]> {
+export async function followedNewsSymbols(
+  db: Db,
+  now = new Date(),
+  include: NewsSettings["include"] = DEFAULT_SETTINGS.news.include,
+): Promise<string[]> {
   const since = new Date(now.getTime() - 120 * 86_400_000).toISOString().slice(0, 10);
-  const followed = (await listFollowedPoliticians(db)).map((p) => p.memberKey);
+  const none = Promise.resolve([] as (string | undefined)[]);
+  const followed = include.politicians
+    ? (await listFollowedPoliticians(db)).map((p) => p.memberKey)
+    : [];
   const [mine, owned, awards, alerts, ticker, politician] = await Promise.all([
-    myStocksCollection(db).distinct("symbol", {}),
-    db.collection(COLLECTIONS.holdings).distinct("symbol", {}),
-    db.collection(COLLECTIONS.rsuGrants).distinct("symbol", {}),
-    activeAlertSymbols(db),
-    savedTickerSymbols(db),
+    include.myStocks ? myStocksCollection(db).distinct("symbol", {}) : none,
+    include.holdings ? db.collection(COLLECTIONS.holdings).distinct("symbol", {}) : none,
+    include.awards ? db.collection(COLLECTIONS.rsuGrants).distinct("symbol", {}) : none,
+    include.alerts ? activeAlertSymbols(db) : none,
+    include.ticker ? savedTickerSymbols(db) : none,
     followed.length
       ? politicianTradesCollection(db).distinct("symbol", {
           memberKey: { $in: followed },
           copyable: true,
           disclosedDate: { $gte: since },
         })
-      : Promise.resolve([] as (string | undefined)[]),
+      : none,
   ]);
   const all = [...mine, ...owned, ...awards, ...alerts, ...ticker, ...politician].filter(
     (s): s is string => typeof s === "string" && /^[A-Z][A-Z.]{0,6}$/.test(s),
   );
   return [...new Set(all)].sort();
+}
+
+/** Forget every AI reading and roll-up, so the AI reads the news afresh on the next check. */
+export async function clearNewsReadings(db: Db): Promise<{ items: number; rollups: number }> {
+  const [items, rollups] = await Promise.all([
+    newsItemsCollection(db).updateMany(
+      { $or: [{ ai: { $exists: true } }, { aiError: { $exists: true } }] },
+      { $unset: { ai: "", aiError: "" } },
+    ),
+    db.collection(COLLECTIONS.newsRollups).deleteMany({}),
+  ]);
+  return { items: items.modifiedCount, rollups: rollups.deletedCount };
+}
+
+/** How many tickers each group on Settings > News would add. */
+export async function newsIncludeCounts(
+  db: Db,
+): Promise<Record<keyof NewsSettings["include"], number>> {
+  const [mine, owned, awards, alerts, ticker, followed] = await Promise.all([
+    myStocksCollection(db).distinct("symbol", {}),
+    db.collection(COLLECTIONS.holdings).distinct("symbol", {}),
+    db.collection(COLLECTIONS.rsuGrants).distinct("symbol", {}),
+    activeAlertSymbols(db),
+    savedTickerSymbols(db),
+    listFollowedPoliticians(db),
+  ]);
+  return {
+    myStocks: mine.length,
+    holdings: owned.length,
+    awards: awards.length,
+    alerts: alerts.length,
+    ticker: ticker.length,
+    politicians: followed.length,
+  };
 }

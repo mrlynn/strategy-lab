@@ -20,15 +20,20 @@ function remember(key: string, hide: boolean, current: string[]) {
 
 export function PageNote({
   hiddenPaths,
+  foldAll = false,
   children,
 }: {
   hiddenPaths: string[];
+  /** Settings turned page notes off: start folded, and don't remember per page. */
+  foldAll?: boolean;
   children: React.ReactNode;
 }) {
   const key = noteKey(usePathname());
   const [paths, setPaths] = useState(hiddenPaths);
-  const open = !paths.includes(key);
-  const toggle = (hide: boolean) => setPaths((p) => remember(key, hide, p));
+  const [shown, setShown] = useState(false);
+  const open = foldAll ? shown : !paths.includes(key);
+  const toggle = (hide: boolean) =>
+    foldAll ? setShown(!hide) : setPaths((p) => remember(key, hide, p));
 
   return (
     <Box component="aside" aria-label="What this page means">

@@ -31,8 +31,10 @@ export interface BacktestInput {
   /** Splits and dividends known at the data snapshot. */
   actions: readonly CorporateAction[];
   range: { start: string; end: string };
-  /** Defaults to 70% of the way through the tradable days. */
+  /** Defaults to 70% of the way through the tradable days (see testShare). */
   outOfSampleStart?: string;
+  /** Share of the tradable days kept back as the test period when outOfSampleStart isn't given. Default 0.3. */
+  testShare?: number;
   /** Called now and then with 0..100. */
   onProgress?: (percent: number) => void;
   /**
@@ -170,7 +172,8 @@ export function runBacktest(input: BacktestInput): BacktestResult {
   if (firstTradable && firstTradable < calendar[0]!) firstTradable = calendar[0]!;
   if (firstTradable && firstTradable > calendar.at(-1)!) firstTradable = null;
 
-  const oosStart = input.outOfSampleStart ?? defaultOutOfSampleStart(calendar, firstTradable);
+  const oosStart =
+    input.outOfSampleStart ?? defaultOutOfSampleStart(calendar, firstTradable, input.testShare);
   const periodOf = (date: string): Period => (date < oosStart ? "inSample" : "outOfSample");
 
   let cash = spec.portfolio.initialCapital;
@@ -740,12 +743,14 @@ function buildEndState(
   };
 }
 
-/** The last 30% of the days on which the strategy could trade. */
+/** The last 30% (or testShare) of the days on which the strategy could trade. */
 export function defaultOutOfSampleStart(
   calendar: readonly string[],
   firstTradable: string | null,
+  testShare = 0.3,
 ): string {
+  const share = Number.isFinite(testShare) ? Math.min(0.9, Math.max(0.05, testShare)) : 0.3;
   const from = firstTradable ? Math.max(0, calendar.indexOf(firstTradable)) : 0;
-  const k = from + Math.floor((calendar.length - from) * 0.7);
+  const k = from + Math.floor((calendar.length - from) * (1 - share));
   return calendar[Math.min(k, calendar.length - 1)]!;
 }

@@ -206,7 +206,7 @@ export function TickerBar({ items, asOf, pxPerSec }: TickerStripData) {
           <IconButton
             size="small"
             component={NextLink}
-            href="/settings"
+            href="/settings/ticker"
             aria-label="Ticker settings"
           >
             <SettingsIcon fontSize="small" />

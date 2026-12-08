@@ -1,5 +1,5 @@
 import { enqueueJob } from "@strategy-lab/db";
-import { getWorkerEnv } from "../env";
+import { getJobEnv } from "../env";
 import { refreshUniverse } from "../services";
 import type { JobHandler } from "./types";
 
@@ -15,7 +15,7 @@ export function weekOf(date: string): string {
  * A scheduled refresh then queues the daily update (Today page and pots).
  */
 export const refreshBars: JobHandler<"refresh-bars"> = async (job, ctx) => {
-  const env = getWorkerEnv();
+  const { env, settings } = await getJobEnv(ctx.db);
   const queueDaily = async () => {
     if (job.payload.symbols?.length || job.payload.from) return;
     await enqueueJob(
@@ -32,19 +32,22 @@ export const refreshBars: JobHandler<"refresh-bars"> = async (job, ctx) => {
       { dedupeKey: `refresh-screener:${job.payload.tradingDate}`, maxAttempts: 2 },
     );
     // New congressional trade reports (they're filed on weekdays; once a day is plenty).
-    await enqueueJob(
-      ctx.db,
-      "refresh-politicians",
-      {},
-      { dedupeKey: `refresh-politicians:${job.payload.tradingDate}`, maxAttempts: 2 },
-    );
+    const pol = settings.politicians;
+    if (pol.nightly && (pol.house || pol.senate))
+      await enqueueJob(
+        ctx.db,
+        "refresh-politicians",
+        {},
+        { dedupeKey: `refresh-politicians:${job.payload.tradingDate}`, maxAttempts: 2 },
+      );
     // News and filings for everything you follow, read by the local AI.
-    await enqueueJob(
-      ctx.db,
-      "refresh-news",
-      {},
-      { dedupeKey: `refresh-news:${job.payload.tradingDate}`, maxAttempts: 2 },
-    );
+    if (settings.news.nightly)
+      await enqueueJob(
+        ctx.db,
+        "refresh-news",
+        {},
+        { dedupeKey: `refresh-news:${job.payload.tradingDate}`, maxAttempts: 2 },
+      );
     await enqueueJob(
       ctx.db,
       "refresh-symbols",
