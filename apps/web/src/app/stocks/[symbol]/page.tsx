@@ -353,9 +353,9 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
 
         {awards.grants.map((v) => (
           <Stack key={v.grant.id} spacing={0.5}>
-            <AwardCard view={v} compact />
+            <AwardCard view={v} today={awards.today} compact />
             <Typography variant="body2" sx={{ textAlign: "right" }}>
-              <TextLink href="/holdings/awards">Full vesting schedule</TextLink>
+              <TextLink href="/holdings/awards">Vesting schedule and what-ifs</TextLink>
             </Typography>
           </Stack>
         ))}
