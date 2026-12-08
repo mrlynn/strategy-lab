@@ -8,7 +8,6 @@ import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Chip from "@mui/material/Chip";
-import Divider from "@mui/material/Divider";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import IconButton from "@mui/material/IconButton";
 import Menu from "@mui/material/Menu";
@@ -49,6 +48,13 @@ export interface MyStockOption {
   name?: string;
 }
 
+/** A softly tinted, rounded well that groups one indicator or one condition. */
+const INSET = {
+  p: { xs: 1.5, sm: 2 },
+  borderRadius: 3,
+  bgcolor: "rgba(var(--mui-palette-text-primaryChannel) / 0.035)",
+} as const;
+
 function Section({
   title,
   help,
@@ -60,12 +66,12 @@ function Section({
 }) {
   return (
     <Card>
-      <CardContent>
+      <CardContent sx={{ p: { xs: 2.5, sm: 3.5 }, "&:last-child": { pb: { xs: 2.5, sm: 3.5 } } }}>
         <Typography variant="h2" gutterBottom>
           {title}
         </Typography>
         {help && (
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5, maxWidth: 620 }}>
             {help}
           </Typography>
         )}
@@ -85,7 +91,7 @@ export function RuleBuilder({
   myStocks?: MyStockOption[];
 }) {
   return (
-    <Stack spacing={2}>
+    <Stack spacing={3}>
       <UniverseSection spec={spec} update={update} myStocks={myStocks} />
       <IndicatorsSection spec={spec} update={update} />
       {Object.keys(spec.parameters ?? {}).length > 0 && (
@@ -223,7 +229,7 @@ function IndicatorsSection({ spec, update }: { spec: StrategySpec; update: Updat
       }
       help="Numbers calculated from recent prices, like a 50-day average. Give each a short name; the rules below refer to them by that name."
     >
-      <Stack spacing={2} divider={<Divider flexItem />}>
+      <Stack spacing={1.5}>
         {entries.length === 0 && (
           <Typography variant="body2" color="text.secondary">
             None yet. Rules can still compare prices with fixed numbers.
@@ -238,64 +244,77 @@ function IndicatorsSection({ spec, update }: { spec: StrategySpec; update: Updat
               key={name}
               direction="row"
               spacing={1}
-              sx={{ alignItems: "flex-start", flexWrap: "wrap", rowGap: 1 }}
+              sx={{ ...INSET, alignItems: "flex-start" }}
             >
-              <TextField
-                size="small"
-                label="Name"
-                value={names[name] ?? name}
-                onChange={(e) => setNames((n) => ({ ...n, [name]: e.target.value }))}
-                onBlur={() => commitRename(name)}
-                onKeyDown={(e) => e.key === "Enter" && commitRename(name)}
-                sx={{ width: 130 }}
-              />
-              <TextField
-                select
-                size="small"
-                label="Type"
-                value={ind.type}
-                onChange={(e) => setInd(name, defaultIndicator(e.target.value as IndicatorType))}
-                sx={{ width: 220 }}
+              <Stack
+                direction="row"
+                useFlexGap
+                spacing={1}
+                sx={{ flexGrow: 1, alignItems: "flex-start", flexWrap: "wrap", rowGap: 1.5 }}
               >
-                {Object.entries(INDICATOR_LABELS).map(([k, l]) => (
-                  <MenuItem key={k} value={k}>
-                    {l}
-                  </MenuItem>
-                ))}
-              </TextField>
-              {INDICATOR_FIELDS[ind.type].map((f) => (
-                <NumField
-                  key={f.key}
-                  label={f.label}
-                  spec={spec}
-                  width={100}
-                  value={(ind as unknown as Record<string, Num | undefined>)[f.key] ?? f.dflt}
-                  onChange={(v) => setInd(name, { ...ind, [f.key]: v } as IndicatorSpec)}
+                <TextField
+                  size="small"
+                  label="Name"
+                  value={names[name] ?? name}
+                  onChange={(e) => setNames((n) => ({ ...n, [name]: e.target.value }))}
+                  onBlur={() => commitRename(name)}
+                  onKeyDown={(e) => e.key === "Enter" && commitRename(name)}
+                  sx={{ width: 120 }}
                 />
-              ))}
-              {hasSource && (typeof src === "string" || src === undefined) && (
                 <TextField
                   select
                   size="small"
-                  label="Of"
-                  value={src ?? "close"}
-                  onChange={(e) =>
-                    setInd(name, { ...ind, source: e.target.value as PriceField } as IndicatorSpec)
-                  }
-                  sx={{ width: 110 }}
+                  label="Type"
+                  value={ind.type}
+                  onChange={(e) => setInd(name, defaultIndicator(e.target.value as IndicatorType))}
+                  sx={{ width: 210 }}
                 >
-                  {["close", "open", "high", "low", "volume"].map((p) => (
-                    <MenuItem key={p} value={p}>
-                      {p}
+                  {Object.entries(INDICATOR_LABELS).map(([k, l]) => (
+                    <MenuItem key={k} value={k}>
+                      {l}
                     </MenuItem>
                   ))}
                 </TextField>
-              )}
-              {hasSource && src !== undefined && typeof src === "object" && (
-                <Chip size="small" label={`of ${src.ref}`} sx={{ mt: 1 }} />
-              )}
-              <Box sx={{ flexGrow: 1 }} />
-              <Typography variant="caption" color="text.secondary" sx={{ mt: 1 }}>
+                {INDICATOR_FIELDS[ind.type].map((f) => (
+                  <NumField
+                    key={f.key}
+                    label={f.label}
+                    spec={spec}
+                    width={90}
+                    value={(ind as unknown as Record<string, Num | undefined>)[f.key] ?? f.dflt}
+                    onChange={(v) => setInd(name, { ...ind, [f.key]: v } as IndicatorSpec)}
+                  />
+                ))}
+                {hasSource && (typeof src === "string" || src === undefined) && (
+                  <TextField
+                    select
+                    size="small"
+                    label="Of"
+                    value={src ?? "close"}
+                    onChange={(e) =>
+                      setInd(name, {
+                        ...ind,
+                        source: e.target.value as PriceField,
+                      } as IndicatorSpec)
+                    }
+                    sx={{ width: 100 }}
+                  >
+                    {["close", "open", "high", "low", "volume"].map((p) => (
+                      <MenuItem key={p} value={p}>
+                        {p}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                )}
+                {hasSource && src !== undefined && typeof src === "object" && (
+                  <Chip size="small" label={`of ${src.ref}`} sx={{ mt: 1 }} />
+                )}
+              </Stack>
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{ mt: 1, whiteSpace: "nowrap" }}
+              >
                 <Term k={ind.type}>About</Term>
               </Typography>
               <Tooltip
@@ -345,7 +364,13 @@ function ParametersSection({ spec, update }: { spec: StrategySpec; update: Updat
     >
       <Stack spacing={1.5}>
         {Object.entries(params).map(([name, p]) => (
-          <Stack key={name} direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
+          <Stack
+            key={name}
+            direction="row"
+            useFlexGap
+            spacing={1.5}
+            sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 1 }}
+          >
             <Typography sx={{ width: 110, fontWeight: 600 }}>{name}</Typography>
             <TextField
               size="small"
@@ -361,9 +386,9 @@ function ParametersSection({ spec, update }: { spec: StrategySpec; update: Updat
                   },
                 }))
               }
-              sx={{ width: 100 }}
+              sx={{ width: 100, flexShrink: 0 }}
             />
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" color="text.secondary" sx={{ flex: "1 1 220px" }}>
               {p.description ?? ""}
               {p.min !== undefined && p.max !== undefined
                 ? ` (sensible range ${p.min} to ${p.max})`
@@ -413,7 +438,7 @@ function RulesSection({
           : "Checked after each day's close for every ticker you own. If any is true, the sale happens at the next day's open. You can leave this empty if a stop (below) handles selling."
       }
     >
-      <Stack spacing={2} divider={<Divider flexItem />}>
+      <Stack spacing={1.5}>
         {list.length === 0 && (
           <Typography variant="body2" color="text.secondary">
             {kind === "entry"
@@ -422,26 +447,42 @@ function RulesSection({
           </Typography>
         )}
         {list.map((c, i) => (
-          <Stack key={i} direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
-            <Typography variant="overline" sx={{ minWidth: 36, mt: 0.5 }}>
-              {i === 0 ? "" : kind === "entry" ? "and" : "or"}
-            </Typography>
-            <Box sx={{ flexGrow: 1 }}>
-              <ConditionEditor
-                value={c}
-                spec={spec}
-                allowPosition={kind === "exit"}
-                onChange={(nc) => set((l) => l.map((x, j) => (j === i ? nc : x)))}
+          <Box key={i} sx={INSET}>
+            <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 1.5 }}>
+              <Chip
+                size="small"
+                color={i === 0 ? "default" : "primary"}
+                label={
+                  i === 0
+                    ? kind === "entry"
+                      ? "Buy if"
+                      : "Sell if"
+                    : kind === "entry"
+                      ? "And"
+                      : "Or"
+                }
+                sx={{ fontWeight: 600 }}
               />
-            </Box>
-            <IconButton
-              size="small"
-              aria-label="Remove condition"
-              onClick={() => set((l) => l.filter((_, j) => j !== i))}
-            >
-              <DeleteOutlineIcon fontSize="small" />
-            </IconButton>
-          </Stack>
+              <Typography variant="caption" color="text.secondary">
+                Condition {i + 1}
+              </Typography>
+              <Box sx={{ flexGrow: 1 }} />
+              <IconButton
+                size="small"
+                color="error"
+                aria-label={`Remove condition ${i + 1}`}
+                onClick={() => set((l) => l.filter((_, j) => j !== i))}
+              >
+                <DeleteOutlineIcon fontSize="small" />
+              </IconButton>
+            </Stack>
+            <ConditionEditor
+              value={c}
+              spec={spec}
+              allowPosition={kind === "exit"}
+              onChange={(nc) => set((l) => l.map((x, j) => (j === i ? nc : x)))}
+            />
+          </Box>
         ))}
       </Stack>
       <Button startIcon={<AddIcon />} sx={{ mt: 2 }} onClick={() => set((l) => [...l, blank])}>

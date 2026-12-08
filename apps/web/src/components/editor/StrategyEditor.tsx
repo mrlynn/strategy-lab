@@ -210,7 +210,7 @@ export function StrategyEditor(props: EditorProps) {
       </Stack>
 
       <Grid container spacing={3}>
-        <Grid size={{ xs: 12, md: 7 }}>
+        <Grid size={{ xs: 12, md: 7, lg: 8 }}>
           <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2 }}>
             <Tab value="builder" label="Rule builder" disabled={!!jsonError} />
             <Tab value="json" label="JSON" />
@@ -238,8 +238,8 @@ export function StrategyEditor(props: EditorProps) {
           )}
         </Grid>
 
-        <Grid size={{ xs: 12, md: 5 }}>
-          <Stack spacing={2} sx={{ position: { md: "sticky" }, top: { md: 16 } }}>
+        <Grid size={{ xs: 12, md: 5, lg: 4 }}>
+          <Stack spacing={2} sx={{ position: { md: "sticky" }, top: { md: 64 } }}>
             <Card>
               <CardContent>
                 <Typography variant="h2" gutterBottom>
