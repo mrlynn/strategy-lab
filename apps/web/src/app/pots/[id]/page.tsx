@@ -26,6 +26,7 @@ import { getDb } from "@/lib/db";
 import { day, int, money, pct, signedPct } from "@/lib/format";
 import { latestRunsByStrategy, recordLine } from "@/lib/records";
 import { deletePotAction, stopPotAction } from "../actions";
+import { PageHeader } from "@/components/PageHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -69,37 +70,33 @@ export default async function PotPage({ params }: { params: Promise<{ id: string
     <AppShell>
       <AutoRefresh active={busy > 0 || !s} ms={3000} />
       <Stack spacing={3}>
-        <Stack
-          direction={{ xs: "column", sm: "row" }}
-          spacing={2}
-          sx={{ alignItems: { sm: "flex-end" } }}
-        >
-          <Box sx={{ flexGrow: 1 }}>
-            <Typography variant="overline" color="text.secondary">
-              <Term k="playMoneyPot">Play-money pot</Term>
-            </Typography>
-            <Typography variant="h1">
-              {pot.name}{" "}
-              {pot.status === "stopped" && (
-                <Chip size="small" label="Stopped" sx={{ verticalAlign: "middle" }} />
-              )}
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
+        <PageHeader
+          eyebrow={<Term k="playMoneyPot">Play-money pot</Term>}
+          title={pot.name}
+          subtitle={
+            <>
               {money(pot.amount, 0)} of pretend money, started with the {day(pot.startDate)} close.
               {s && ` Last updated with the ${day(s.asOf)} close.`}
-            </Typography>
-          </Box>
-          <Stack direction="row" spacing={1}>
-            {pot.status === "active" && (
-              <ActionButton size="small" color="inherit" action={stopPotAction.bind(null, id)}>
-                Stop updating
+            </>
+          }
+          meta={pot.status === "stopped" ? <Chip size="small" label="Stopped" /> : undefined}
+          actions={
+            <>
+              {pot.status === "active" && (
+                <ActionButton variant="outlined" action={stopPotAction.bind(null, id)}>
+                  Stop updating
+                </ActionButton>
+              )}
+              <ActionButton
+                variant="outlined"
+                color="error"
+                action={deletePotAction.bind(null, id)}
+              >
+                Delete
               </ActionButton>
-            )}
-            <ActionButton size="small" color="error" action={deletePotAction.bind(null, id)}>
-              Delete
-            </ActionButton>
-          </Stack>
-        </Stack>
+            </>
+          }
+        />
 
         <PageExplainer>
           the line that matters is your pot versus the same money left in SPY. Day-to-day wiggles

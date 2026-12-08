@@ -1,5 +1,4 @@
 import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
 import { getStrategy, isObjectId, listStrategyVersions } from "@strategy-lab/db";
 import { canonicalJson } from "@strategy-lab/engine";
 import { notFound } from "next/navigation";
@@ -9,6 +8,7 @@ import { BLANK_SPEC } from "@/components/editor/spec-helpers";
 import { loadCoverage } from "@/lib/coverage";
 import { loadMyStockOptions } from "@/lib/my-stocks";
 import { getDb } from "@/lib/db";
+import { PageHeader } from "@/components/PageHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +27,7 @@ export default async function StrategyPage({ params }: { params: Promise<{ id: s
   return (
     <AppShell>
       <Stack spacing={3}>
-        <Typography variant="h1">{strategy.name}</Typography>
+        <PageHeader eyebrow="Strategy" title={strategy.name} />
         <StrategyEditor
           strategyId={id}
           name={strategy.name}

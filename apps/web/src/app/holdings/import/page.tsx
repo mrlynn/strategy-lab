@@ -6,8 +6,9 @@ import Typography from "@mui/material/Typography";
 import { listBrokerAccounts, listHoldings } from "@strategy-lab/db";
 import { AppShell } from "@/components/AppShell";
 import { HoldingsImport } from "@/components/holdings/HoldingsImport";
-import { TextLink } from "@/components/links";
+import { LinkButton } from "@/components/links";
 import { getDb } from "@/lib/db";
+import { PageHeader } from "@/components/PageHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -44,15 +45,16 @@ export default async function ImportHoldingsPage() {
   return (
     <AppShell>
       <Stack spacing={3} sx={{ maxWidth: 900 }}>
-        <Stack spacing={1}>
-          <Typography variant="h1">Import from E*TRADE</Typography>
-          <Typography color="text.secondary">
-            E*TRADE can download your portfolio as a spreadsheet file. Give that file to the lab and
-            it learns what you own: how many shares of each stock and what you paid. Do it again
-            whenever you buy or sell, and the lab updates to match.{" "}
-            <TextLink href="/holdings">Back to what you own</TextLink>
-          </Typography>
-        </Stack>
+        <PageHeader
+          eyebrow="What I own"
+          title="Import from E*TRADE"
+          subtitle="E*TRADE can download your portfolio as a spreadsheet file. Give that file to the lab and it learns what you own: how many shares of each stock and what you paid. Do it again whenever you buy or sell, and the lab updates to match."
+          actions={
+            <LinkButton variant="outlined" href="/holdings">
+              Back to What I own
+            </LinkButton>
+          }
+        />
 
         <Card>
           <CardContent>

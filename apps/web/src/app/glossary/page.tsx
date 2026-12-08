@@ -4,16 +4,16 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { GLOSSARY_SECTIONS, type GlossaryEntry } from "@strategy-lab/shared";
 import { AppShell } from "@/components/AppShell";
+import { PageHeader } from "@/components/PageHeader";
 
 export default function GlossaryPage() {
   return (
     <AppShell>
       <Stack spacing={3}>
-        <Typography variant="h1">Glossary</Typography>
-        <Typography color="text.secondary">
-          Every trading word the app uses, in plain English. The same text appears when you hover an
-          underlined word anywhere else.
-        </Typography>
+        <PageHeader
+          title="Glossary"
+          subtitle="Every trading word the app uses, in plain English. The same text appears when you hover an underlined word anywhere else."
+        />
         {GLOSSARY_SECTIONS.map((section) => (
           <Card key={section.title}>
             <CardContent>

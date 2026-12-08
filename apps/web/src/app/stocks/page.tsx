@@ -24,6 +24,7 @@ import { getDb } from "@/lib/db";
 import { day, int, money, signedPct } from "@/lib/format";
 import { loadPortfolio } from "@/lib/holdings";
 import { loadAwards } from "@/lib/rsu";
+import { PageHeader } from "@/components/PageHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -55,23 +56,25 @@ export default async function MyStocksPage() {
     <AppShell>
       <AutoRefresh active={busy} />
       <Stack spacing={3}>
-        <Stack direction="row" sx={{ alignItems: "center", gap: 2, flexWrap: "wrap" }}>
-          <Typography variant="h1" sx={{ flexGrow: 1 }}>
-            My stocks
-          </Typography>
-          {stocks.some((s) => s.status === "ready") && (
-            <LinkButton variant="outlined" href="/stocks/compare">
-              Compare them with the market
-            </LinkButton>
-          )}
-        </Stack>
-        <Typography color="text.secondary">
-          Add the stocks you own or are curious about. The lab checks each ticker, downloads its
-          daily prices back to 2016, and keeps them up to date every evening. Then you can try a
-          rule on any of them, such as “sell after a 15% drop”, and see how it would have done
-          against simply holding. Looking for new ones?{" "}
-          <TextLink href="/research">Research stocks and browse ideas</TextLink>.
-        </Typography>
+        <PageHeader
+          title="My stocks"
+          subtitle={
+            <>
+              Add the stocks you own or are curious about. The lab checks each ticker, downloads its
+              daily prices back to 2016, and keeps them up to date every evening. Then you can try a
+              rule on any of them, such as “sell after a 15% drop”, and see how it would have done
+              against simply holding. Looking for new ones?{" "}
+              <TextLink href="/research">Research stocks and browse ideas</TextLink>.
+            </>
+          }
+          actions={
+            stocks.some((s) => s.status === "ready") ? (
+              <LinkButton variant="outlined" href="/stocks/compare">
+                Compare them with the market
+              </LinkButton>
+            ) : undefined
+          }
+        />
 
         {owns ? (
           <Alert

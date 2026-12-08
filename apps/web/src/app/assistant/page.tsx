@@ -1,11 +1,11 @@
 import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
 import { readyMyStockSymbols } from "@strategy-lab/db";
 import { AppShell } from "@/components/AppShell";
 import { AssistantWorkspace } from "@/components/assistant/AssistantWorkspace";
 import { PageExplainer } from "@/components/PageExplainer";
 import { Term } from "@/components/Term";
 import { getDb } from "@/lib/db";
+import { PageHeader } from "@/components/PageHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -14,13 +14,10 @@ export default async function AssistantPage() {
   return (
     <AppShell>
       <Stack spacing={3}>
-        <div>
-          <Typography variant="h1">Ask AI</Typography>
-          <Typography color="text.secondary">
-            A research helper that runs on your Mac. It explains what the numbers show and turns
-            your hunches into rules you can test.
-          </Typography>
-        </div>
+        <PageHeader
+          title="Ask AI"
+          subtitle="A research helper that runs on your Mac. It explains what the numbers show and turns your hunches into rules you can test."
+        />
         <PageExplainer>
           The app works out the numbers (trends, swings, drops, indicators, how similar moments went
           in the past) and hands them to a local AI model, which explains them in plain words and

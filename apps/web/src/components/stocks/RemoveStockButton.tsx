@@ -11,7 +11,7 @@ export function RemoveStockButton({ symbol }: { symbol: string }) {
   return (
     <Button
       size="small"
-      color="inherit"
+      color="error"
       disabled={pending}
       onClick={() =>
         startTransition(async () => {

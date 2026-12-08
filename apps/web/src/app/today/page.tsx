@@ -1,5 +1,4 @@
 import Alert from "@mui/material/Alert";
-import Box from "@mui/material/Box";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Chip from "@mui/material/Chip";
@@ -32,6 +31,7 @@ import { getDb } from "@/lib/db";
 import { day, money, pct, signedPct } from "@/lib/format";
 import { unfollowRule, updateNow } from "./actions";
 import { dismissAlerts } from "@/app/stocks/watch-actions";
+import { PageHeader } from "@/components/PageHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -78,28 +78,26 @@ export default async function TodayPage() {
     <AppShell>
       <AutoRefresh active={busy > 0} />
       <Stack spacing={3}>
-        <Stack
-          direction={{ xs: "column", sm: "row" }}
-          spacing={2}
-          sx={{ alignItems: { sm: "flex-end" } }}
-        >
-          <Box sx={{ flexGrow: 1 }}>
-            <Typography variant="h1">Today</Typography>
-            <Typography color="text.secondary">
+        <PageHeader
+          title="Today"
+          subtitle={
+            <>
               What the rules you follow say after{" "}
               {asOf ? `the ${day(asOf)} close` : "the latest close"}. This updates by itself each
               evening once new prices are downloaded.
-            </Typography>
-          </Box>
-          <ActionButton
-            variant="outlined"
-            action={updateNow}
-            pendingLabel="Queuing…"
-            disabled={busy > 0}
-          >
-            {busy > 0 ? "Updating…" : "Update now"}
-          </ActionButton>
-        </Stack>
+            </>
+          }
+          actions={
+            <ActionButton
+              variant="outlined"
+              action={updateNow}
+              pendingLabel="Queuing…"
+              disabled={busy > 0}
+            >
+              {busy > 0 ? "Updating…" : "Update now"}
+            </ActionButton>
+          }
+        />
 
         {fired.length > 0 && (
           <Alert
@@ -127,12 +125,6 @@ export default async function TodayPage() {
           each evening the lab checks the rules you follow against the newest prices and writes down
           what each one would do tomorrow. Glance at it; you don&apos;t have to act on any of it.
         </PageExplainer>
-
-        <Alert severity="info" variant="outlined">
-          This page reports what <b>your chosen rules</b> say, nothing more. It isn&apos;t advice,
-          it doesn&apos;t know your finances or taxes, and a rule that worked in the past can stop
-          working. The lab never places real orders.
-        </Alert>
 
         {pf.rows.length > 0 ? (
           <Card>
@@ -344,7 +336,7 @@ export default async function TodayPage() {
                     <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
                       <ActionButton
                         size="small"
-                        color="inherit"
+                        color="error"
                         action={unfollowRule.bind(null, follow._id.toHexString())}
                       >
                         Stop following
@@ -409,6 +401,11 @@ export default async function TodayPage() {
             )}
           </CardContent>
         </Card>
+        <Typography variant="body2" color="text.secondary" sx={{ maxWidth: "75ch" }}>
+          This page reports what <b>your chosen rules</b> say, nothing more. It isn&apos;t advice,
+          it doesn&apos;t know your finances or taxes, and a rule that worked in the past can stop
+          working. The lab never places real orders.
+        </Typography>
       </Stack>
     </AppShell>
   );

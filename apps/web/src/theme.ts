@@ -186,7 +186,7 @@ export const theme = createTheme({
           "&:active": { transform: "scale(0.98)" },
         },
         sizeSmall: { paddingInline: 12, fontSize: "0.8125rem", minHeight: 28 },
-        sizeMedium: { minHeight: 34 },
+        sizeMedium: { minHeight: 36 },
         sizeLarge: { paddingInline: 22, fontSize: "0.9375rem", minHeight: 44 },
         outlined: ({ theme: t }) => ({
           borderColor: t.vars!.palette.divider,
@@ -199,9 +199,96 @@ export const theme = createTheme({
     MuiIconButton: {
       styleOverrides: { root: { borderRadius: 8 } },
     },
+    // Toggle groups and tabs are segmented controls: a soft track with the
+    // chosen option raised on a white (or lighter) pill.
+    MuiToggleButtonGroup: {
+      styleOverrides: {
+        root: ({ theme: t }) => ({
+          padding: 2,
+          gap: 2,
+          borderRadius: 9,
+          backgroundColor: "rgba(118, 118, 128, 0.12)",
+          ...t.applyStyles("dark", { backgroundColor: "rgba(118, 118, 128, 0.24)" }),
+        }),
+        grouped: {
+          border: 0,
+          borderRadius: "7px !important",
+          margin: 0,
+        },
+      },
+    },
     MuiToggleButton: {
       styleOverrides: {
-        root: { textTransform: "none", borderRadius: 8, fontWeight: 500 },
+        root: ({ theme: t }) => ({
+          textTransform: "none",
+          fontWeight: 500,
+          border: 0,
+          borderRadius: 7,
+          paddingInline: 12,
+          lineHeight: 1.4,
+          color: t.vars!.palette.text.primary,
+          transition: "background-color 160ms, box-shadow 160ms",
+          "&:hover": { backgroundColor: "rgba(118, 118, 128, 0.12)" },
+          "&.Mui-selected, &.Mui-selected:hover": {
+            color: t.vars!.palette.text.primary,
+            backgroundColor: t.vars!.palette.background.paper,
+            boxShadow: "0 1px 3px rgba(0,0,0,0.12), 0 0 0 0.5px rgba(0,0,0,0.04)",
+          },
+          ...t.applyStyles("dark", {
+            "&.Mui-selected, &.Mui-selected:hover": {
+              backgroundColor: "rgba(118, 118, 128, 0.5)",
+              boxShadow: "0 1px 3px rgba(0,0,0,0.3)",
+            },
+          }),
+        }),
+        sizeSmall: { paddingBlock: 3, fontSize: "0.8125rem" },
+        sizeMedium: { paddingBlock: 5, fontSize: "0.875rem" },
+      },
+    },
+    MuiTabs: {
+      styleOverrides: {
+        root: ({ theme: t }) => ({
+          minHeight: 0,
+          width: "fit-content",
+          maxWidth: "100%",
+          padding: 2,
+          borderRadius: 9,
+          backgroundColor: "rgba(118, 118, 128, 0.12)",
+          ...t.applyStyles("dark", { backgroundColor: "rgba(118, 118, 128, 0.24)" }),
+        }),
+        indicator: { display: "none" },
+        list: { gap: 2 },
+      },
+    },
+    MuiTab: {
+      defaultProps: { disableRipple: true },
+      styleOverrides: {
+        root: ({ theme: t }) => ({
+          textTransform: "none",
+          fontWeight: 500,
+          fontSize: "0.875rem",
+          minHeight: 0,
+          minWidth: 0,
+          padding: "5px 14px",
+          borderRadius: 7,
+          color: t.vars!.palette.text.secondary,
+          transition: "background-color 160ms, color 160ms",
+          "&:hover": { color: t.vars!.palette.text.primary },
+          "&.Mui-selected": {
+            color: t.vars!.palette.text.primary,
+            backgroundColor: t.vars!.palette.background.paper,
+            boxShadow: "0 1px 3px rgba(0,0,0,0.12), 0 0 0 0.5px rgba(0,0,0,0.04)",
+          },
+          "&.Mui-focusVisible": {
+            outline: `3px solid rgba(${t.vars!.palette.primary.mainChannel} / 0.5)`,
+          },
+          ...t.applyStyles("dark", {
+            "&.Mui-selected": {
+              backgroundColor: "rgba(118, 118, 128, 0.5)",
+              boxShadow: "0 1px 3px rgba(0,0,0,0.3)",
+            },
+          }),
+        }),
       },
     },
     MuiChip: {
@@ -250,8 +337,25 @@ export const theme = createTheme({
         },
       },
     },
+    // Compact fields, the height of a button, like a Mac app's.
+    MuiTextField: { defaultProps: { size: "small" } },
+    MuiFormControl: { defaultProps: { size: "small" } },
+    MuiSelect: { defaultProps: { size: "small" } },
+    MuiInputLabel: {
+      styleOverrides: {
+        sizeSmall: {
+          "&:not(.MuiInputLabel-shrink)": { transform: "translate(12px, 8px) scale(1)" },
+        },
+      },
+    },
     MuiOutlinedInput: {
       styleOverrides: {
+        sizeSmall: {
+          "&:not(.MuiInputBase-multiline) .MuiOutlinedInput-input": {
+            paddingTop: 7.5,
+            paddingBottom: 7.5,
+          },
+        },
         root: ({ theme: t }) => ({
           borderRadius: 10,
           backgroundColor: t.vars!.palette.background.paper,
@@ -291,15 +395,6 @@ export const theme = createTheme({
         root: {
           "&:last-child td": { borderBottom: 0 },
         },
-      },
-    },
-    MuiTab: {
-      styleOverrides: { root: { textTransform: "none", fontWeight: 500, minHeight: 44 } },
-    },
-    MuiTabs: {
-      styleOverrides: {
-        root: { minHeight: 44 },
-        indicator: { height: 3, borderRadius: 3 },
       },
     },
     MuiTooltip: {
@@ -345,6 +440,7 @@ export const theme = createTheme({
       styleOverrides: { paper: { borderRadius: 12 } },
     },
     MuiAutocomplete: {
+      defaultProps: { size: "small" },
       styleOverrides: {
         paper: ({ theme: t }) => ({
           borderRadius: 12,

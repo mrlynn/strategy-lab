@@ -17,13 +17,15 @@ const TICKER = /^\$?[A-Za-z]{1,5}([./][A-Za-z]{1,2})?$/;
  * Pressing Enter on something that looks like a ticker goes straight there.
  */
 export function StockSearch({
-  size = "medium",
+  size = "small",
   autoFocus = false,
   placeholder = "Look up a stock: ticker or company name",
   width,
   onPick,
   onTextChange,
   initial = "",
+  inputId,
+  shortcutHint,
 }: {
   size?: "small" | "medium";
   autoFocus?: boolean;
@@ -34,6 +36,10 @@ export function StockSearch({
   /** Called on every keystroke, so a form can use what's typed. */
   onTextChange?: (text: string) => void;
   initial?: string;
+  /** An id for the text box, so a keyboard shortcut can focus it. */
+  inputId?: string;
+  /** A small key hint shown at the right end, such as "⌘K". */
+  shortcutHint?: string;
 }) {
   const router = useRouter();
   const [input, setInput] = useState(initial);
@@ -83,6 +89,7 @@ export function StockSearch({
   return (
     <Autocomplete<SymbolInfo, false, false, true>
       freeSolo
+      {...(inputId ? { id: inputId } : {})}
       size={size}
       sx={{ width: width ?? "100%" }}
       options={options}
@@ -136,6 +143,31 @@ export function StockSearch({
                   <SearchIcon fontSize="small" />
                 </InputAdornment>
               ),
+              ...(shortcutHint
+                ? {
+                    endAdornment: (
+                      <Box
+                        component="kbd"
+                        aria-hidden
+                        sx={{
+                          fontFamily: "inherit",
+                          fontSize: 11,
+                          fontWeight: 500,
+                          color: "text.secondary",
+                          px: 0.75,
+                          py: 0.125,
+                          borderRadius: 1,
+                          border: 1,
+                          borderColor: "divider",
+                          mr: 0.5,
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {shortcutHint}
+                      </Box>
+                    ),
+                  }
+                : {}),
             },
           }}
         />

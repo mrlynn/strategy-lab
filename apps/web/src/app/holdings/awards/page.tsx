@@ -12,6 +12,7 @@ import { PageExplainer } from "@/components/PageExplainer";
 import { Term } from "@/components/Term";
 import { money } from "@/lib/format";
 import { loadAwards } from "@/lib/rsu";
+import { PageHeader } from "@/components/PageHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -20,14 +21,20 @@ export default async function AwardsPage() {
   return (
     <AppShell>
       <Stack spacing={3}>
-        <Stack direction="row" sx={{ alignItems: "center", gap: 2, flexWrap: "wrap" }}>
-          <Typography variant="h1" sx={{ flexGrow: 1 }}>
-            Stock awards (RSUs)
-          </Typography>
-          <LinkButton variant="outlined" href="/holdings">
-            Back to What I own
-          </LinkButton>
-        </Stack>
+        <PageHeader
+          title="Stock awards"
+          subtitle={
+            <>
+              Shares your employer has promised you (<Term k="rsu">RSUs</Term>) and when each batch
+              becomes yours.
+            </>
+          }
+          actions={
+            <LinkButton variant="outlined" href="/holdings">
+              Back to What I own
+            </LinkButton>
+          }
+        />
 
         <PageExplainer>
           shares your employer has promised you (<Term k="rsu">RSUs</Term>) and when each batch

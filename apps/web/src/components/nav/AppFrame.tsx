@@ -19,7 +19,6 @@ import Savings from "@mui/icons-material/SavingsOutlined";
 import Science from "@mui/icons-material/ScienceOutlined";
 import Search from "@mui/icons-material/SearchRounded";
 import Settings from "@mui/icons-material/SettingsOutlined";
-import ShowChart from "@mui/icons-material/ShowChartRounded";
 import SettingsBrightness from "@mui/icons-material/SettingsBrightnessOutlined";
 import AutoAwesome from "@mui/icons-material/AutoAwesomeOutlined";
 import Today from "@mui/icons-material/TodayOutlined";
@@ -41,6 +40,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { SIDEBAR_WIDTH } from "@/theme";
 import { StockSearch } from "../research/StockSearch";
+import { AppMark } from "./AppMark";
 import {
   FOOTER_ITEMS,
   NAV_GROUPS,
@@ -71,6 +71,8 @@ const ICONS: Record<NavIcon, React.ElementType> = {
   system: Dns,
 };
 
+const SEARCH_ID = "sidebar-stock-search";
+
 const ALL_ITEMS: NavItem[] = [START_ITEM, ...NAV_GROUPS.flatMap((g) => g.items), ...FOOTER_ITEMS];
 
 export interface AppFrameProps {
@@ -92,12 +94,31 @@ export function AppFrame({ onboarding, userName, signOutAction, ticker, children
   // Close the drawer after navigating on a phone-sized screen.
   useEffect(() => setOpen(false), [pathname]);
 
-  const sidebar = (
+  // ⌘K (Ctrl+K elsewhere) jumps to stock search from anywhere.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "k" || !(e.metaKey || e.ctrlKey) || e.altKey) return;
+      e.preventDefault();
+      const visible = [
+        ...document.querySelectorAll<HTMLInputElement>(`#${SEARCH_ID}, #${SEARCH_ID}-drawer`),
+      ].find((el) => el.offsetParent !== null);
+      if (visible) visible.focus();
+      else {
+        setOpen(true);
+        setTimeout(() => document.getElementById(`${SEARCH_ID}-drawer`)?.focus(), 250);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const sidebar = (inDrawer: boolean) => (
     <Sidebar
       pathname={pathname}
       onboarding={onboarding}
       userName={userName}
       signOutAction={signOutAction}
+      searchId={inDrawer ? `${SEARCH_ID}-drawer` : SEARCH_ID}
     />
   );
 
@@ -125,7 +146,7 @@ export function AppFrame({ onboarding, userName, signOutAction, ticker, children
             ...t.applyStyles("dark", { bgcolor: "rgba(30, 30, 33, 0.72)" }),
           })}
         >
-          {sidebar}
+          {sidebar(false)}
         </Box>
       </Box>
       <Drawer
@@ -134,7 +155,7 @@ export function AppFrame({ onboarding, userName, signOutAction, ticker, children
         sx={{ display: { xs: "block", md: "none" } }}
         slotProps={{ paper: { sx: { width: 280, bgcolor: "background.default" } } }}
       >
-        {sidebar}
+        {sidebar(true)}
       </Drawer>
 
       <Box component="main" sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
@@ -192,21 +213,7 @@ function Brand() {
         borderRadius: 2,
       }}
     >
-      <Box
-        aria-hidden
-        sx={(t) => ({
-          width: 28,
-          height: 28,
-          borderRadius: "8px",
-          display: "grid",
-          placeItems: "center",
-          color: "#fff",
-          background: `linear-gradient(180deg, ${t.vars!.palette.primary.light}, ${t.vars!.palette.primary.dark})`,
-          boxShadow: "0 1px 2px rgba(0,0,0,0.2)",
-        })}
-      >
-        <ShowChart sx={{ fontSize: 19 }} />
-      </Box>
+      <AppMark />
       <Typography sx={{ fontWeight: 700, fontSize: 16, letterSpacing: "-0.01em" }}>
         Strategy Lab
       </Typography>
@@ -219,15 +226,24 @@ function Sidebar({
   onboarding,
   userName,
   signOutAction,
-}: Omit<AppFrameProps, "ticker" | "children"> & { pathname: string }) {
+  searchId,
+}: Omit<AppFrameProps, "ticker" | "children"> & { pathname: string; searchId: string }) {
   const active = activeHref(pathname, ALL_ITEMS);
+  const [mac, setMac] = useState(true);
+  useEffect(() => setMac(/Mac|iPhone|iPad/.test(navigator.userAgent)), []);
   return (
     <Stack sx={{ height: "100%" }}>
       <Box sx={{ px: 2, pt: 2.25, pb: 1.5 }}>
         <Brand />
       </Box>
       <Box sx={{ px: 1.5, pb: 1 }}>
-        <StockSearch size="small" width="100%" placeholder="Look up a stock" />
+        <StockSearch
+          size="small"
+          width="100%"
+          placeholder="Look up a stock"
+          inputId={searchId}
+          shortcutHint={mac ? "⌘K" : "Ctrl K"}
+        />
       </Box>
       <Box sx={{ flex: 1, overflowY: "auto", px: 1, pb: 1 }}>
         {!onboarding.finished ? (

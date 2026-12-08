@@ -9,6 +9,7 @@ import { TextLink } from "@/components/links";
 import { CompareExplorer, type CompareData } from "@/components/stocks/CompareExplorer";
 import { getDb } from "@/lib/db";
 import { COMPARE_FUNDS, alignCloses, loadAdjusted } from "@/lib/prices";
+import { PageHeader } from "@/components/PageHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -32,14 +33,11 @@ export default async function CompareStocksPage() {
   return (
     <AppShell>
       <Stack spacing={3}>
-        <div>
-          <Typography variant="h1">My stocks side by side</Typography>
-          <Typography color="text.secondary">
-            How much each of your stocks rose or fell, in percent, next to market funds over the
-            same days. The table ranks them by return and shows the start and end prices; check the
-            worst drop too.
-          </Typography>
-        </div>
+        <PageHeader
+          eyebrow="My stocks"
+          title="Side by side"
+          subtitle="How much each of your stocks rose or fell, in percent, next to market funds over the same days. The table ranks them by return and shows the start and end prices; check the worst drop too."
+        />
         {data.stocks.length === 0 ? (
           <Alert severity="info">
             No stocks with prices yet. <TextLink href="/stocks">Add some on My stocks</TextLink>.

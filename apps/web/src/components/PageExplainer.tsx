@@ -1,28 +1,13 @@
-import LightbulbOutlined from "@mui/icons-material/LightbulbOutlined";
-import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
+import { cookies } from "next/headers";
+import { HIDDEN_NOTES_COOKIE, parseHiddenNotes } from "@/lib/page-notes";
+import { PageNote } from "./PageNote";
 
-/** The one-line "what does this page mean?" answer at the top of a beginner page. */
-export function PageExplainer({ children }: { children: React.ReactNode }) {
-  return (
-    <Stack
-      direction="row"
-      spacing={1.5}
-      component="aside"
-      aria-label="What this page means"
-      sx={{
-        alignItems: "flex-start",
-        px: 2,
-        py: 1.5,
-        borderRadius: "12px",
-        bgcolor: "rgba(var(--mui-palette-primary-mainChannel) / 0.07)",
-      }}
-    >
-      <LightbulbOutlined sx={{ mt: 0.15, fontSize: 20, color: "primary.main" }} />
-      <Typography variant="body2" sx={{ color: "text.primary" }}>
-        <b>What this page means: </b>
-        {children}
-      </Typography>
-    </Stack>
-  );
+/**
+ * The "what does this page mean?" answer at the top of a beginner page. It can
+ * be folded away once read; the choice is remembered per page in a cookie, so
+ * the page comes back the same way without a flash.
+ */
+export async function PageExplainer({ children }: { children: React.ReactNode }) {
+  const hidden = parseHiddenNotes((await cookies()).get(HIDDEN_NOTES_COOKIE)?.value);
+  return <PageNote hiddenPaths={hidden}>{children}</PageNote>;
 }

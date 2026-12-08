@@ -1,5 +1,4 @@
 import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
 import { readyMyStockSymbols } from "@strategy-lab/db";
 import { parseTickers } from "@strategy-lab/shared";
 import { AppShell } from "@/components/AppShell";
@@ -7,6 +6,7 @@ import { CompareTool, type CompareToolData } from "@/components/compare/CompareT
 import { PageExplainer } from "@/components/PageExplainer";
 import { getDb } from "@/lib/db";
 import { COMPARE_FUNDS, alignCloses, loadAdjusted } from "@/lib/prices";
+import { PageHeader } from "@/components/PageHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -41,13 +41,10 @@ export default async function ComparePage({
   return (
     <AppShell>
       <Stack spacing={3}>
-        <div>
-          <Typography variant="h1">Compare stocks</Typography>
-          <Typography color="text.secondary">
-            Put any tickers side by side: how much they grew, how rough the ride was, and whether
-            they tend to move together.
-          </Typography>
-        </div>
+        <PageHeader
+          title="Compare stocks"
+          subtitle="Put any tickers side by side: how much they grew, how rough the ride was, and whether they tend to move together."
+        />
         <PageExplainer>
           type tickers to add them, click × to drop one. The page address keeps your list, so you
           can bookmark a comparison. Everything uses prices with dividends reinvested, and looks

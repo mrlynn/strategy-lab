@@ -17,6 +17,7 @@ import { TextLink } from "@/components/links";
 import { checkAlertsNow, removeAlert } from "@/app/stocks/watch-actions";
 import { getDb } from "@/lib/db";
 import { day, money, signedPct } from "@/lib/format";
+import { PageHeader } from "@/components/PageHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -39,17 +40,15 @@ export default async function WatchlistPage() {
   return (
     <AppShell>
       <Stack spacing={3}>
-        <Stack direction="row" sx={{ alignItems: "flex-end", gap: 2, flexWrap: "wrap" }}>
-          <div style={{ flexGrow: 1 }}>
-            <Typography variant="h1">Watchlist</Typography>
-            <Typography color="text.secondary">
-              Your price alerts and the notes you&apos;ve pinned to charts.
-            </Typography>
-          </div>
-          <ActionButton variant="outlined" action={checkAlertsNow} doneLabel="Checked">
-            Check against latest prices
-          </ActionButton>
-        </Stack>
+        <PageHeader
+          title="Watchlist"
+          subtitle="Your price alerts and the notes you've pinned to charts."
+          actions={
+            <ActionButton variant="outlined" action={checkAlertsNow} doneLabel="Checked">
+              Check against latest prices
+            </ActionButton>
+          }
+        />
         <PageExplainer>
           set an alert on any stock&apos;s page (“Alerts and notes”). Each evening, after new prices
           download, the lab checks every waiting alert against that day&apos;s closing price. When
@@ -100,7 +99,7 @@ export default async function WatchlistPage() {
                         <TableCell align="right">
                           <ActionButton
                             size="small"
-                            color="inherit"
+                            color="error"
                             action={removeAlert.bind(null, a._id.toHexString())}
                           >
                             Delete
@@ -150,7 +149,7 @@ export default async function WatchlistPage() {
                       <TableCell align="right">
                         <ActionButton
                           size="small"
-                          color="inherit"
+                          color="error"
                           action={removeAlert.bind(null, a._id.toHexString())}
                         >
                           Delete

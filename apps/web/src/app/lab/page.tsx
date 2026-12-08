@@ -12,6 +12,7 @@ import { loadCoverage } from "@/lib/coverage";
 import { getDb } from "@/lib/db";
 import { day, pct } from "@/lib/format";
 import { toRunItem } from "@/lib/views";
+import { PageHeader } from "@/components/PageHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -77,12 +78,16 @@ export default async function LabPage() {
   return (
     <AppShell>
       <Stack spacing={3}>
-        <Typography variant="h1">Backtest lab</Typography>
-        <Typography color="text.secondary">
-          The advanced side of the lab: write your own rules, replay them over years of prices and
-          see whether they would have beaten simply holding. Nothing here is needed for the daily
-          routine on <TextLink href="/start">Start here</TextLink>.
-        </Typography>
+        <PageHeader
+          title="Backtest lab"
+          subtitle={
+            <>
+              The advanced side of the lab: write your own rules, replay them over years of prices
+              and see whether they would have beaten simply holding. Nothing here is needed for the
+              daily routine on <TextLink href="/start">Start here</TextLink>.
+            </>
+          }
+        />
         {error && <Alert severity="error">Can&apos;t reach the database: {error}</Alert>}
         {data && data.coverage.symbols.length === 0 && (
           <Alert severity="warning">

@@ -1,5 +1,4 @@
 import Alert from "@mui/material/Alert";
-import Box from "@mui/material/Box";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Chip from "@mui/material/Chip";
@@ -12,6 +11,7 @@ import { PageExplainer } from "@/components/PageExplainer";
 import { Term } from "@/components/Term";
 import { getDb } from "@/lib/db";
 import { day, money, signedPct } from "@/lib/format";
+import { PageHeader } from "@/components/PageHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -20,23 +20,21 @@ export default async function PotsPage() {
   return (
     <AppShell>
       <Stack spacing={3}>
-        <Stack
-          direction={{ xs: "column", sm: "row" }}
-          spacing={2}
-          sx={{ alignItems: { sm: "flex-end" } }}
-        >
-          <Box sx={{ flexGrow: 1 }}>
-            <Typography variant="h1">Play money</Typography>
-            <Typography color="text.secondary">
+        <PageHeader
+          title="Play money"
+          subtitle={
+            <>
               Try a more aggressive approach with pretend money first. Each{" "}
               <Term k="playMoneyPot">pot</Term> trades forward one day at a time on new prices and
               is compared with the same money simply held in SPY.
-            </Typography>
-          </Box>
-          <LinkButton variant="contained" href="/pots/new">
-            New pot
-          </LinkButton>
-        </Stack>
+            </>
+          }
+          actions={
+            <LinkButton variant="contained" href="/pots/new">
+              New pot
+            </LinkButton>
+          }
+        />
 
         <PageExplainer>
           each pot is pretend money traded by a rule, side by side with the same money simply left

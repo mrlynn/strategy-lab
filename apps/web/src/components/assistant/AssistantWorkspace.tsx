@@ -35,11 +35,7 @@ export function AssistantWorkspace({ mySymbols }: { mySymbols: string[] }) {
   const [symbol, setSymbol] = useState(mySymbols[0] ?? "SPY");
   return (
     <Card>
-      <Tabs
-        value={tab}
-        onChange={(_, v: number) => setTab(v)}
-        sx={{ px: 2, borderBottom: 1, borderColor: "divider" }}
-      >
+      <Tabs value={tab} onChange={(_, v: number) => setTab(v)} sx={{ mx: 2.5, mt: 2.5 }}>
         <Tab label="My stocks" />
         <Tab label="One stock" />
         <Tab label="Test a hunch" />
