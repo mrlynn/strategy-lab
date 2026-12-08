@@ -3,6 +3,8 @@ import { listPoliticianTrades, type PoliticianTradeDoc } from "@strategy-lab/db"
 import {
   simulateCopyTrades,
   singleTradeWhatIf,
+  tradePrices,
+  type TradePrices,
   type AdjustedSeries,
   type CopyResult,
 } from "@strategy-lab/engine";
@@ -75,16 +77,16 @@ export interface TradeRow {
   trade: PoliticianTradeDoc;
   /** $1,000 copied: value now, from the report day and from their trade day. */
   whatIf: ReturnType<typeof singleTradeWhatIf> | null;
+  /** Estimated prices around the trade, for stocks and funds with stored prices. */
+  prices: TradePrices | null;
 }
 
-/** Adds a "$1,000 copied" what-if to each purchase that has prices. */
+/** Adds estimated prices to each stock or fund trade, and a "$1,000 copied" what-if to each purchase. */
 export async function withWhatIfs(
   trades: PoliticianTradeDoc[],
   amount = 1000,
 ): Promise<TradeRow[]> {
-  const symbols = [
-    ...new Set(trades.filter((t) => t.copyable && t.type === "buy").map((t) => t.symbol!)),
-  ];
+  const symbols = [...new Set(trades.filter((t) => t.copyable && t.symbol).map((t) => t.symbol!))];
   const series: Map<string, AdjustedSeries> = symbols.length
     ? await loadAdjusted(symbols)
     : new Map();
@@ -99,12 +101,13 @@ export async function withWhatIfs(
             amount,
           )
         : null,
+    prices: t.copyable && series.has(t.symbol!) ? tradePrices(series.get(t.symbol!), t) : null,
   }));
 }
 
 /** Trade lines with their what-ifs, ready to hand to a client component. */
 export async function tradeViews(trades: PoliticianTradeDoc[]): Promise<TradeView[]> {
-  return (await withWhatIfs(trades)).map(({ id, trade: t, whatIf }) => ({
+  return (await withWhatIfs(trades)).map(({ id, trade: t, whatIf, prices }) => ({
     id,
     memberKey: t.memberKey,
     memberName: t.memberName,
@@ -131,5 +134,6 @@ export async function tradeViews(trades: PoliticianTradeDoc[]): Promise<TradeVie
       ? { value: whatIf.fromTrade.value, change: whatIf.fromTrade.change }
       : null,
     copyPending: !!whatIf && !whatIf.fromDisclosure,
+    prices,
   }));
 }

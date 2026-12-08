@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { adjustBars } from "./adjust";
-import { simulateCopyTrades, singleTradeWhatIf, type CopyTradeInput } from "./copy-trades";
+import {
+  simulateCopyTrades,
+  singleTradeWhatIf,
+  tradePrices,
+  type CopyTradeInput,
+} from "./copy-trades";
 import type { RawBar } from "./types";
 
 /** Weekday bars from 2026-01-05 (a Monday). Opens and closes follow open(i) / close(i). */
@@ -161,5 +166,63 @@ describe("singleTradeWhatIf", () => {
     expect(w.fromDisclosure!.value).toBeCloseTo((1000 / 16) * 39.5, 8);
     expect(w.fromTrade!.price).toBe(11);
     expect(w.asOf).toBe(up.dates.at(-1));
+  });
+});
+
+describe("tradePrices", () => {
+  // Day i opens at 10 + i and closes at 10.5 + i; 2026-01-05 is day 0 (Monday).
+  const s = series(
+    "ABC",
+    20,
+    (i) => 10 + i,
+    (i) => 10.5 + i,
+  );
+
+  it("prices the trade day, the report day and today, with a rough share count", () => {
+    const p = tradePrices(s, {
+      tradeDate: "2026-01-06", // day 1
+      disclosedDate: "2026-01-13", // day 6
+      amountMin: 1_001,
+      amountMax: 15_000,
+    });
+    expect(p.traded).toEqual({ date: "2026-01-06", close: 11.5, low: 11, high: 11.5 });
+    expect(p.tradedExact).toBe(true);
+    expect(p.reported?.close).toBe(16.5);
+    expect(p.latest?.close).toBe(29.5);
+    expect(p.sinceTrade).toBeCloseTo(29.5 / 11.5 - 1);
+    expect(p.sinceReport).toBeCloseTo(29.5 / 16.5 - 1);
+    expect(p.shares!.low).toBeCloseTo(1_001 / 11.5);
+    expect(p.shares!.high).toBeCloseTo(15_000 / 11.5);
+    expect(p.shares!.mid).toBeCloseTo(8_000.5 / 11.5);
+    expect(p.splitSince).toBe(false);
+  });
+
+  it("uses the Friday before a weekend trade, and nothing for dates outside the prices", () => {
+    const weekend = tradePrices(s, {
+      tradeDate: "2026-01-10", // Saturday -> Friday 2026-01-09, day 4
+      disclosedDate: "2026-01-10",
+      amountMin: 50_001,
+      amountMax: null,
+    });
+    expect(weekend.traded?.date).toBe("2026-01-09");
+    expect(weekend.tradedExact).toBe(false);
+    expect(weekend.shares).toEqual({ low: 50_001 / 14.5, high: null, mid: null });
+    const before = tradePrices(s, {
+      tradeDate: "2025-11-01",
+      disclosedDate: "2025-12-01",
+      amountMin: 1_001,
+      amountMax: 15_000,
+    });
+    expect(before.traded).toBeNull();
+    expect(before.reported).toBeNull();
+    expect(before.latest?.close).toBe(29.5);
+    expect(
+      tradePrices(undefined, {
+        tradeDate: "2026-01-06",
+        disclosedDate: "2026-01-13",
+        amountMin: 1_001,
+        amountMax: 15_000,
+      }).latest,
+    ).toBeNull();
   });
 });

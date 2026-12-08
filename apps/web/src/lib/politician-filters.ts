@@ -3,6 +3,7 @@
  * bookmarked, shared, and undone with the back button. Used on both server and
  * client.
  */
+import type { TradePrices } from "@strategy-lab/engine";
 import type { Chamber, Party, PoliticianTradeType, TradeOwner } from "@strategy-lab/shared";
 
 export type View = "trades" | "people";
@@ -176,6 +177,8 @@ export interface TradeView {
   theirs: { value: number; change: number } | null;
   /** A purchase with prices, but too recent to have filled yet. */
   copyPending: boolean;
+  /** Estimated prices (reports don't give one); null without stored prices. */
+  prices: TradePrices | null;
 }
 
 export const TYPE_LABEL: Record<PoliticianTradeType, string> = {

@@ -29,6 +29,7 @@ import { loadPortfolio } from "@/lib/holdings";
 import { loadAwards } from "@/lib/rsu";
 import { AwardCard } from "@/components/holdings/AwardCard";
 import { notFound } from "next/navigation";
+import { tradeViews } from "@/lib/politicians";
 import { PoliticianTradesCard } from "@/components/politicians/PoliticianTradesCard";
 import { AppShell } from "@/components/AppShell";
 import { AskAiCard } from "@/components/assistant/AskAiCard";
@@ -451,7 +452,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
           </Card>
         )}
 
-        <PoliticianTradesCard symbol={symbol} trades={congress} />
+        <PoliticianTradesCard symbol={symbol} trades={await tradeViews(congress.slice(0, 15))} />
 
         <Alert severity="warning" variant="outlined">
           One stock&apos;s history is a small sample: a few big news days can decide the whole

@@ -6,7 +6,7 @@ import {
   listFollowedPoliticians,
   listPots,
   politicianSymbols,
-  recentlyBoughtSymbols,
+  recentlyTradedSymbols,
   saveFiling,
   saveProfiles,
   setPoliticianStatus,
@@ -259,7 +259,7 @@ export async function refreshPoliticians(
   let symbols = [
     ...new Set([
       ...(await politicianSymbols(db, members)),
-      ...(await recentlyBoughtSymbols(db, since)),
+      ...(await recentlyTradedSymbols(db, since)),
       "SPY",
     ]),
   ];

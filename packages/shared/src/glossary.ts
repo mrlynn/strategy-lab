@@ -622,6 +622,12 @@ export const POLITICIAN_GLOSSARY = {
     short: "Self, spouse, joint or child: whose money the trade was made with.",
     long: "Many of the best-known trades are in a spouse's account, managed by them or an adviser. They still have to be reported.",
   },
+  estimatedPrice: {
+    term: "Estimated price",
+    short:
+      "The stock's closing price on the day they traded. Reports don't say what they paid, so this is an estimate.",
+    long: "Underneath is today's price and the change since. Open a trade to see the day's low-to-high range, the price when the report went public, and a rough share count: the reported dollar range divided by that day's price.",
+  },
 } as const satisfies Record<string, GlossaryEntry>;
 
 export const NEWS_GLOSSARY = {
