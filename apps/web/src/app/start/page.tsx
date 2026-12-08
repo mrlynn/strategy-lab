@@ -67,8 +67,9 @@ export default async function StartHerePage() {
         {progress.finished ? (
           <Alert severity="success">
             You&apos;re all set. From now on the lab opens on{" "}
-            <TextLink href="/today">Today</TextLink>. This page stays under <b>Explore</b> if you
-            want to look at it again.
+            <TextLink href="/today">Today</TextLink>. This page stays in the sidebar under{" "}
+            <b>Help &amp; settings</b>
+            if you want to look at it again.
           </Alert>
         ) : (
           <Alert severity="info" variant="outlined">
@@ -311,8 +312,8 @@ export default async function StartHerePage() {
         </StepCard>
 
         <Typography variant="body2" color="text.secondary">
-          Curious about more? The <b>Explore</b> menu at the top has the backtest lab (where you can
-          write and test your own rules), every past test, and a glossary of every term.
+          Curious about more? The <b>Backtest lab</b> section of the sidebar is where you can write
+          and test your own rules and see every past test, and <b>Glossary</b> explains every term.
         </Typography>
       </Stack>
     </AppShell>
