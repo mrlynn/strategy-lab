@@ -500,6 +500,23 @@ export const RESEARCH_GLOSSARY = {
     short: "A drop of roughly 5 to 20% in a stock that has been rising for a while.",
     long: "Some investors look for pullbacks as a chance to buy something they like at a lower price. The risk: you only know afterwards whether it was a pause in a rise or the start of a long fall.",
   },
+  similarDays: {
+    term: "Days like today",
+    short:
+      "Earlier days when the stock was in a similar spot: about as far from its 200-day average and its 1-year high, after a similar 3 months.",
+    long: "The app scores every past day on those three things, keeps the 25 closest (at least a month apart so one long stretch doesn't count many times), and shows what happened next. It's a small sample from one stock's own history, and the reasons the price was there back then were different. Treat it as 'this has happened before, and here is how it went', never as a forecast.",
+  },
+  rangeOfOutcomes: {
+    term: "Range of outcomes",
+    short:
+      "The spread of results: the middle one, and the ones that 1 in 10 did worse or better than.",
+    long: "If 20 past buys returned between −30% and +60% a year later, the middle (median) might be +8%, with 1 in 10 worse than −18% and 1 in 10 better than +40%. The middle is a typical result; the bad end is what you should be ready to sit through.",
+  },
+  concentration: {
+    term: "Concentration",
+    short: "How much of everything you own rides on one company.",
+    long: "If one stock is 40% of your money, a 50% fall in that stock costs you 20% of everything. Stock awards from an employer count too: unvested shares aren't yours yet, but your future money (and often your job) already depends on that company. Many people keep any single company under 10 to 20% of their total.",
+  },
 } as const satisfies Record<string, GlossaryEntry>;
 
 export const CHART_GLOSSARY = {

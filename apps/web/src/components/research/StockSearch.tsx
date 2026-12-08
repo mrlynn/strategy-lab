@@ -21,14 +21,22 @@ export function StockSearch({
   autoFocus = false,
   placeholder = "Look up a stock: ticker or company name",
   width,
+  onPick,
+  onTextChange,
+  initial = "",
 }: {
   size?: "small" | "medium";
   autoFocus?: boolean;
   placeholder?: string;
   width?: number | string;
+  /** Called with the chosen ticker instead of opening its page. */
+  onPick?: (symbol: string) => void;
+  /** Called on every keystroke, so a form can use what's typed. */
+  onTextChange?: (text: string) => void;
+  initial?: string;
 }) {
   const router = useRouter();
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(initial);
   const [options, setOptions] = useState<SymbolInfo[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -60,8 +68,15 @@ export function StockSearch({
   }, [input]);
 
   const go = (symbol: string) => {
-    setInput("");
+    const sym = symbol.toUpperCase().replace("/", ".");
     setOptions([]);
+    if (onPick) {
+      setInput(sym);
+      onTextChange?.(sym);
+      onPick(sym);
+      return;
+    }
+    setInput("");
     router.push(`/stocks/${encodeURIComponent(symbol.toUpperCase().replace("/", "."))}`);
   };
 
@@ -75,7 +90,10 @@ export function StockSearch({
       filterOptions={(o) => o}
       inputValue={input}
       onInputChange={(_, v, reason) => {
-        if (reason !== "reset") setInput(v);
+        if (reason !== "reset") {
+          setInput(v);
+          onTextChange?.(v);
+        }
       }}
       getOptionLabel={(o) => (typeof o === "string" ? o : `${o.symbol} · ${o.name}`)}
       onChange={(_, v) => {

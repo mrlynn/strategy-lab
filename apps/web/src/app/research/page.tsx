@@ -11,6 +11,7 @@ import { AppShell } from "@/components/AppShell";
 import { PageExplainer } from "@/components/PageExplainer";
 import { Screener, type ScreenerRow } from "@/components/research/Screener";
 import { StockSearch } from "@/components/research/StockSearch";
+import { BuyCheckForm } from "@/components/research/BuyCheckForm";
 import { AutoRefresh } from "@/components/run/AutoRefresh";
 import { Term } from "@/components/Term";
 import { getDb } from "@/lib/db";
@@ -69,6 +70,20 @@ export default async function ResearchPage() {
             <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
               Try a ticker like AAPL or a name like “coca-cola”.
             </Typography>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent>
+            <Typography variant="h2" gutterBottom>
+              Thinking of buying?
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+              Pick a stock and an amount. See where today&apos;s price sits against its own history,
+              what happened after earlier days like today, how it compares with the S&amp;P 500, and
+              how much of your money would ride on it.
+            </Typography>
+            <BuyCheckForm />
           </CardContent>
         </Card>
 

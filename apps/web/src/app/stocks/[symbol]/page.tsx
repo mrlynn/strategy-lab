@@ -12,14 +12,11 @@ import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import Box from "@mui/material/Box";
 import Chip from "@mui/material/Chip";
-import LinearProgress from "@mui/material/LinearProgress";
 import {
   backtestRunsCollection,
-  enqueueJob,
   getMyStock,
   getStockProfile,
   getSymbolInfo,
-  jobsCollection,
   listAlerts,
   listNotes,
   listStrategies,
@@ -41,9 +38,8 @@ import { buildChartData } from "@/lib/chart-data";
 import { TryRuleButton } from "@/components/stocks/TryRuleButton";
 import { AutoRefresh } from "@/components/run/AutoRefresh";
 import { AddToMyStocksButton } from "@/components/research/AddToMyStocksButton";
-import { LookUpAgainButton } from "@/components/research/LookUpAgainButton";
+import { LookUpView, refreshIfStale } from "@/components/research/LookUpView";
 import { KeyFacts, PastYear } from "@/components/research/StockFacts";
-import { StockSearch } from "@/components/research/StockSearch";
 import { Term } from "@/components/Term";
 import { getDb } from "@/lib/db";
 import { COMPARE_FUNDS, alignCloses, loadAdjusted, round2 } from "@/lib/prices";
@@ -104,78 +100,6 @@ function holdingStats(dates: string[], adj: number[], raw: number[], avg: (numbe
   return stats;
 }
 
-const todayUtc = () => new Date().toISOString().slice(0, 10);
-const daysBetween = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 86_400_000;
-
-/** Shown while the worker fetches a ticker nobody has looked at before. */
-async function LookUpView({ symbol }: { symbol: string }) {
-  const db = getDb();
-  const [profile, job] = await Promise.all([
-    getStockProfile(db, symbol),
-    jobsCollection(db).findOne(
-      { type: "look-up-stock", "payload.symbol": symbol },
-      { sort: { createdAt: -1 } },
-    ),
-  ]);
-  if (!job && !profile?.notFound)
-    await enqueueJob(
-      db,
-      "look-up-stock",
-      { symbol },
-      { dedupeKey: `look-up:${symbol}:${todayUtc()}`, maxAttempts: 1 },
-    );
-  const working =
-    !profile?.notFound && (!job || job.status === "queued" || job.status === "running");
-  return (
-    <AppShell>
-      <AutoRefresh active={working} />
-      <Stack spacing={3} sx={{ maxWidth: 720 }}>
-        <Typography variant="h1">{symbol}</Typography>
-        {profile?.notFound ? (
-          <>
-            <Alert severity="warning">
-              Couldn&apos;t find {symbol}. {profile.error}
-            </Alert>
-            <StockSearch autoFocus />
-          </>
-        ) : working ? (
-          <Card>
-            <CardContent>
-              <Typography variant="h2" gutterBottom>
-                Getting {symbol}&apos;s prices
-              </Typography>
-              <Typography color="text.secondary" sx={{ mb: 2 }}>
-                The first look at a stock downloads its daily prices back to 2016. It usually takes
-                under a minute; this page fills in by itself.
-                {job?.status === "queued" && " Waiting for the worker (is npm run dev running?)."}
-              </Typography>
-              <LinearProgress
-                variant={job?.progress ? "determinate" : "indeterminate"}
-                value={job?.progress?.percent ?? 0}
-              />
-              {job?.progress?.message && (
-                <Typography variant="caption" color="text.secondary">
-                  {job.progress.message}
-                </Typography>
-              )}
-            </CardContent>
-          </Card>
-        ) : (
-          <>
-            <Alert severity="error">
-              Couldn&apos;t get {symbol}&apos;s prices.{" "}
-              {job?.error ?? profile?.error ?? "Alpaca returned no daily prices for it."}
-            </Alert>
-            <Box>
-              <LookUpAgainButton symbol={symbol} />
-            </Box>
-          </>
-        )}
-      </Stack>
-    </AppShell>
-  );
-}
-
 export default async function StockPage({ params }: { params: Promise<{ symbol: string }> }) {
   const raw = decodeURIComponent((await params).symbol);
   const parsed = parseTickers(raw).symbols;
@@ -224,14 +148,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
   if (!series) return <LookUpView symbol={symbol} />;
 
   // Tickers outside the evening refresh get topped up when someone looks at them.
-  const onList = stock?.status === "ready";
-  if (!onList && daysBetween(series.dates.at(-1)!, todayUtc()) > 4)
-    await enqueueJob(
-      db,
-      "look-up-stock",
-      { symbol },
-      { dedupeKey: `look-up:${symbol}:${todayUtc()}`, maxAttempts: 1 },
-    );
+  await refreshIfStale(symbol, series.dates.at(-1)!, stock?.status === "ready");
 
   const member = sp500Member(symbol);
   const name = stock?.name ?? profile?.name ?? dirInfo?.name ?? member?.name;
@@ -270,7 +187,15 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
               {member && <Chip size="small" variant="outlined" label={member.sector} />}
             </Stack>
           </Box>
-          <AddToMyStocksButton symbol={symbol} onList={Boolean(stock)} />
+          <Stack direction="row" sx={{ gap: 1, alignItems: "center" }}>
+            <LinkButton
+              variant="outlined"
+              href={`/research/check?symbol=${encodeURIComponent(symbol)}`}
+            >
+              Thinking of buying?
+            </LinkButton>
+            <AddToMyStocksButton symbol={symbol} onList={Boolean(stock)} />
+          </Stack>
         </Stack>
 
         {!stock && (
