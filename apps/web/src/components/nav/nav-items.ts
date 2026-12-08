@@ -6,6 +6,7 @@
 export type NavIcon =
   | "start"
   | "today"
+  | "news"
   | "pots"
   | "watchlist"
   | "holdings"
@@ -46,6 +47,12 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Today",
         icon: "today",
         hint: "What the rules you follow say after the latest close",
+      },
+      {
+        href: "/news",
+        label: "News",
+        icon: "news",
+        hint: "News and filings for your stocks, read by your local AI",
       },
       {
         href: "/pots",

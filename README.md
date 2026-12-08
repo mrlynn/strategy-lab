@@ -160,6 +160,16 @@ How it stays honest:
 - The prompt forbids predictions and buy/sell calls. Any number in an answer that isn't in the facts (or the question) gets a warning under the answer.
 - "Test a hunch" asks the model to write the idea in a small rule vocabulary (`IdeaCondition` in `shared/assistant.ts`, constrained by a JSON Schema). The app compiles it into the real rule format (`engine/ideas.ts`) with its own costs, sizing and benchmark, shows the exact rules and the model's guesses, and only then runs a normal backtest with the in-sample / out-of-sample split.
 
+## News
+
+The News page and each stock's News section collect, for free:
+
+- **Articles and press releases** from Alpaca's news API (same keys as prices).
+- **SEC filings** from EDGAR: 8-K event reports, quarterly and yearly reports, share sales, big-holder reports, planned insider sales (Form 144) and insider trades (Form 4, read line by line). The SEC requires a contact email in every request: set `SEC_CONTACT_EMAIL` in `.env.local`. Without it, filings are skipped.
+- **Optional:** a free `FINNHUB_API_KEY` adds about a year of headlines from more outlets.
+
+The worker fetches news every evening (after prices) for My stocks, what you own, stock awards, price alerts, the ticker strip and recent buys by politicians you follow. Opening a stock's page fetches its news once a day, including the weeks before each politician's trade. The local model (same Ollama settings as Ask AI) then reads each item: a plain summary, whether it leans good or bad for the stock, how big and how long, how sure it is and the case against. A per-stock roll-up adds "what a buyer would be betting on" and "what a seller would worry about". It never says to buy or sell, numbers it writes that aren't in the source are flagged, and roll-up claims cite the items they rest on.
+
 ## Politicians' trades
 
 Sidebar → Research → **Politicians' trades** (`/politicians`) lists the stock trades members of Congress report under the STOCK Act, from the two free, official sources:

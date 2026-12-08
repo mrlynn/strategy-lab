@@ -17,3 +17,4 @@ export * from "./rsu";
 export * from "./politicians";
 export * from "./ticker";
 export * from "./politician-search";
+export * from "./news";

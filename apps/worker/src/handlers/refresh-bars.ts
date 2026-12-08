@@ -38,6 +38,13 @@ export const refreshBars: JobHandler<"refresh-bars"> = async (job, ctx) => {
       {},
       { dedupeKey: `refresh-politicians:${job.payload.tradingDate}`, maxAttempts: 2 },
     );
+    // News and filings for everything you follow, read by the local AI.
+    await enqueueJob(
+      ctx.db,
+      "refresh-news",
+      {},
+      { dedupeKey: `refresh-news:${job.payload.tradingDate}`, maxAttempts: 2 },
+    );
     await enqueueJob(
       ctx.db,
       "refresh-symbols",

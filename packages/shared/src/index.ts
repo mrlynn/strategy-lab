@@ -12,3 +12,4 @@ export * from "./holdings";
 export * from "./rsu";
 export * from "./politicians";
 export * from "./ticker";
+export * from "./news";

@@ -9,6 +9,10 @@ const workerEnvSchema = z.object({
   /** Accepted as another name for ALPACA_API_SECRET_KEY. */
   ALPACA_API_SECRET: z.string().optional(),
   TIINGO_API_TOKEN: z.string().optional(),
+  /** The SEC asks every program to name a contact email in its requests. */
+  SEC_CONTACT_EMAIL: z.string().optional(),
+  /** Optional free key for more headlines (https://finnhub.io). */
+  FINNHUB_API_KEY: z.string().optional(),
   DATA_UNIVERSE: z.string().optional(),
   DATA_START: z
     .string()
@@ -23,6 +27,9 @@ export interface WorkerEnv {
   pollMs: number;
   alpaca?: { keyId: string; secretKey: string };
   tiingoToken?: string;
+  /** User-Agent for SEC requests; missing until SEC_CONTACT_EMAIL is set. */
+  secUserAgent?: string;
+  finnhubKey?: string;
   /** Symbols the nightly refresh keeps up to date. */
   universe: string[];
   dataStart: string;
@@ -47,6 +54,10 @@ export function getWorkerEnv(source: NodeJS.ProcessEnv = process.env, needDb = t
     pollMs: env.WORKER_POLL_MS,
     ...(keyId && secretKey ? { alpaca: { keyId, secretKey } } : {}),
     ...(env.TIINGO_API_TOKEN ? { tiingoToken: env.TIINGO_API_TOKEN } : {}),
+    ...(env.SEC_CONTACT_EMAIL?.includes("@")
+      ? { secUserAgent: `StrategyLab ${env.SEC_CONTACT_EMAIL.trim()}` }
+      : {}),
+    ...(env.FINNHUB_API_KEY ? { finnhubKey: env.FINNHUB_API_KEY.trim() } : {}),
     universe,
     dataStart: env.DATA_START,
   };

@@ -4,3 +4,4 @@ dist
 package-lock.json
 packages/shared/src/sp500.ts
 apps/worker/src/politicians/fixtures
+apps/worker/src/news/fixtures
