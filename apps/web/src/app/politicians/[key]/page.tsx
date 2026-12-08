@@ -9,6 +9,7 @@ import {
   getPolitician,
   jobsCollection,
   listPoliticianFilings,
+  profileFor,
   searchPoliticianTrades,
   type TradeSort,
 } from "@strategy-lab/db";
@@ -58,7 +59,7 @@ export default async function PoliticianPage({
   const years = SINCE[sinceKey]!.years;
   const since = years ? `${Number(today.slice(0, 4)) - years}${today.slice(4)}` : "2000-01-01";
 
-  const [found, filings, job, test] = await Promise.all([
+  const [found, filings, job, test, profile] = await Promise.all([
     searchPoliticianTrades(db, {
       memberKeys: [key],
       ...(f.q ? { q: f.q } : {}),
@@ -75,7 +76,9 @@ export default async function PoliticianPage({
       status: { $in: ["queued", "running"] },
     }),
     copyTest([key], { since, perBuy: 1000, includeFamily }),
+    profileFor(db, key),
   ]);
+  const photoCredit = profile?.photo?.attribution;
   const trades = { ...found, rows: await tradeViews(found.rows) };
   const unreadable = filings.filter((f) => f.status !== "parsed");
   const r = test?.disclosed;
@@ -112,7 +115,12 @@ export default async function PoliticianPage({
             <TextLink href="/politicians">‹ What politicians trade</TextLink>
           </Typography>
           <Stack direction="row" sx={{ alignItems: "center", gap: 2, flexWrap: "wrap" }}>
-            <PersonAvatar name={person.memberName} party={person.party} size={64} />
+            <PersonAvatar
+              name={person.memberName}
+              party={person.party}
+              photoId={person.photoId}
+              size={88}
+            />
             <Box sx={{ flexGrow: 1, minWidth: 0 }}>
               <Typography variant="h1">{person.memberName}</Typography>
               <Stack direction="row" sx={{ gap: 1, alignItems: "center", flexWrap: "wrap" }}>
@@ -122,6 +130,16 @@ export default async function PoliticianPage({
                   {CHAMBER_LABEL[person.chamber]} {placeLabel(person.chamber, person.state)}
                 </Typography>
               </Stack>
+              {person.photoId && photoCredit && (
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  component="div"
+                  sx={{ mt: 0.5 }}
+                >
+                  Photo: {photoCredit}
+                </Typography>
+              )}
             </Box>
             {person.followed ? (
               <ActionButton

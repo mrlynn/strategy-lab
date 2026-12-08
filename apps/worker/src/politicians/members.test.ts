@@ -69,4 +69,36 @@ describe("matchMembers", () => {
       ["senate-kelly-mark", "D", "AZ"],
     ]);
   });
+
+  it("looks up people who have left Congress in the former-members list, recent ones only", () => {
+    const former = [
+      {
+        id: { bioguide: "G000001" },
+        name: { first: "Someone", last: "Gone" },
+        terms: [
+          { type: "sen", state: "OH", party: "Republican", start: "2019-01-03", end: "2025-01-03" },
+        ],
+      },
+      // A namesake who served long ago is ignored.
+      {
+        id: { bioguide: "G000002" },
+        name: { first: "Samuel", last: "Gone" },
+        terms: [
+          { type: "sen", state: "VA", party: "Whig", start: "1841-03-04", end: "1847-03-03" },
+        ],
+      },
+    ] as const;
+    const m = matchMembers(
+      [
+        { memberKey: "senate-paul-rand", chamber: "senate", memberName: "Rand Paul" },
+        { memberKey: "senate-gone-someone", chamber: "senate", memberName: "Someone Gone" },
+      ],
+      list,
+      former as never,
+    );
+    expect(m.map((x) => [x.memberKey, x.bioguide, x.state])).toEqual([
+      ["senate-paul-rand", "P000603", "KY"],
+      ["senate-gone-someone", "G000001", "OH"],
+    ]);
+  });
 });

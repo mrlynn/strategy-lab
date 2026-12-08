@@ -1,6 +1,7 @@
 import type { Db, Filter, Sort } from "mongodb";
 import type { Chamber, Party, PoliticianTradeType } from "@strategy-lab/shared";
 import { COLLECTIONS } from "./collections";
+import type { PhotoInfo } from "./politician-photos";
 import {
   escapeRegex,
   politicianFilingsCollection,
@@ -19,20 +20,26 @@ export interface PoliticianProfileDoc {
   chamber: Chamber;
   state: string;
   district?: number;
+  /** Set once the worker has stored this person's official portrait. */
+  photo?: PhotoInfo;
   updatedAt: Date;
 }
 
 /**
- * What a profile adds to each trade line: party, official name, and for
- * senators the state (their reports don't say; House reports give the seat).
+ * What a profile adds to each trade line: party, official name, the photo id
+ * once a portrait is stored, and for senators the state (their reports don't
+ * say; House reports give the seat).
  */
 export function profileFields(
-  p: Pick<PoliticianProfileDoc, "party" | "officialName" | "chamber" | "state">,
-): { party: Party; memberName: string; state?: string } {
+  p: Pick<PoliticianProfileDoc, "party" | "officialName" | "chamber" | "state" | "bioguide"> & {
+    photo?: PhotoInfo | undefined;
+  },
+): { party: Party; memberName: string; state?: string; photoId?: string } {
   return {
     party: p.party,
     memberName: p.officialName,
     ...(p.chamber === "senate" && p.state ? { state: p.state } : {}),
+    ...(p.photo ? { photoId: p.bioguide } : {}),
   };
 }
 
@@ -202,6 +209,8 @@ export interface PoliticianSuggestions {
     chamber: Chamber;
     party?: Party;
     state?: string;
+    /** Bioguide ID when a photo is stored: /api/politicians/photo/{photoId}. */
+    photoId?: string;
     trades: number;
   }[];
   stocks: { symbol: string; assetName: string; trades: number; people: number }[];
@@ -229,6 +238,7 @@ export async function politicianSuggestions(
             chamber: { $first: "$chamber" },
             party: { $first: "$party" },
             state: { $first: "$state" },
+            photoId: { $max: "$photoId" },
             trades: { $sum: 1 },
           },
         },
@@ -253,7 +263,11 @@ export async function politicianSuggestions(
       .toArray(),
   ]);
   return {
-    people: people.map(({ _id, ...p }) => ({ ...p, memberKey: _id })),
+    people: people.map(({ _id, photoId, ...p }) => ({
+      ...p,
+      ...(photoId ? { photoId } : {}),
+      memberKey: _id,
+    })),
     stocks: stocks.map((s) => ({
       symbol: s._id,
       assetName: s.assetName,

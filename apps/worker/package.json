@@ -10,7 +10,8 @@
     "data:backfill": "tsx scripts/backfill.ts",
     "data:check": "tsx scripts/check-data.ts",
     "data:sp500": "tsx scripts/update-sp500.ts",
-    "backtest": "tsx scripts/backtest.ts"
+    "backtest": "tsx scripts/backtest.ts",
+    "data:photos": "tsx scripts/politician-photos.ts"
   },
   "dependencies": {
     "@strategy-lab/db": "^0.0.0",

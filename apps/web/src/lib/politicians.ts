@@ -114,6 +114,7 @@ export async function tradeViews(trades: PoliticianTradeDoc[]): Promise<TradeVie
     chamber: t.chamber,
     ...(t.state ? { state: t.state } : {}),
     ...(t.party ? { party: t.party } : {}),
+    ...(t.photoId ? { photoId: t.photoId } : {}),
     ...(t.symbol ? { symbol: t.symbol } : {}),
     copyable: t.copyable,
     assetName: t.assetName,

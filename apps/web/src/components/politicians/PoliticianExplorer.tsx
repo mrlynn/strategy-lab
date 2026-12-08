@@ -381,7 +381,7 @@ function PeopleTable({ rows, sortHeader }: { rows: PoliticianSummary[]; sortHead
           <TableRow key={p.memberKey} hover>
             <TableCell>
               <Stack direction="row" sx={{ gap: 1.25, alignItems: "center" }}>
-                <PersonAvatar name={p.memberName} party={p.party} />
+                <PersonAvatar name={p.memberName} party={p.party} photoId={p.photoId} size={36} />
                 <Box sx={{ minWidth: 0 }}>
                   <TextLink href={`/politicians/${p.memberKey}`} sx={{ fontWeight: 600 }}>
                     {p.memberName}

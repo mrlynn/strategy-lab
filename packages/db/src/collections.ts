@@ -44,6 +44,7 @@ export const COLLECTIONS = {
   politicianTrades: "politician_trades",
   followedPoliticians: "followed_politicians",
   politicianProfiles: "politician_profiles",
+  politicianPhotos: "politician_photos",
   newsItems: "news_items",
   newsRollups: "news_rollups",
   newsSymbols: "news_symbols",

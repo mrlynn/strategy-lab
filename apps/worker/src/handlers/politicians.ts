@@ -15,6 +15,7 @@ export const refreshPoliticiansHandler: JobHandler<"refresh-politicians"> = asyn
     ...(job.payload.reparse ? { reparse: true } : {}),
     ...(job.payload.memberKeys ? { memberKeys: job.payload.memberKeys } : {}),
     ...(env.alpaca ? { alpaca: new AlpacaClient(env.alpaca) } : {}),
+    ...(env.congressGovKey ? { congressGovKey: env.congressGovKey } : {}),
     dataStart: env.dataStart,
     tradingDate,
     signal: ctx.signal,

@@ -122,7 +122,12 @@ export function TradesTable({
                 {mode !== "person" && (
                   <TableCell>
                     <Stack direction="row" sx={{ gap: 1.25, alignItems: "center" }}>
-                      <PersonAvatar name={t.memberName} party={t.party} size={28} />
+                      <PersonAvatar
+                        name={t.memberName}
+                        party={t.party}
+                        photoId={t.photoId}
+                        size={28}
+                      />
                       <Box sx={{ minWidth: 0 }}>
                         <TextLink
                           href={`/politicians/${t.memberKey}`}

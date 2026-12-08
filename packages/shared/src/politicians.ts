@@ -28,8 +28,10 @@ export interface PoliticianTrade {
   memberName: string;
   /** Two-letter state, plus district for the House, e.g. "CA11". */
   state?: string;
-  /** Filled in from the current-members list; missing for people who have left Congress. */
+  /** Filled in from the members list; missing for people we couldn't match. */
   party?: Party;
+  /** Bioguide ID, set once the person's official photo is stored locally. */
+  photoId?: string;
   /** The report this line came from. */
   filingId: string;
   /** Ticker as written in the report, upper case. Missing for bonds, funds without one, etc. */
@@ -84,6 +86,8 @@ export interface PoliticianSummary {
   chamber: Chamber;
   state?: string;
   party?: Party;
+  /** Bioguide ID when a photo is stored: /api/politicians/photo/{photoId}. */
+  photoId?: string;
   trades: number;
   buys: number;
   sells: number;

@@ -103,6 +103,8 @@ export async function saveFiling(
       officialName: string;
       chamber: Chamber;
       state: string;
+      bioguide: string;
+      photo?: unknown;
     }>(COLLECTIONS.politicianProfiles)
     .findOne({ _id: filing.memberKey });
   // Senate reports don't give the state; House reports give the seat, so keep that.
@@ -112,6 +114,7 @@ export async function saveFiling(
         party: profile.party,
         memberName: profile.officialName,
         ...(senatorState ? { state: senatorState } : {}),
+        ...(profile.photo ? { photoId: profile.bioguide } : {}),
       }
     : {};
   if (profile)
@@ -213,6 +216,7 @@ export async function listPoliticians(
       chamber: Chamber;
       state?: string;
       party?: Party;
+      photoId?: string;
       trades: number;
       buys: number;
       sells: number;
@@ -229,6 +233,7 @@ export async function listPoliticians(
           chamber: { $first: "$chamber" },
           state: { $first: "$state" },
           party: { $first: "$party" },
+          photoId: { $max: "$photoId" },
           trades: { $sum: 1 },
           buys: { $sum: { $cond: [{ $eq: ["$type", "buy"] }, 1, 0] } },
           sells: { $sum: { $cond: [{ $in: ["$type", ["sell", "partial-sell"]] }, 1, 0] } },
@@ -249,6 +254,7 @@ export async function listPoliticians(
       chamber: r.chamber,
       ...(r.state ? { state: r.state } : {}),
       ...(r.party ? { party: r.party } : {}),
+      ...(r.photoId ? { photoId: r.photoId } : {}),
       trades: r.trades,
       buys: r.buys,
       sells: r.sells,
