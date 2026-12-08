@@ -1,0 +1,101 @@
+"use client";
+
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Card from "@mui/material/Card";
+import CardContent from "@mui/material/CardContent";
+import Stack from "@mui/material/Stack";
+import Tab from "@mui/material/Tab";
+import Tabs from "@mui/material/Tabs";
+import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
+import { useState } from "react";
+import { AssistantChat } from "./AssistantChat";
+import { HunchTester } from "./HunchTester";
+
+export const STOCK_QUESTIONS = (s: string) => [
+  `What's the trend for ${s} right now, in plain English?`,
+  `How risky is ${s} compared with the S&P 500?`,
+  `Is anything unusual happening with ${s}?`,
+  `What happened in the past after setups like today's?`,
+];
+
+const OVERVIEW_QUESTIONS = [
+  "Which of my stocks are in uptrends and which in downtrends?",
+  "Which of my stocks swing the most, and what does that mean?",
+  "Are any of my stocks showing a setup right now? How did that setup go before?",
+  "How are my stocks doing compared with the S&P 500 this year?",
+];
+
+/** The /assistant page: all my stocks, one stock, or testing a hunch. */
+export function AssistantWorkspace({ mySymbols }: { mySymbols: string[] }) {
+  const [tab, setTab] = useState(0);
+  const [ticker, setTicker] = useState(mySymbols[0] ?? "SPY");
+  const [symbol, setSymbol] = useState(mySymbols[0] ?? "SPY");
+  return (
+    <Card>
+      <Tabs
+        value={tab}
+        onChange={(_, v: number) => setTab(v)}
+        sx={{ px: 2, borderBottom: 1, borderColor: "divider" }}
+      >
+        <Tab label="My stocks" />
+        <Tab label="One stock" />
+        <Tab label="Test a hunch" />
+      </Tabs>
+      <CardContent>
+        {tab === 0 && (
+          <Stack spacing={2}>
+            <Typography variant="body2" color="text.secondary">
+              Questions about all the stocks on your list (and any with a price alert) at once:
+              trends, risk, and which ones show a common chart setup today.
+            </Typography>
+            <AssistantChat context={{ kind: "overview" }} suggestions={OVERVIEW_QUESTIONS} />
+          </Stack>
+        )}
+        {tab === 1 && (
+          <Stack spacing={2}>
+            <Stack
+              direction="row"
+              spacing={1}
+              component="form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const t = ticker.trim().toUpperCase();
+                if (/^[A-Z][A-Z.]{0,5}$/.test(t)) setSymbol(t);
+              }}
+            >
+              <TextField
+                size="small"
+                label="Ticker"
+                value={ticker}
+                onChange={(e) => setTicker(e.target.value)}
+                sx={{ width: 140 }}
+              />
+              <Button type="submit" variant="outlined">
+                Switch
+              </Button>
+              <Box sx={{ flexGrow: 1 }} />
+            </Stack>
+            <AssistantChat
+              key={symbol}
+              context={{ kind: "stock", symbol }}
+              suggestions={STOCK_QUESTIONS(symbol)}
+              placeholder={`Ask about ${symbol}`}
+            />
+          </Stack>
+        )}
+        {tab === 2 && (
+          <Stack spacing={2}>
+            <Typography variant="body2" color="text.secondary">
+              Describe a buying or selling idea in your own words. The assistant writes it as exact
+              rules, you check them, and the backtester shows what those rules would have done on
+              years of past prices, compared with just holding.
+            </Typography>
+            <HunchTester />
+          </Stack>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
