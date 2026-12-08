@@ -19,6 +19,7 @@ import {
   setSkippedFollow,
   startStarterPot,
 } from "./actions";
+import { PageHeader } from "@/components/PageHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -37,14 +38,10 @@ export default async function StartHerePage() {
   return (
     <AppShell>
       <Stack spacing={3} sx={{ maxWidth: 820, mx: "auto" }}>
-        <Box>
-          <Typography variant="h1">Start here</Typography>
-          <Typography color="text.secondary" sx={{ mt: 1 }}>
-            You don&apos;t need to know anything about trading to use this. Four short steps, about
-            20 minutes once. After that the lab needs a couple of minutes a day or a week, and it
-            does the watching for you.
-          </Typography>
-        </Box>
+        <PageHeader
+          title="Start here"
+          subtitle="You don't need to know anything about trading to use this. Four short steps, about 20 minutes once. After that the lab needs a couple of minutes a day or a week, and it does the watching for you."
+        />
 
         <Box>
           <Stack direction="row" sx={{ justifyContent: "space-between", mb: 0.5 }}>

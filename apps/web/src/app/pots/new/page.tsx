@@ -1,5 +1,4 @@
 import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
 import { listStrategies, readyMyStockSymbols } from "@strategy-lab/db";
 import { AGGRESSIVE_EXAMPLES } from "@strategy-lab/engine";
 import { AppShell } from "@/components/AppShell";
@@ -7,6 +6,7 @@ import { NewPotForm } from "@/components/pots/NewPotForm";
 import { Term } from "@/components/Term";
 import { getDb } from "@/lib/db";
 import { latestRunsByStrategy, recordLine } from "@/lib/records";
+import { PageHeader } from "@/components/PageHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -22,14 +22,20 @@ export default async function NewPotPage() {
   return (
     <AppShell>
       <Stack spacing={3}>
-        <Typography variant="h1">Start a play-money pot</Typography>
-        <Typography color="text.secondary">
-          A <Term k="playMoneyPot">play-money pot</Term> is{" "}
-          <Term k="paperTrading">paper trading</Term>: a pretend amount that follows the strategies
-          you pick, using only prices from after today. Each evening the rules decide, and their
-          orders fill at the next open with costs, just like a backtest. Your real long-term
-          holdings aren&apos;t touched, and nothing is ever bought or sold for real.
-        </Typography>
+        <PageHeader
+          eyebrow="Play money"
+          title="Start a play-money pot"
+          subtitle={
+            <>
+              A <Term k="playMoneyPot">play-money pot</Term> is{" "}
+              <Term k="paperTrading">paper trading</Term>: a pretend amount that follows the
+              strategies you pick, using only prices from after today. Each evening the rules
+              decide, and their orders fill at the next open with costs, just like a backtest. Your
+              real long-term holdings aren&apos;t touched, and nothing is ever bought or sold for
+              real.
+            </>
+          }
+        />
         <NewPotForm
           examples={AGGRESSIVE_EXAMPLES.map((e) => {
             const s = byName.get(e.name);

@@ -1,5 +1,4 @@
 import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
 import { listStrategies } from "@strategy-lab/db";
 import { LEARNING_EXAMPLES, STOCK_RULES } from "@strategy-lab/engine";
 import { AppShell } from "@/components/AppShell";
@@ -8,6 +7,7 @@ import { BLANK_SPEC } from "@/components/editor/spec-helpers";
 import { loadCoverage } from "@/lib/coverage";
 import { getDb } from "@/lib/db";
 import { loadMyStockOptions } from "@/lib/my-stocks";
+import { PageHeader } from "@/components/PageHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -42,13 +42,15 @@ export default async function NewStrategyPage({
   return (
     <AppShell>
       <Stack spacing={3}>
-        <Typography variant="h1">{ex ? `Example: ${ex.name}` : "New strategy"}</Typography>
-        {!ex && (
-          <Typography color="text.secondary">
-            This starts as a simple trend filter: own SPY while its price is above its 200-day
-            average. Change any part of it.
-          </Typography>
-        )}
+        <PageHeader
+          eyebrow={ex ? "Example strategy" : undefined}
+          title={ex ? ex.name : "New strategy"}
+          subtitle={
+            ex
+              ? undefined
+              : "This starts as a simple trend filter: own SPY while its price is above its 200-day average. Change any part of it."
+          }
+        />
         <StrategyEditor
           name={name}
           description={ex?.tagline ?? ""}

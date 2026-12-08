@@ -38,7 +38,7 @@ export function StockExplorer({ data }: { data: ExplorerData }) {
   return (
     <Card>
       <CardContent>
-        <Typography variant="h2" gutterBottom>
+        <Typography variant="h2" data-jump-label="vs the market" gutterBottom>
           Compared with the market
         </Typography>
         <Stack direction="row" sx={{ alignItems: "center", gap: 2, flexWrap: "wrap", mb: 1 }}>

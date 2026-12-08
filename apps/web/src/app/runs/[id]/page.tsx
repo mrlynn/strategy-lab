@@ -33,6 +33,8 @@ import { getDb } from "@/lib/db";
 import { day, pct } from "@/lib/format";
 import { toTradeItem } from "@/lib/views";
 import { followStrategyVersion } from "@/app/today/actions";
+import { PageHeader } from "@/components/PageHeader";
+import { JumpBar } from "@/components/JumpBar";
 
 export const dynamic = "force-dynamic";
 
@@ -101,52 +103,47 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
   return (
     <AppShell>
       <Stack spacing={3}>
-        <Stack
-          direction={{ xs: "column", sm: "row" }}
-          spacing={2}
-          sx={{ alignItems: { sm: "flex-start" } }}
-        >
-          <Box sx={{ flexGrow: 1 }}>
-            <Typography variant="overline" color="text.secondary">
+        <PageHeader
+          eyebrow={
+            <>
               <Term k="backtest">Backtest</Term> result
-            </Typography>
-            <Typography variant="h1">
-              {strategy?.name ?? "Deleted strategy"}{" "}
-              <Chip
-                size="small"
-                label={`version ${run.strategyVersion}`}
-                sx={{ verticalAlign: "middle" }}
-              />
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+            </>
+          }
+          title={strategy?.name ?? "Deleted strategy"}
+          subtitle={
+            <>
               {day(run.range.start)} to {day(run.range.end)}. Training period until{" "}
               {day(run.split.outOfSampleStart)}, test period after. Prices as stored on{" "}
               {day(run.snapshotAsOf)}. Run {day(run.createdAt.toISOString())}.
-            </Typography>
-          </Box>
-          <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
-            {version &&
-              (followed ? (
-                <LinkButton variant="outlined" href="/today">
-                  Followed on Today
+            </>
+          }
+          meta={<Chip size="small" label={`Version ${run.strategyVersion}`} />}
+          actions={
+            <>
+              {version &&
+                (followed ? (
+                  <LinkButton variant="outlined" href="/today">
+                    Followed on Today
+                  </LinkButton>
+                ) : (
+                  <ActionButton
+                    variant="contained"
+                    action={followStrategyVersion.bind(null, run.strategyVersionId.toHexString())}
+                    pendingLabel="Adding…"
+                    doneLabel="Followed on Today"
+                  >
+                    Follow on Today page
+                  </ActionButton>
+                ))}
+              {strategy && (
+                <LinkButton variant="outlined" href={`/strategies/${strategy._id.toHexString()}`}>
+                  Edit rules and rerun
                 </LinkButton>
-              ) : (
-                <ActionButton
-                  variant="contained"
-                  action={followStrategyVersion.bind(null, run.strategyVersionId.toHexString())}
-                  pendingLabel="Adding…"
-                  doneLabel="Followed on Today"
-                >
-                  Follow on Today page
-                </ActionButton>
-              ))}
-            {strategy && (
-              <LinkButton variant="outlined" href={`/strategies/${strategy._id.toHexString()}`}>
-                Edit rules and rerun
-              </LinkButton>
-            )}
-          </Stack>
-        </Stack>
+              )}
+            </>
+          }
+        />
+        <JumpBar />
 
         {run.verdict && <VerdictBanner verdict={run.verdict} />}
 

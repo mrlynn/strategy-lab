@@ -17,6 +17,7 @@ import { Term } from "@/components/Term";
 import { getDb } from "@/lib/db";
 import { day } from "@/lib/format";
 import { setUpScreener } from "./actions";
+import { PageHeader } from "@/components/PageHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -47,12 +48,10 @@ export default async function ResearchPage() {
     <AppShell>
       <AutoRefresh active={running && !ready} ms={3000} />
       <Stack spacing={3}>
-        <div>
-          <Typography variant="h1">Research</Typography>
-          <Typography color="text.secondary">
-            Look up any US stock or fund, or browse the S&amp;P 500 with simple filters.
-          </Typography>
-        </div>
+        <PageHeader
+          title="Research"
+          subtitle="Look up any US stock or fund, or browse the S&P 500 with simple filters."
+        />
 
         <PageExplainer>
           Look up a stock to see its prices next to the <Term k="sp500">S&amp;P 500</Term>, a few
@@ -66,7 +65,7 @@ export default async function ResearchPage() {
             <Typography variant="h2" gutterBottom>
               Look up a stock
             </Typography>
-            <StockSearch autoFocus />
+            <StockSearch autoFocus size="medium" />
             <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
               Try a ticker like AAPL or a name like “coca-cola”.
             </Typography>

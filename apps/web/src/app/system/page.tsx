@@ -14,6 +14,7 @@ import { getDb } from "@/lib/db";
 import { toJobView } from "@/lib/jobs";
 import { MONO_FONT } from "@/fonts";
 import { JobMonitor } from "./JobMonitor";
+import { PageHeader } from "@/components/PageHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +52,10 @@ export default async function SystemPage() {
   return (
     <AppShell>
       <Stack spacing={3}>
-        <Typography variant="h1">System</Typography>
+        <PageHeader
+          title="System"
+          subtitle="The database, downloaded prices and background jobs, for when something looks stuck."
+        />
         {error && <Alert severity="error">Database unreachable: {error}</Alert>}
         {status && (
           <>

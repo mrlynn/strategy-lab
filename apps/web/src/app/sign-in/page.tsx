@@ -6,6 +6,7 @@ import CardContent from "@mui/material/CardContent";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { signIn } from "@/auth";
+import { AppMark } from "@/components/nav/AppMark";
 
 const ERRORS: Record<string, string> = {
   AccessDenied: "That GitHub account isn't allowed to use this app.",
@@ -32,15 +33,21 @@ export default async function SignInPage({
   const redirectTo = sameOriginPath(callbackUrl);
   return (
     <Box sx={{ minHeight: "100vh", display: "grid", placeItems: "center", p: 2 }}>
-      <Card sx={{ width: "100%", maxWidth: 400 }}>
-        <CardContent>
-          <Stack spacing={2}>
-            <Typography variant="h1">Strategy Lab</Typography>
-            <Typography color="text.secondary">Sign in to continue.</Typography>
+      <Card sx={{ width: "100%", maxWidth: 380 }}>
+        <CardContent sx={{ p: 4, "&:last-child": { pb: 4 } }}>
+          <Stack spacing={2.5} sx={{ alignItems: "center", textAlign: "center" }}>
+            <AppMark size={64} />
+            <div>
+              <Typography variant="h1">Strategy Lab</Typography>
+              <Typography color="text.secondary">
+                Test trading ideas with pretend money before risking real money.
+              </Typography>
+            </div>
             {error && (
               <Alert severity="error">{ERRORS[error] ?? "Sign-in failed. Try again."}</Alert>
             )}
             <form
+              style={{ width: "100%" }}
               action={async () => {
                 "use server";
                 await signIn("github", { redirectTo });

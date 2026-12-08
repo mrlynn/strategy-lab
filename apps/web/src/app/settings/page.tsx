@@ -1,5 +1,4 @@
 import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
 import {
   getTickerSettings,
   jobsCollection,
@@ -16,6 +15,7 @@ import { AutoRefresh } from "@/components/run/AutoRefresh";
 import { getDb } from "@/lib/db";
 import { ETF_NAMES } from "@/lib/format";
 import { TickerSettingsForm, type SymbolStatus } from "./TickerSettingsForm";
+import { PageHeader } from "@/components/PageHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -74,7 +74,10 @@ export default async function SettingsPage() {
     <AppShell>
       <AutoRefresh active={downloading} ms={4000} />
       <Stack spacing={3} sx={{ maxWidth: 760 }}>
-        <Typography variant="h1">Settings</Typography>
+        <PageHeader
+          title="Settings"
+          subtitle="Choose what the price ticker shows and how it moves."
+        />
         <PageExplainer>
           the strip of prices scrolling across the top of every page is a quick glance at how the
           market and your stocks did on the last trading day. Pick which tickers it shows, in what

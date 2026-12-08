@@ -166,7 +166,7 @@ export function PastYear({ s, symbol }: { s: StockStats; symbol: string }) {
   return (
     <Card sx={{ height: "100%" }}>
       <CardContent>
-        <Typography variant="h2" gutterBottom>
+        <Typography variant="h2" data-jump-label="Past year" gutterBottom>
           The past year in plain numbers
         </Typography>
         <Grid container spacing={2.5}>

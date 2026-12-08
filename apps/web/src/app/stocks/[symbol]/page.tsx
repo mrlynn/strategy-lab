@@ -10,7 +10,6 @@ import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
-import Box from "@mui/material/Box";
 import Chip from "@mui/material/Chip";
 import {
   backtestRunsCollection,
@@ -46,6 +45,8 @@ import { Term } from "@/components/Term";
 import { getDb } from "@/lib/db";
 import { COMPARE_FUNDS, alignCloses, loadAdjusted, round2 } from "@/lib/prices";
 import { day, money, pct, signedPct } from "@/lib/format";
+import { PageHeader } from "@/components/PageHeader";
+import { JumpBar } from "@/components/JumpBar";
 
 export const dynamic = "force-dynamic";
 
@@ -177,29 +178,36 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
   return (
     <AppShell>
       <Stack spacing={3}>
-        <Stack direction="row" sx={{ alignItems: "flex-start", gap: 2, flexWrap: "wrap" }}>
-          <Box sx={{ flexGrow: 1 }}>
-            <Typography variant="h1">{symbol}</Typography>
-            <Typography color="text.secondary">
+        <PageHeader
+          title={symbol}
+          subtitle={
+            <>
               {name ?? symbol}
               {exchange ? ` · ${exchange}` : ""} · last close {money(stats.lastClose)} on{" "}
               {day(stats.last)}
-            </Typography>
-            <Stack direction="row" sx={{ gap: 1, mt: 1, flexWrap: "wrap" }}>
-              {member && <Chip size="small" label="S&P 500" />}
-              {member && <Chip size="small" variant="outlined" label={member.sector} />}
-            </Stack>
-          </Box>
-          <Stack direction="row" sx={{ gap: 1, alignItems: "center" }}>
-            <LinkButton
-              variant="outlined"
-              href={`/research/check?symbol=${encodeURIComponent(symbol)}`}
-            >
-              Thinking of buying?
-            </LinkButton>
-            <AddToMyStocksButton symbol={symbol} onList={Boolean(stock)} />
-          </Stack>
-        </Stack>
+            </>
+          }
+          meta={
+            member ? (
+              <>
+                <Chip size="small" color="primary" label="S&P 500" />
+                <Chip size="small" variant="outlined" label={member.sector} />
+              </>
+            ) : undefined
+          }
+          actions={
+            <>
+              <LinkButton
+                variant="outlined"
+                href={`/research/check?symbol=${encodeURIComponent(symbol)}`}
+              >
+                Thinking of buying?
+              </LinkButton>
+              <AddToMyStocksButton symbol={symbol} onList={Boolean(stock)} />
+            </>
+          }
+        />
+        <JumpBar />
 
         {!stock && (
           <Typography variant="body2" color="text.secondary">
@@ -290,7 +298,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
 
         <Card>
           <CardContent>
-            <Typography variant="h2" gutterBottom>
+            <Typography variant="h2" data-jump-label="If you had held" gutterBottom>
               If you had simply held it since {day(stats.first)}
             </Typography>
             <Grid container spacing={2} sx={{ mb: 2 }}>
@@ -359,7 +367,9 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
         <StockExplorer data={explorer} />
 
         <Stack spacing={1}>
-          <Typography variant="h2">Try a rule on {symbol}</Typography>
+          <Typography variant="h2" data-jump-label="Try a rule">
+            Try a rule on {symbol}
+          </Typography>
           <Typography variant="body2" color="text.secondary">
             Each rule runs on {symbol} alone over all the stored history, with trading costs, and is
             compared with just holding {symbol} the whole time. “Run it” saves the rule as a
@@ -394,7 +404,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
         {runs.length > 0 && (
           <Card>
             <CardContent>
-              <Typography variant="h2" gutterBottom>
+              <Typography variant="h2" data-jump-label="Your tests" gutterBottom>
                 Rules you&apos;ve tried on {symbol}
               </Typography>
               <Table size="small">

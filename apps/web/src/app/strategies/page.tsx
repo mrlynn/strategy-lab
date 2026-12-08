@@ -11,6 +11,7 @@ import { CardLink, LinkButton } from "@/components/links";
 import { getDb } from "@/lib/db";
 import { day } from "@/lib/format";
 import { toStrategyItem } from "@/lib/views";
+import { PageHeader } from "@/components/PageHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -19,14 +20,15 @@ export default async function StrategiesPage() {
   return (
     <AppShell>
       <Stack spacing={4}>
-        <Stack direction="row" sx={{ alignItems: "center" }}>
-          <Typography variant="h1" sx={{ flexGrow: 1 }}>
-            Strategies
-          </Typography>
-          <LinkButton variant="contained" href="/strategies/new">
-            New strategy
-          </LinkButton>
-        </Stack>
+        <PageHeader
+          title="Strategies"
+          subtitle="Sets of buy and sell rules. Start from an example or write your own, then test it on past prices."
+          actions={
+            <LinkButton variant="contained" href="/strategies/new">
+              New strategy
+            </LinkButton>
+          }
+        />
 
         <Stack spacing={2}>
           <Typography variant="h2">Your strategies</Typography>

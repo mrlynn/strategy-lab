@@ -27,36 +27,13 @@ import { loadBuyCheck, type BuyCheckView } from "@/lib/buy-check";
 import type { Note } from "@/lib/buy-check-notes";
 import { getDb } from "@/lib/db";
 import { ETF_NAMES, day, money, pct, signedPct } from "@/lib/format";
+import { PageHeader } from "@/components/PageHeader";
+import { JumpBar } from "@/components/JumpBar";
+import { Stat } from "@/components/Stat";
 
 export const dynamic = "force-dynamic";
 
 const DEFAULT_AMOUNT = 1000;
-
-function Stat({
-  label,
-  value,
-  sub,
-}: {
-  label: React.ReactNode;
-  value: React.ReactNode;
-  sub?: React.ReactNode;
-}) {
-  return (
-    <Box>
-      <Typography variant="body2" color="text.secondary">
-        {label}
-      </Typography>
-      <Typography variant="h5" sx={{ fontWeight: 600 }}>
-        {value}
-      </Typography>
-      {sub && (
-        <Typography variant="caption" color="text.secondary" component="div">
-          {sub}
-        </Typography>
-      )}
-    </Box>
-  );
-}
 
 function Notes({ notes }: { notes: Note[] }) {
   return (
@@ -620,12 +597,11 @@ export default async function BuyCheckPage({
   return (
     <AppShell>
       <Stack spacing={3}>
-        <div>
-          <Typography variant="h1">Thinking of buying?</Typography>
-          <Typography color="text.secondary">
-            Check a stock against its own history and the S&amp;P 500 before you put money in.
-          </Typography>
-        </div>
+        <PageHeader
+          title="Thinking of buying?"
+          subtitle="Check a stock against its own history and the S&P 500 before you put money in."
+        />
+        {view && <JumpBar />}
 
         <PageExplainer>
           Type a ticker and how much you&apos;re thinking of putting in. The lab shows where

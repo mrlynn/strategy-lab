@@ -20,12 +20,13 @@ import {
 import type { Verdict } from "@strategy-lab/shared";
 import { ObjectId } from "mongodb";
 import { AppShell } from "@/components/AppShell";
-import { TextLink } from "@/components/links";
+import { LinkButton, TextLink } from "@/components/links";
 import { Term } from "@/components/Term";
 import { AutoRefresh } from "@/components/run/AutoRefresh";
 import { getDb } from "@/lib/db";
 import { day, pct } from "@/lib/format";
 import { toPendingItem, toRunItem } from "@/lib/views";
+import { PageHeader } from "@/components/PageHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -72,20 +73,18 @@ export default async function RunsPage({
     <AppShell>
       <AutoRefresh active={active} />
       <Stack spacing={3}>
-        <Typography variant="h1">
-          Backtests{filter && names.get(filter) ? `: ${names.get(filter)}` : ""}
-        </Typography>
-        <Typography color="text.secondary">
-          Every run is kept, with the exact rules version it used. The most useful column is the
-          test period: how the rules did on data they weren&apos;t tuned on, next to just holding
-          the benchmark.
-          {filter && (
-            <>
-              {" "}
-              <TextLink href="/runs">Show all strategies</TextLink>
-            </>
-          )}
-        </Typography>
+        <PageHeader
+          eyebrow={filter && names.get(filter) ? "Past tests" : undefined}
+          title={filter && names.get(filter) ? names.get(filter) : "Past tests"}
+          subtitle="Every run is kept, with the exact rules version it used. The most useful column is the test period: how the rules did on data they weren't tuned on, next to just holding the benchmark."
+          actions={
+            filter ? (
+              <LinkButton variant="outlined" href="/runs">
+                Show all strategies
+              </LinkButton>
+            ) : undefined
+          }
+        />
 
         {pending.length > 0 && (
           <Card>

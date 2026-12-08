@@ -29,6 +29,7 @@ import { PERIODS, parseFilters, periodStart } from "@/lib/politician-filters";
 import { tradeViews } from "@/lib/politicians";
 import type { PoliticianSummary } from "@strategy-lab/shared";
 import { checkForReports } from "./actions";
+import { PageHeader } from "@/components/PageHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -98,22 +99,20 @@ export default async function PoliticiansPage({
     <AppShell>
       <AutoRefresh active={busy} ms={4000} />
       <Stack spacing={3}>
-        <Stack direction="row" sx={{ alignItems: "flex-end", gap: 2, flexWrap: "wrap" }}>
-          <div style={{ flexGrow: 1 }}>
-            <Typography variant="h1">What politicians trade</Typography>
-            <Typography color="text.secondary">
-              Stock trades that members of Congress report, and what copying them would have done.
-            </Typography>
-          </div>
-          <ActionButton
-            variant="outlined"
-            action={checkForReports.bind(null, undefined)}
-            disabled={busy}
-            doneLabel="Checking…"
-          >
-            Check for new reports
-          </ActionButton>
-        </Stack>
+        <PageHeader
+          title="What politicians trade"
+          subtitle="Stock trades that members of Congress report, and what copying them would have done."
+          actions={
+            <ActionButton
+              variant="outlined"
+              action={checkForReports.bind(null, undefined)}
+              disabled={busy}
+              doneLabel="Checking…"
+            >
+              Check for new reports
+            </ActionButton>
+          }
+        />
 
         <PageExplainer>
           by law (the <Term k="stockAct">STOCK Act</Term>), members of Congress must report every

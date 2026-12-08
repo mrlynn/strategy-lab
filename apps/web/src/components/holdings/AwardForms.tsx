@@ -194,7 +194,7 @@ export function GrantActions({
       <Button size="small" onClick={() => setOpen(true)}>
         Edit
       </Button>
-      <Button size="small" color="inherit" onClick={() => setConfirm(true)}>
+      <Button size="small" color="error" onClick={() => setConfirm(true)}>
         Remove
       </Button>
       <Dialog open={open} onClose={() => setOpen(false)} maxWidth="md" fullWidth>

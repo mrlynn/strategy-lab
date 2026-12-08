@@ -26,22 +26,16 @@ import { getDb } from "@/lib/db";
 import { day, int, money, pct, signedPct } from "@/lib/format";
 import { latestRunsByStrategy, recordLine } from "@/lib/records";
 import { deletePotAction, stopPotAction } from "../actions";
+import { PageHeader } from "@/components/PageHeader";
+import { Stat } from "@/components/Stat";
 
 export const dynamic = "force-dynamic";
 
-function Stat({ label, value, sub }: { label: React.ReactNode; value: string; sub?: string }) {
+function Tile({ label, value, sub }: { label: React.ReactNode; value: string; sub?: string }) {
   return (
     <Card sx={{ flex: 1 }}>
       <CardContent>
-        <Typography variant="overline" color="text.secondary">
-          {label}
-        </Typography>
-        <Typography variant="h2">{value}</Typography>
-        {sub && (
-          <Typography variant="body2" color="text.secondary">
-            {sub}
-          </Typography>
-        )}
+        <Stat label={label} value={value} {...(sub ? { sub } : {})} />
       </CardContent>
     </Card>
   );
@@ -69,37 +63,33 @@ export default async function PotPage({ params }: { params: Promise<{ id: string
     <AppShell>
       <AutoRefresh active={busy > 0 || !s} ms={3000} />
       <Stack spacing={3}>
-        <Stack
-          direction={{ xs: "column", sm: "row" }}
-          spacing={2}
-          sx={{ alignItems: { sm: "flex-end" } }}
-        >
-          <Box sx={{ flexGrow: 1 }}>
-            <Typography variant="overline" color="text.secondary">
-              <Term k="playMoneyPot">Play-money pot</Term>
-            </Typography>
-            <Typography variant="h1">
-              {pot.name}{" "}
-              {pot.status === "stopped" && (
-                <Chip size="small" label="Stopped" sx={{ verticalAlign: "middle" }} />
-              )}
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
+        <PageHeader
+          eyebrow={<Term k="playMoneyPot">Play-money pot</Term>}
+          title={pot.name}
+          subtitle={
+            <>
               {money(pot.amount, 0)} of pretend money, started with the {day(pot.startDate)} close.
               {s && ` Last updated with the ${day(s.asOf)} close.`}
-            </Typography>
-          </Box>
-          <Stack direction="row" spacing={1}>
-            {pot.status === "active" && (
-              <ActionButton size="small" color="inherit" action={stopPotAction.bind(null, id)}>
-                Stop updating
+            </>
+          }
+          meta={pot.status === "stopped" ? <Chip size="small" label="Stopped" /> : undefined}
+          actions={
+            <>
+              {pot.status === "active" && (
+                <ActionButton variant="outlined" action={stopPotAction.bind(null, id)}>
+                  Stop updating
+                </ActionButton>
+              )}
+              <ActionButton
+                variant="outlined"
+                color="error"
+                action={deletePotAction.bind(null, id)}
+              >
+                Delete
               </ActionButton>
-            )}
-            <ActionButton size="small" color="error" action={deletePotAction.bind(null, id)}>
-              Delete
-            </ActionButton>
-          </Stack>
-        </Stack>
+            </>
+          }
+        />
 
         <PageExplainer>
           the line that matters is your pot versus the same money left in SPY. Day-to-day wiggles
@@ -130,22 +120,22 @@ export default async function PotPage({ params }: { params: Promise<{ id: string
             )}
 
             <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
-              <Stat
+              <Tile
                 label="Pot value"
                 value={money(s.value, 0)}
                 sub={`${signedPct(s.totalReturn)} since the start`}
               />
-              <Stat
+              <Tile
                 label="Same money in SPY"
                 value={money(s.benchmarkValue, 0)}
                 sub={`${signedPct(s.benchmarkReturn)} · pot is ${diff >= 0 ? "ahead" : "behind"} by ${money(Math.abs(diff), 0)}`}
               />
-              <Stat
+              <Tile
                 label={<Term k="maxDrawdown">Worst drop so far</Term>}
                 value={pct(s.maxDrawdown)}
                 sub={`SPY: ${pct(s.benchmarkMaxDrawdown)}`}
               />
-              <Stat
+              <Tile
                 label="Trades finished"
                 value={int(s.tradeCount)}
                 sub={`Costs paid ${money(s.costsPaid, 0)} · cash ${money(s.cash, 0)}`}

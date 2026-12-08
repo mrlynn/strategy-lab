@@ -23,6 +23,7 @@ import { Term } from "@/components/Term";
 import { day, money, pct, signedPct } from "@/lib/format";
 import { loadPortfolio } from "@/lib/holdings";
 import { loadAwards } from "@/lib/rsu";
+import { PageHeader } from "@/components/PageHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -35,14 +36,15 @@ export default async function HoldingsPage() {
   return (
     <AppShell>
       <Stack spacing={3}>
-        <Stack direction="row" sx={{ alignItems: "center", gap: 2, flexWrap: "wrap" }}>
-          <Typography variant="h1" sx={{ flexGrow: 1 }}>
-            What I own
-          </Typography>
-          <LinkButton variant={empty ? "contained" : "outlined"} href="/holdings/import">
-            Import from E*TRADE
-          </LinkButton>
-        </Stack>
+        <PageHeader
+          title="What I own"
+          subtitle="Your real stocks and funds, what they're worth now and how much they've gained."
+          actions={
+            <LinkButton variant={empty ? "contained" : "outlined"} href="/holdings/import">
+              Import from E*TRADE
+            </LinkButton>
+          }
+        />
 
         <PageExplainer>
           the stocks and funds you really own, how many shares, and what you paid. The lab uses this
