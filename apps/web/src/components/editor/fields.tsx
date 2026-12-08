@@ -1,5 +1,6 @@
 "use client";
 
+import Box from "@mui/material/Box";
 import Chip from "@mui/material/Chip";
 import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
@@ -134,7 +135,12 @@ export function OperandEditor({
     );
 
   return (
-    <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 1 }}>
+    <Stack
+      direction="row"
+      useFlexGap
+      spacing={1}
+      sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 1.5 }}
+    >
       <TextField
         select
         size="small"
@@ -318,63 +324,105 @@ export function ConditionEditor({
 
   const op = value.op as SimpleOp;
   const help = OP_HELP[op];
+  const label = (text: string) => (
+    <Typography
+      variant="caption"
+      color="text.secondary"
+      sx={{
+        pt: { sm: 1 },
+        mb: { xs: 1, sm: 0 },
+        fontWeight: 600,
+        textTransform: "uppercase",
+        letterSpacing: 0.4,
+      }}
+    >
+      {text}
+    </Typography>
+  );
   return (
-    <Stack spacing={1}>
-      <OperandEditor
-        value={"left" in value ? value.left : (value as { value: Operand }).value}
-        spec={spec}
-        allowPosition={allowPosition}
-        onChange={(o) =>
-          onChange("left" in value ? { ...value, left: o } : ({ ...value, value: o } as Condition))
-        }
-      />
-      <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-        <TextField
-          select
-          size="small"
-          value={op}
-          onChange={(e) => onChange(changeOp(value, e.target.value as SimpleOp))}
-          sx={{ width: 170 }}
-        >
-          {Object.entries(COMPARE_OPS).map(([k, l]) => (
-            <MenuItem key={k} value={k}>
-              {l}
-            </MenuItem>
-          ))}
-        </TextField>
-        {help && (
-          <Typography variant="caption" color="text.secondary">
-            <Term k={help}>What does this mean?</Term>
-          </Typography>
-        )}
-        {(op === "rising" || op === "falling") && "bars" in value && (
-          <>
-            <TextField
-              size="small"
-              type="number"
-              value={value.bars}
-              onChange={(e) =>
-                onChange({ ...value, bars: Math.max(1, Math.floor(Number(e.target.value) || 1)) })
-              }
-              sx={{ width: 80 }}
-            />
-            <Typography variant="body2">days in a row</Typography>
-          </>
-        )}
-      </Stack>
-      {"right" in value && (
-        <OperandEditor
-          value={value.right}
-          spec={spec}
-          allowPosition={allowPosition}
-          onChange={(o) => onChange({ ...value, right: o })}
-        />
-      )}
+    <Stack spacing={2}>
       {sentence && (
-        <Typography variant="body2" color="text.secondary" sx={{ fontStyle: "italic" }}>
-          Reads as: {sentence}.
+        <Typography variant="body2" sx={{ fontWeight: 500 }}>
+          {sentence.charAt(0).toUpperCase() + sentence.slice(1)}.
         </Typography>
       )}
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", sm: "64px 1fr" },
+          columnGap: 2,
+          rowGap: { xs: 0.5, sm: 1.5 },
+          alignItems: "start",
+        }}
+      >
+        {label("This")}
+        <OperandEditor
+          value={"left" in value ? value.left : (value as { value: Operand }).value}
+          spec={spec}
+          allowPosition={allowPosition}
+          onChange={(o) =>
+            onChange(
+              "left" in value ? { ...value, left: o } : ({ ...value, value: o } as Condition),
+            )
+          }
+        />
+        {label("Test")}
+        <Stack
+          direction="row"
+          useFlexGap
+          spacing={1}
+          sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 1 }}
+        >
+          <TextField
+            select
+            size="small"
+            value={op}
+            aria-label="Comparison"
+            onChange={(e) => onChange(changeOp(value, e.target.value as SimpleOp))}
+            sx={{ width: 170 }}
+          >
+            {Object.entries(COMPARE_OPS).map(([k, l]) => (
+              <MenuItem key={k} value={k}>
+                {l}
+              </MenuItem>
+            ))}
+          </TextField>
+          {(op === "rising" || op === "falling") && "bars" in value && (
+            <>
+              <TextField
+                size="small"
+                type="number"
+                value={value.bars}
+                aria-label="Days in a row"
+                onChange={(e) =>
+                  onChange({
+                    ...value,
+                    bars: Math.max(1, Math.floor(Number(e.target.value) || 1)),
+                  })
+                }
+                sx={{ width: 80 }}
+              />
+              <Typography variant="body2">days in a row</Typography>
+            </>
+          )}
+          {help && (
+            <Typography variant="caption" color="text.secondary">
+              <Term k={help}>What does this mean?</Term>
+            </Typography>
+          )}
+        </Stack>
+        {"right" in value && (
+          <>
+            {label("That")}
+            <OperandEditor
+              value={value.right}
+              spec={spec}
+              allowPosition={allowPosition}
+              onChange={(o) => onChange({ ...value, right: o })}
+            />
+          </>
+        )}
+      </Box>
     </Stack>
   );
 }
