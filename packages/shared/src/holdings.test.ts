@@ -178,3 +178,81 @@ describe("valuePortfolio", () => {
     expect(pos.accounts).toEqual(["A", "B"]);
   });
 });
+
+describe("parsePortfolioCsv: E*TRADE stock plan (RSU) download", () => {
+  // The real header row of the "Restricted Stock" tab; the rows below are made up.
+  const header =
+    "Record Type,Symbol,Grant Date,Settlement Type,Granted Qty.,Withheld Qty.,Vested Qty.,Unvested Qty.,Deferred / Pending Release Qty.,Sellable Qty.,Est. Market Value,Grant Number,Cancelled Qty.,Pending Sale Qty.,Blocked Qty.,Type,Class,Status,Vest Period,Vest Date,Deferred Until,Granted Qty.,Other Reason for cancelled qty,Cancelled Qty.,Date Cancelled,Vested Qty.,Released Qty,Released Amount,Sellable Qty.,Blocked Qty.,Blocked Share Qty.,Total Taxes Paid,Sellable Qty.,Pending Sale Qty.,Sellable Est. Market Value,Est. Cost Basis (per share):,Est. Taxable Gain/Loss (per share):,Tax Status,Shares Traded for taxes,Tax Status,Tax Description,Taxable Gain,Effective Tax Rate,Withholding Amount,Total Estimated Tax Withholding,Dividend,Dividend Record Date,Dividend Payable Date,Dividend Cancel Date,Dividend Release Date,Dividend Type,Dividend Per Share,Dividend Market Value,Dividend Cash,Dividend Share,Release Dividend Shares,Dividend Fractional Shares Remaining,Dividend Market Value at Release,Cash-in-Lieu,Blocked,Blocked Type,Release Date,Max Payout";
+  const cols = header.split(",");
+  const nth = (name: string, n = 0) => cols.flatMap((c, i) => (c === name ? [i] : []))[n]!;
+  const row = (vals: [number, string][]) => {
+    const r = cols.map(() => "");
+    for (const [i, v] of vals) r[i] = v;
+    return r.map((v) => (v.includes(",") ? `"${v}"` : v)).join(",");
+  };
+  const text = [
+    header,
+    row([
+      [0, "Grant"],
+      [1, "ACME"],
+      [2, "03/15/2024"],
+      [7, "60"],
+      [9, "40"],
+      [10, "$4,000.00"],
+    ]),
+    row([
+      [0, "Vest Schedule"],
+      [nth("Vest Date"), "03/15/2025"],
+      [nth("Sellable Qty.", 2), "25"],
+      [nth("Est. Cost Basis (per share):"), "$80.00"],
+    ]),
+    row([
+      [0, "Vest Schedule"],
+      [nth("Vest Date"), "03/15/2026"],
+      [nth("Sellable Qty.", 2), "15"],
+      [nth("Est. Cost Basis (per share):"), "$120.00"],
+    ]),
+    row([
+      [0, "Tax Withholding"],
+      [nth("Tax Description"), "Federal"],
+      [nth("Withholding Amount"), "$500.00"],
+    ]),
+    row([
+      [0, "Grant"],
+      [1, "ACME"],
+      [2, "03/15/2025"],
+      [7, "100"],
+      [9, "0"],
+    ]),
+    row([
+      [0, "Totals"],
+      [9, "40"],
+    ]),
+  ].join("\n");
+  const p = parsePortfolioCsv(text);
+  it("counts sellable shares, averages the vest-day cost, and notes unvested ones", () => {
+    expect(p.error).toBeUndefined();
+    expect(p.broker).toBe("E*TRADE");
+    expect(p.accounts).toHaveLength(1);
+    expect(p.accounts[0]!.name).toBe("Stock plan (RSUs)");
+    const acme = p.accounts[0]!.positions[0]!;
+    expect(acme.symbol).toBe("ACME");
+    expect(acme.shares).toBe(40);
+    expect(acme.costPerShare).toBeCloseTo((25 * 80 + 15 * 120) / 40, 6);
+    expect(p.notes!.join(" ")).toMatch(/160 ACME shares haven't vested/);
+  });
+  it("explains a stock plan file with nothing sellable", () => {
+    const q = parsePortfolioCsv(
+      [
+        header,
+        row([
+          [0, "Grant"],
+          [1, "ACME"],
+          [7, "10"],
+          [9, "0"],
+        ]),
+      ].join("\n"),
+    );
+    expect(q.error).toMatch(/no shares you can sell/);
+  });
+});

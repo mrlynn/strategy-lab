@@ -79,6 +79,37 @@ export default async function ImportHoldingsPage() {
         <Card>
           <CardContent>
             <Typography variant="h2" gutterBottom>
+              Shares from work (a stock plan account)
+            </Typography>
+            <Typography sx={{ mb: 1 }}>
+              Shares your employer gives you (RSUs) or lets you buy at a discount (ESPP) sit in a
+              separate <b>Stock Plan</b> account with its own download:
+            </Typography>
+            <Stack component="ol" spacing={1} sx={{ pl: 2.5, my: 0 }}>
+              <Typography component="li">
+                In E*TRADE, open the <b>Stock Plan</b> account, then <b>Holdings</b>, and choose{" "}
+                <b>View by status</b>.
+              </Typography>
+              <Typography component="li">
+                Click <b>Download</b>, then <b>Download expanded</b>. You get an Excel file with a
+                tab for each kind of share, such as “Restricted Stock” and “ESPP”.
+              </Typography>
+              <Typography component="li">
+                Open it in Numbers, Excel or Google Sheets and save each tab you have as its own CSV
+                file (Google Sheets: File › Download › CSV saves the tab you&apos;re looking at).
+              </Typography>
+              <Typography component="li">
+                Import each CSV below. The lab counts only shares that are yours to sell now;
+                unvested shares are listed but left out. For RSUs, the price paid is the share price
+                on the day they vested, which is also what taxes treat as your cost.
+              </Typography>
+            </Stack>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent>
+            <Typography variant="h2" gutterBottom>
               2. Give it to the lab
             </Typography>
             <HoldingsImport existingAccounts={existing} />
