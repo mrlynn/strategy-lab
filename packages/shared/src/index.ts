@@ -8,3 +8,4 @@ export * from "./daily";
 export * from "./onboarding";
 export * from "./research";
 export * from "./assistant";
+export * from "./holdings";

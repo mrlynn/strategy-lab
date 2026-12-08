@@ -14,7 +14,7 @@ import {
   type DateWindow,
 } from "@/components/chart/TradingChart";
 import { Term } from "@/components/Term";
-import { WhatIfPanel } from "@/components/whatif/WhatIfPanel";
+import { WhatIfPanel, type OwnedPosition } from "@/components/whatif/WhatIfPanel";
 import type { AlertView, ChartData, NoteView } from "@/lib/chart-types";
 import { RiskView } from "./RiskView";
 import { StockWatch } from "./StockWatch";
@@ -89,10 +89,13 @@ export function StockResearch({
   data,
   notes,
   alerts,
+  owned = null,
 }: {
   data: ChartData;
   notes: NoteView[];
   alerts: AlertView[];
+  /** Your real position in this stock, if you own it. */
+  owned?: OwnedPosition | null;
 }) {
   const [shown, setShown] = useState<DateWindow>(() => quickWindow(data.dates, "1y"));
   const [focus, setFocus] = useState<(DateWindow & { key: number }) | null>(null);
@@ -122,7 +125,7 @@ export function StockResearch({
           <Typography variant="h2" gutterBottom>
             What if…
           </Typography>
-          <WhatIfPanel data={data} onShow={onShow} suggested={shown} />
+          <WhatIfPanel data={data} onShow={onShow} suggested={shown} owned={owned} />
         </CardContent>
       </Card>
       <Card>

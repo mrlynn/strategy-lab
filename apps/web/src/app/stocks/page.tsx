@@ -11,7 +11,8 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import { listMyStocks } from "@strategy-lab/db";
-import type { MyStockStatus } from "@strategy-lab/shared";
+import { positionOf, sharesText, type MyStockStatus } from "@strategy-lab/shared";
+import { SignedMoney } from "@/components/holdings/PortfolioSummary";
 import { AppShell } from "@/components/AppShell";
 import { LinkButton, TextLink } from "@/components/links";
 import { AutoRefresh } from "@/components/run/AutoRefresh";
@@ -20,7 +21,8 @@ import { LongTermSwitch } from "@/components/stocks/LongTermSwitch";
 import { RemoveStockButton } from "@/components/stocks/RemoveStockButton";
 import { Term } from "@/components/Term";
 import { getDb } from "@/lib/db";
-import { day, int } from "@/lib/format";
+import { day, int, money, signedPct } from "@/lib/format";
+import { loadPortfolio } from "@/lib/holdings";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +38,8 @@ const STATUS: Record<
 };
 
 export default async function MyStocksPage() {
-  const stocks = await listMyStocks(getDb());
+  const [stocks, pf] = await Promise.all([listMyStocks(getDb()), loadPortfolio()]);
+  const owns = pf.rows.length > 0;
   const busy = stocks.some((s) => s.status === "checking" || s.status === "downloading");
 
   return (
@@ -61,6 +64,39 @@ export default async function MyStocksPage() {
           <TextLink href="/research">Research stocks and browse ideas</TextLink>.
         </Typography>
 
+        {owns ? (
+          <Alert
+            severity="success"
+            variant="outlined"
+            action={
+              <LinkButton color="inherit" size="small" href="/holdings">
+                See details
+              </LinkButton>
+            }
+          >
+            <b>What you own:</b> {money(pf.totals.value, 0)}
+            {pf.totals.gainPct != null && (
+              <>
+                , <SignedMoney value={pf.totals.gain} pctValue={pf.totals.gainPct} /> since you
+                bought
+              </>
+            )}
+            . The <b>You own</b> column below shows each stock.
+          </Alert>
+        ) : (
+          <Alert
+            severity="info"
+            action={
+              <LinkButton color="inherit" size="small" href="/holdings/import">
+                Import from E*TRADE
+              </LinkButton>
+            }
+          >
+            Tell the lab how many shares you own and what you paid, and it will show what each stock
+            is worth and how much it has gained.
+          </Alert>
+        )}
+
         <Card>
           <CardContent>
             <AddStocksForm />
@@ -78,6 +114,7 @@ export default async function MyStocksPage() {
                 <TableRow>
                   <TableCell>Ticker</TableCell>
                   <TableCell>Name</TableCell>
+                  {owns && <TableCell align="right">You own</TableCell>}
                   <TableCell>Status</TableCell>
                   <TableCell>Prices stored</TableCell>
                   <TableCell>
@@ -90,6 +127,7 @@ export default async function MyStocksPage() {
                 {stocks.map((s) => {
                   const st = STATUS[s.status];
                   const working = s.status === "checking" || s.status === "downloading";
+                  const pos = positionOf(pf, s.symbol);
                   return (
                     <TableRow key={s.symbol} hover>
                       <TableCell sx={{ fontWeight: 700 }}>
@@ -109,6 +147,30 @@ export default async function MyStocksPage() {
                           </Typography>
                         )}
                       </TableCell>
+                      {owns && (
+                        <TableCell align="right">
+                          {pos ? (
+                            <>
+                              <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                                {money(pos.value, 0)}
+                              </Typography>
+                              <Typography variant="caption" color="text.secondary">
+                                {sharesText(pos.shares)} sh
+                                {pos.gainPct != null && (
+                                  <>
+                                    {" · "}
+                                    <SignedMoney value={pos.gain} /> ({signedPct(pos.gainPct, 0)})
+                                  </>
+                                )}
+                              </Typography>
+                            </>
+                          ) : (
+                            <Typography variant="body2" color="text.secondary">
+                              —
+                            </Typography>
+                          )}
+                        </TableCell>
+                      )}
                       <TableCell>
                         <Chip
                           size="small"

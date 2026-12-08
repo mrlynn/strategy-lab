@@ -12,3 +12,4 @@ export * from "./daily";
 export * from "./onboarding";
 export * from "./research";
 export * from "./watch";
+export * from "./holdings";
