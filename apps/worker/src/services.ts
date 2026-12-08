@@ -4,6 +4,7 @@ import {
   lastBarDates,
   activeAlertSymbols,
   readyMyStockSymbols,
+  savedTickerSymbols,
   syncMyStockCoverage,
   updateMyStock,
   loadBars,
@@ -95,6 +96,13 @@ export async function runStoredBacktest(
 }
 
 /** Works out the date range to download, then ingests it. */
+async function tickerSymbolsWithPrices(db: Db): Promise<string[]> {
+  const saved = await savedTickerSymbols(db);
+  if (!saved.length) return [];
+  const last = await lastBarDates(db, saved);
+  return saved.filter((s) => last[s] != null);
+}
+
 export async function refreshUniverse(
   db: Db,
   env: WorkerEnv,
@@ -111,9 +119,12 @@ export async function refreshUniverse(
   // Tickers with a price alert waiting are refreshed too, so the alert can fire.
   const mine = opts.symbols?.length ? [] : await readyMyStockSymbols(db);
   const watched = opts.symbols?.length ? [] : await activeAlertSymbols(db);
+  // Ticker-strip symbols too, once their first download (look-up-stock) has happened,
+  // so one brand-new ticker doesn't send the whole refresh back to 2016.
+  const ticker = opts.symbols?.length ? [] : await tickerSymbolsWithPrices(db);
   const symbols = opts.symbols?.length
     ? opts.symbols
-    : [...new Set([...env.universe, ...mine, ...watched])];
+    : [...new Set([...env.universe, ...mine, ...watched, ...ticker])];
   let from = opts.from;
   if (!from) {
     const last = await lastBarDates(db, symbols);

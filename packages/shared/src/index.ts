@@ -11,3 +11,4 @@ export * from "./assistant";
 export * from "./holdings";
 export * from "./rsu";
 export * from "./politicians";
+export * from "./ticker";

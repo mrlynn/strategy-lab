@@ -15,3 +15,4 @@ export * from "./watch";
 export * from "./holdings";
 export * from "./rsu";
 export * from "./politicians";
+export * from "./ticker";

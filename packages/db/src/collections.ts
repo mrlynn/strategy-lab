@@ -1,6 +1,7 @@
 import type { Db, ObjectId } from "mongodb";
 import type {
   BacktestRun,
+  TickerSettings,
   OnboardingFlags,
   DailySignals,
   Follow,
@@ -170,7 +171,8 @@ export function potsCollection(db: Db) {
 }
 
 /** Small app-wide settings, one document per concern (e.g. _id "onboarding"). */
-export type AppStateDoc = { _id: string } & OnboardingFlags & ScreenerState;
+export type AppStateDoc = { _id: string } & OnboardingFlags &
+  ScreenerState & { ticker?: TickerSettings; updatedAt?: Date };
 
 export function appStateCollection(db: Db) {
   return db.collection<AppStateDoc>(COLLECTIONS.appState);
