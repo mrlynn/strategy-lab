@@ -328,12 +328,12 @@ export async function politicianSymbols(db: Db, memberKeys: readonly string[]): 
   return (s.filter(Boolean) as string[]).sort();
 }
 
-/** Tickers of purchases disclosed on or after a date (for the "latest" list's what-ifs). */
-export async function recentlyBoughtSymbols(db: Db, since: string): Promise<string[]> {
+/** Tickers bought or sold in reports disclosed on or after a date (for prices and what-ifs). */
+export async function recentlyTradedSymbols(db: Db, since: string): Promise<string[]> {
   const s = await politicianTradesCollection(db).distinct("symbol", {
     disclosedDate: { $gte: since },
     copyable: true,
-    type: "buy",
+    type: { $in: ["buy", "sell", "partial-sell"] },
   });
   return (s.filter(Boolean) as string[]).sort();
 }

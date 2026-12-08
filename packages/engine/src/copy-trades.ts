@@ -381,3 +381,99 @@ export function singleTradeWhatIf(
   out.fromTrade = leg(trade.tradeDate);
   return out;
 }
+
+/** One day's prices as they were quoted then (not adjusted for later splits). */
+export interface DayPrice {
+  date: string;
+  close: number;
+  low: number;
+  high: number;
+}
+
+/**
+ * Estimated prices around a reported trade. Reports give a dollar range and a
+ * date, never a price, so these come from the stored daily bars: the day they
+ * traded, the day the report went public, and the latest close.
+ */
+export interface TradePrices {
+  /** The trading day on or just before their trade date. */
+  traded: DayPrice | null;
+  /** True when `traded` is the trade date itself (not a weekend or holiday before it). */
+  tradedExact: boolean;
+  /** The trading day on or just before the report went public. */
+  reported: DayPrice | null;
+  latest: DayPrice | null;
+  /** Price change from the trade-day close to the latest close, dividends included. */
+  sinceTrade: number | null;
+  /** Same, from the report-day close. */
+  sinceReport: number | null;
+  /** The stock split after the trade, so then-and-now prices aren't directly comparable. */
+  splitSince: boolean;
+  /** Rough share count: the reported dollar range divided by the trade-day close. */
+  shares: { low: number; high: number | null; mid: number | null } | null;
+}
+
+export function tradePrices(
+  series: AdjustedSeries | undefined,
+  trade: { tradeDate: string; disclosedDate: string; amountMin: number; amountMax: number | null },
+): TradePrices {
+  const out: TradePrices = {
+    traded: null,
+    tradedExact: false,
+    reported: null,
+    latest: null,
+    sinceTrade: null,
+    sinceReport: null,
+    splitSince: false,
+    shares: null,
+  };
+  if (!series || !series.dates.length) return out;
+  const { dates, raw, adj } = series;
+  /** Index of the last bar on or before `date`, or -1. */
+  const onOrBefore = (date: string) => {
+    let lo = 0;
+    let hi = dates.length - 1;
+    let ans = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (dates[mid]! <= date) {
+        ans = mid;
+        lo = mid + 1;
+      } else hi = mid - 1;
+    }
+    return ans;
+  };
+  const day = (i: number): DayPrice => ({
+    date: dates[i]!,
+    close: raw.c[i]!,
+    low: raw.l[i]!,
+    high: raw.h[i]!,
+  });
+  const last = dates.length - 1;
+  out.latest = day(last);
+  const t = onOrBefore(trade.tradeDate);
+  // A bar from more than a week before the trade says little about its price.
+  const near = (i: number, date: string) =>
+    i >= 0 && Date.parse(date) - Date.parse(dates[i]!) <= 7 * 86_400_000;
+  if (near(t, trade.tradeDate)) {
+    out.traded = day(t);
+    out.tradedExact = dates[t] === trade.tradeDate;
+    out.sinceTrade = adj.c[last]! / adj.c[t]! - 1;
+    out.splitSince = [...series.actionsByDate.entries()].some(
+      ([d, list]) => d > dates[t]! && list.some((a) => a.type === "split"),
+    );
+    const c = raw.c[t]!;
+    if (c > 0)
+      out.shares = {
+        low: trade.amountMin / c,
+        high: trade.amountMax == null ? null : trade.amountMax / c,
+        mid: trade.amountMax == null ? null : (trade.amountMin + trade.amountMax) / 2 / c,
+      };
+  }
+  const r = onOrBefore(trade.disclosedDate);
+  if (near(r, trade.disclosedDate)) {
+    out.reported = day(r);
+    out.sinceReport = adj.c[last]! / adj.c[r]! - 1;
+  }
+  return out;
+}

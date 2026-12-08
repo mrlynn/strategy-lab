@@ -7,7 +7,6 @@ import Chip from "@mui/material/Chip";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import IconButton from "@mui/material/IconButton";
 import LinearProgress from "@mui/material/LinearProgress";
-import Link from "@mui/material/Link";
 import MenuItem from "@mui/material/MenuItem";
 import Pagination from "@mui/material/Pagination";
 import Select from "@mui/material/Select";
@@ -32,23 +31,21 @@ import { useCallback, useTransition, type ReactNode } from "react";
 import { followAction, unfollowAction } from "@/app/politicians/actions";
 import { TextLink } from "@/components/links";
 import { Term } from "@/components/Term";
-import { day, int, money, signedPct } from "@/lib/format";
+import { day, int } from "@/lib/format";
 import {
   AMOUNTS,
   CHAMBER_LABEL,
   DEFAULTS,
-  OWNER_LABEL,
   PERIODS,
-  TYPE_LABEL,
   filtersHref,
   hasFilters,
   placeLabel,
-  shortAmount,
   type PoliticianFilters,
   type TradeView,
 } from "@/lib/politician-filters";
 import { PartyBadge, PersonAvatar } from "./PersonBits";
 import { PoliticianSearch } from "./PoliticianSearch";
+import { TradesTable, compact, type SortHeader } from "./TradesTable";
 
 export interface Paged<T> {
   rows: T[];
@@ -349,183 +346,20 @@ export function PoliticianExplorer({
       )}
       {!isPeople && total > 0 && (
         <Typography variant="caption" color="text.secondary" component="p" sx={{ px: 2.5, pb: 2 }}>
-          “$1,000 copied” buys at the market open after the report went public and values it at the
-          latest close, dividends included. A blank means the lab has no prices for that ticker yet
-          (they download each evening for recent purchases and for people you follow), or it
-          isn&apos;t a stock or fund.
+          Reports give a dollar range, never the price paid, so “Price” is the stock&apos;s closing
+          price on the day they traded, with today&apos;s price under it; tap a row for the
+          day&apos;s range, the price when the report went public and a rough share count. “$1,000
+          copied” buys at the market open after the report went public and values it at the latest
+          close, dividends included. A blank means the lab has no prices for that ticker yet (they
+          download each evening for recent trades and for people you follow), or it isn&apos;t a
+          stock or fund.
         </Typography>
       )}
     </Card>
   );
 }
 
-type SortHeader = (key: string, label: ReactNode, align?: "right") => ReactNode;
-
-/** Tighter cells so eight columns fit a laptop screen without scrolling. */
-const compact = {
-  "& td, & th": { px: 1 },
-  "& td:first-of-type, & th:first-of-type": { pl: 2.5 },
-  "& td:last-of-type, & th:last-of-type": { pr: 2.5 },
-} as const;
-
 const wide = { display: { xs: "none", md: "table-cell" } } as const;
-
-const THIS_YEAR = new Date().getFullYear().toString();
-/** "Dec 7" this year, "Dec 7, 2025" before. */
-const shortDay = (d: string) => (d.startsWith(THIS_YEAR) ? day(d).replace(/, \d{4}$/, "") : day(d));
-
-const changeColor = (x: number) => (x >= 0 ? "success.main" : "error.main");
-
-function TradesTable({
-  rows,
-  mode,
-  sortHeader,
-}: {
-  rows: TradeView[];
-  mode: "all" | "person";
-  sortHeader: SortHeader;
-}) {
-  return (
-    <Table size="small" sx={compact}>
-      <TableHead>
-        <TableRow>
-          {sortHeader("disclosed", "Made public")}
-          {mode === "all" && sortHeader("name", "Who")}
-          <TableCell>What</TableCell>
-          {sortHeader("symbol", "Stock")}
-          {sortHeader("amount", <Term k="amountRange">Amount</Term>)}
-          {sortHeader("traded", "Traded")}
-          {sortHeader("delay", <Term k="reportDelay">Delay</Term>, "right")}
-          <TableCell align="right">
-            <Term k="copyTrade">$1,000 copied</Term>
-          </TableCell>
-          {mode === "person" && <TableCell align="right">At their date</TableCell>}
-          {mode === "person" && <TableCell sx={wide} />}
-        </TableRow>
-      </TableHead>
-      <TableBody>
-        {rows.map((t) => (
-          <TableRow key={t.id} hover>
-            <TableCell sx={{ whiteSpace: "nowrap" }}>{shortDay(t.disclosedDate)}</TableCell>
-            {mode === "all" && (
-              <TableCell>
-                <Stack direction="row" sx={{ gap: 1.25, alignItems: "center" }}>
-                  <PersonAvatar name={t.memberName} party={t.party} size={28} />
-                  <Box sx={{ minWidth: 0 }}>
-                    <TextLink
-                      href={`/politicians/${t.memberKey}`}
-                      sx={{ fontWeight: 600, whiteSpace: "nowrap" }}
-                    >
-                      {t.memberName}
-                    </TextLink>
-                    <Typography variant="caption" color="text.secondary" component="div">
-                      {t.party ? `${t.party} · ` : ""}
-                      {CHAMBER_LABEL[t.chamber]} {placeLabel(t.chamber, t.state)}
-                    </Typography>
-                  </Box>
-                </Stack>
-              </TableCell>
-            )}
-            <TableCell>
-              <Chip
-                size="small"
-                label={TYPE_LABEL[t.type]}
-                color={
-                  t.type === "buy"
-                    ? "success"
-                    : t.type === "sell" || t.type === "partial-sell"
-                      ? "error"
-                      : "default"
-                }
-              />
-              {t.owner !== "self" && t.owner !== "unknown" && (
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  component="div"
-                  sx={{ mt: 0.25 }}
-                >
-                  <Term k="tradeOwner">{OWNER_LABEL[t.owner]}</Term>
-                </Typography>
-              )}
-            </TableCell>
-            <TableCell>
-              {t.symbol && t.copyable ? (
-                <TextLink href={`/stocks/${t.symbol}`} sx={{ fontWeight: 700 }}>
-                  {t.symbol}
-                </TextLink>
-              ) : (
-                <Typography component="span" sx={{ fontWeight: 600 }}>
-                  {t.symbol ?? ""}
-                </Typography>
-              )}
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                component="div"
-                sx={{ maxWidth: 200 }}
-                noWrap
-                title={t.assetName}
-              >
-                {t.assetName}
-                {t.assetType && t.assetType !== "Stock" ? ` (${t.assetType})` : ""}
-              </Typography>
-            </TableCell>
-            <TableCell sx={{ whiteSpace: "nowrap" }}>
-              <Tooltip title={t.amountText}>
-                <span>{shortAmount(t.amountMin, t.amountMax)}</span>
-              </Tooltip>
-            </TableCell>
-            <TableCell sx={{ whiteSpace: "nowrap" }}>{shortDay(t.tradeDate)}</TableCell>
-            <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
-              <Typography
-                component="span"
-                variant="body2"
-                color={t.lateDays > 45 ? "warning.main" : "inherit"}
-              >
-                {t.lateDays}d
-              </Typography>
-            </TableCell>
-            <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
-              {t.copied ? (
-                <>
-                  {money(t.copied.value, 0)}{" "}
-                  <Typography component="span" variant="body2" color={changeColor(t.copied.change)}>
-                    {signedPct(t.copied.change)}
-                  </Typography>
-                </>
-              ) : t.copyPending ? (
-                <Typography variant="caption" color="text.secondary">
-                  Buys at the next open
-                </Typography>
-              ) : (
-                ""
-              )}
-            </TableCell>
-            {mode === "person" && (
-              <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
-                {t.theirs ? (
-                  <Typography component="span" variant="body2" color="text.secondary">
-                    {money(t.theirs.value, 0)} {signedPct(t.theirs.change)}
-                  </Typography>
-                ) : (
-                  ""
-                )}
-              </TableCell>
-            )}
-            {mode === "person" && (
-              <TableCell sx={wide}>
-                <Link href={t.url} target="_blank" rel="noopener noreferrer" variant="body2">
-                  Report
-                </Link>
-              </TableCell>
-            )}
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
-  );
-}
 
 function PeopleTable({ rows, sortHeader }: { rows: PoliticianSummary[]; sortHeader: SortHeader }) {
   return (
