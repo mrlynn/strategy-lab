@@ -32,14 +32,16 @@ export const itemSchema = z.object({
   aboutTheCompany: z.boolean(),
   impacts: z
     .array(
+      // Reasons first, labels after: the model writes its argument before picking a
+      // label, instead of picking the first label and explaining it afterwards.
       z.object({
         symbol: z.string(),
+        reasoning: z.string().max(600),
+        counterCase: z.string().max(500),
         leaning,
         strength,
         horizon,
         confidence,
-        reasoning: z.string().max(600),
-        counterCase: z.string().max(500),
       }),
     )
     .min(1)
@@ -60,16 +62,17 @@ How to fill the fields:
 - topic: the closest category.
 - aboutTheCompany: false when the company is only mentioned in passing, in a list, or in a market roundup.
 - impacts: one entry for each ticker you are asked about.
-  - leaning: is this news more likely good or bad for the stock price? Use "neutral" for routine items, "mixed" when there are real points both ways.
-  - strength: how much it could matter: small (routine), moderate, large (could change the company's outlook).
-  - horizon: when it would show: days (a quick reaction), months, years (the long-term story), or unclear.
+  - Write reasoning and counterCase first, then choose the labels that match them.
+  - leaning: is this news more likely good or bad for the stock price? Use "neutral" only for routine paperwork with no new information; results, buybacks, dividends, deals and insider buying usually lean one way or are "mixed".
+  - strength: how much it could matter: small (routine), moderate (results, guidance, a sizable deal or buyback, management changes), large (could change the company's outlook).
+  - horizon: when it would show: days (a quick reaction), months (results, deals, buybacks playing out), years (the long-term story), or unclear. Don't default to days.
   - confidence: how sure you are of the leaning. Low when the article is thin, promotional, or about something uncertain.
   - reasoning: two or three plain sentences on why it leans that way: what investors usually read into this kind of news.
   - counterCase: the best argument the other way, in one or two sentences. Always give one.
 - terms: up to three finance words from the article, explained simply. Empty if none.
 
 Hard rules:
-1. Use only numbers that appear in the article. Never invent figures, price targets or forecasts.
+1. Use only numbers that appear in the article. Never invent figures, price targets or forecasts, and don't work out new totals yourself.
 2. Never say to buy, sell or hold, and never predict a price. Describe how the news could be read.
 3. Company press releases are written to sound good. Weigh what happened, not the tone.
 4. Selling new shares (an offering) usually weighs on the price because each share becomes a smaller slice; say so when it applies.`;
@@ -148,14 +151,15 @@ export async function analyzeItem(opts: {
 // ---------- Roll-up ----------
 
 export const rollupSchema = z.object({
-  score: z.number().int().min(-2).max(2),
-  confidence,
-  headline: z.string().min(1).max(240),
   summary: z.string().max(1400),
   bullCase: z.array(z.string().max(300)).max(4),
   bearCase: z.array(z.string().max(300)).max(4),
   watchFor: z.array(z.string().max(240)).max(4),
   politicians: z.string().max(1000).nullable(),
+  // Judged after the evidence is written out.
+  score: z.number().int().min(-2).max(2),
+  confidence,
+  headline: z.string().min(1).max(240),
 });
 const rollupJsonSchema = z.toJSONSchema(rollupSchema);
 

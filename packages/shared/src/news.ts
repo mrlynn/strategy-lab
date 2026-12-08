@@ -188,8 +188,8 @@ export interface NewsRollup {
 }
 
 /** Bump when the per-item prompt changes. */
-export const NEWS_PROMPT_VERSION = 1;
-export const ROLLUP_PROMPT_VERSION = 1;
+export const NEWS_PROMPT_VERSION = 2;
+export const ROLLUP_PROMPT_VERSION = 2;
 
 export interface RefreshNewsPayload {
   /** Defaults to everything the app follows (My stocks, holdings, ticker, alerts, awards). */
