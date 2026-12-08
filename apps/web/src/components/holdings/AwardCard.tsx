@@ -17,6 +17,7 @@ import { Term } from "@/components/Term";
 import { day, money, pct } from "@/lib/format";
 import type { GrantView } from "@/lib/rsu";
 import { GrantActions, ManualPriceForm } from "./AwardForms";
+import { AwardTabs, AwardWhatIf } from "./AwardWhatIf";
 
 function inDays(n: number): string {
   if (n <= 0) return "today";
@@ -27,7 +28,15 @@ function inDays(n: number): string {
 }
 
 /** One stock award: progress, what's next, value, and the full schedule. */
-export function AwardCard({ view, compact = false }: { view: GrantView; compact?: boolean }) {
+export function AwardCard({
+  view,
+  today,
+  compact = false,
+}: {
+  view: GrantView;
+  today: string;
+  compact?: boolean;
+}) {
   const { grant: g, summary: s } = view;
   const title = g.name ?? `${g.symbol} stock award`;
   const priceNote =
@@ -134,42 +143,63 @@ export function AwardCard({ view, compact = false }: { view: GrantView; compact?
         )}
 
         {!compact && (
-          <Box sx={{ overflowX: "auto" }}>
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell>Vest date</TableCell>
-                  <TableCell align="right">Shares</TableCell>
-                  <TableCell align="right">Running total</TableCell>
-                  <TableCell align="right">Worth at today&apos;s price</TableCell>
-                  <TableCell />
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {s.schedule.map((r) => (
-                  <TableRow
-                    key={r.date}
-                    sx={
-                      r.status === "vested"
-                        ? { "& td": { color: "text.secondary" } }
-                        : r.status === "next"
-                          ? { "& td": { fontWeight: 700 } }
-                          : {}
-                    }
-                  >
-                    <TableCell>{day(r.date)}</TableCell>
-                    <TableCell align="right">{sharesText(r.shares)}</TableCell>
-                    <TableCell align="right">{sharesText(r.runningTotal)}</TableCell>
-                    <TableCell align="right">{money(r.value, 0)}</TableCell>
-                    <TableCell>
-                      {r.status === "vested" && <Chip size="small" label="Vested" />}
-                      {r.status === "next" && <Chip size="small" color="secondary" label="Next" />}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Box>
+          <AwardTabs
+            schedule={
+              <Box sx={{ overflowX: "auto" }}>
+                <Table size="small">
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>Vest date</TableCell>
+                      <TableCell align="right">Shares</TableCell>
+                      <TableCell align="right">Running total</TableCell>
+                      <TableCell align="right">Worth at today&apos;s price</TableCell>
+                      <TableCell />
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {s.schedule.map((r) => (
+                      <TableRow
+                        key={r.date}
+                        sx={
+                          r.status === "vested"
+                            ? { "& td": { color: "text.secondary" } }
+                            : r.status === "next"
+                              ? { "& td": { fontWeight: 700 } }
+                              : {}
+                        }
+                      >
+                        <TableCell>{day(r.date)}</TableCell>
+                        <TableCell align="right">{sharesText(r.shares)}</TableCell>
+                        <TableCell align="right">{sharesText(r.runningTotal)}</TableCell>
+                        <TableCell align="right">{money(r.value, 0)}</TableCell>
+                        <TableCell>
+                          {r.status === "vested" && <Chip size="small" label="Vested" />}
+                          {r.status === "next" && (
+                            <Chip size="small" color="secondary" label="Next" />
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </Box>
+            }
+            whatIf={
+              <AwardWhatIf
+                symbol={g.symbol}
+                vests={g.vests}
+                today={today}
+                price={s.price}
+                priceNote={
+                  s.priceFrom === "market"
+                    ? `${day(s.priceDate)} close`
+                    : s.priceFrom === "manual"
+                      ? "The price you typed"
+                      : "Type the price you see on E*TRADE"
+                }
+              />
+            }
+          />
         )}
       </CardContent>
     </Card>

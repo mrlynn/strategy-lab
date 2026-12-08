@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { findDate, parseVestingSchedule, scheduleText, summarizeGrant } from "./rsu";
+import {
+  findDate,
+  impliedYearlyChange,
+  parseVestingSchedule,
+  projectVests,
+  scheduleText,
+  summarizeGrant,
+} from "./rsu";
 
 describe("findDate", () => {
   it("reads common formats", () => {
@@ -82,5 +89,35 @@ describe("summarizeGrant", () => {
     expect(s.priceFrom).toBe("market");
     expect(s.unvestedValue).toBe(6000 * 200);
     expect(s.vested).toBe(0);
+  });
+});
+
+describe("projectVests", () => {
+  const vests = [
+    { date: "2026-01-01", shares: 50 },
+    { date: "2027-12-08", shares: 100 },
+    { date: "2028-12-07", shares: 100 },
+  ];
+  it("leaves out vested batches and compounds the yearly change", () => {
+    const p = projectVests(vests, "2026-12-08", 100, 0.1, 0.4);
+    expect(p.rows).toHaveLength(2);
+    expect(p.rows[0]!.price).toBeCloseTo(110, 0);
+    expect(p.rows[1]!.price).toBeCloseTo(121, 0);
+    expect(p.flatValue).toBe(20000);
+    expect(p.totalValue).toBeCloseTo(23100, -2);
+    expect(p.afterTax).toBeCloseTo(p.totalValue * 0.6, 6);
+    expect(p.rows[1]!.runningValue).toBeCloseTo(p.totalValue, 6);
+  });
+  it("flat means today's price", () => {
+    const p = projectVests(vests, "2026-12-08", 100, 0);
+    expect(p.totalValue).toBeCloseTo(p.flatValue, 6);
+  });
+});
+
+describe("impliedYearlyChange", () => {
+  it("finds the yearly change that reaches a target", () => {
+    const g = impliedYearlyChange(100, 121, "2026-12-08", "2028-12-07")!;
+    expect(g).toBeCloseTo(0.1, 2);
+    expect(impliedYearlyChange(100, 121, "2026-12-08", "2026-01-01")).toBeNull();
   });
 });

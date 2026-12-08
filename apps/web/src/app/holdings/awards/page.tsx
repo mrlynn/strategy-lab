@@ -16,7 +16,7 @@ import { loadAwards } from "@/lib/rsu";
 export const dynamic = "force-dynamic";
 
 export default async function AwardsPage() {
-  const { grants, totals } = await loadAwards();
+  const { grants, totals, today } = await loadAwards();
   return (
     <AppShell>
       <Stack spacing={3}>
@@ -47,7 +47,7 @@ export default async function AwardsPage() {
         )}
 
         {grants.map((v) => (
-          <AwardCard key={v.grant.id} view={v} />
+          <AwardCard key={v.grant.id} view={v} today={today} />
         ))}
 
         <Card>

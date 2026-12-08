@@ -256,3 +256,73 @@ export function scheduleText(vests: readonly VestEvent[]): string {
     })
     .join("\n");
 }
+
+export interface ProjectedVest extends VestEvent {
+  /** Years from today to the vest date. */
+  years: number;
+  /** Price on the vest date if it changed by `yearlyChange` every year. */
+  price: number;
+  value: number;
+  /** Value of this and every earlier unvested batch. */
+  runningValue: number;
+  /** The same batch at today's price, for comparison. */
+  flatValue: number;
+}
+
+export interface VestProjection {
+  rows: ProjectedVest[];
+  totalShares: number;
+  totalValue: number;
+  flatValue: number;
+  /** After setting aside `taxRate` of each batch. */
+  afterTax: number;
+}
+
+/**
+ * A what-if, not a forecast: the price moves by `yearlyChange` (0.1 = +10%)
+ * each year from `today`, compounding, and each future batch is worth its
+ * shares times the price on its date. Batches already vested are left out.
+ */
+export function projectVests(
+  vests: readonly VestEvent[],
+  today: string,
+  price: number,
+  yearlyChange: number,
+  taxRate = 0,
+): VestProjection {
+  let running = 0;
+  let flat = 0;
+  const rows: ProjectedVest[] = [];
+  for (const v of [...vests].sort((a, b) => a.date.localeCompare(b.date))) {
+    if (v.date <= today) continue;
+    const years = days(today, v.date) / 365.25;
+    const p = price * Math.pow(1 + yearlyChange, years);
+    const value = v.shares * p;
+    running += value;
+    flat += v.shares * price;
+    rows.push({ ...v, years, price: p, value, runningValue: running, flatValue: v.shares * price });
+  }
+  const rate = Math.min(Math.max(taxRate, 0), 1);
+  return {
+    rows,
+    totalShares: rows.reduce((s, r) => s + r.shares, 0),
+    totalValue: running,
+    flatValue: flat,
+    afterTax: running * (1 - rate),
+  };
+}
+
+/**
+ * The yearly change that takes `price` today to `target` on `date`.
+ * Lets someone say "what if it's $300 by the last vest?".
+ */
+export function impliedYearlyChange(
+  price: number,
+  target: number,
+  today: string,
+  date: string,
+): number | null {
+  const years = days(today, date) / 365.25;
+  if (!(price > 0) || !(target > 0) || years <= 0) return null;
+  return Math.pow(target / price, 1 / years) - 1;
+}
