@@ -13,3 +13,4 @@ export * from "./onboarding";
 export * from "./research";
 export * from "./watch";
 export * from "./holdings";
+export * from "./rsu";

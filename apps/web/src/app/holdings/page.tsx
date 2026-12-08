@@ -22,11 +22,12 @@ import { PageExplainer } from "@/components/PageExplainer";
 import { Term } from "@/components/Term";
 import { day, money, pct, signedPct } from "@/lib/format";
 import { loadPortfolio } from "@/lib/holdings";
+import { loadAwards } from "@/lib/rsu";
 
 export const dynamic = "force-dynamic";
 
 export default async function HoldingsPage() {
-  const pf = await loadPortfolio();
+  const [pf, awards] = await Promise.all([loadPortfolio(), loadAwards()]);
   const accounts = [...new Set(pf.rows.map((r) => r.holding.account))];
   const multi = accounts.length > 1;
   const empty = pf.rows.length === 0;
@@ -189,6 +190,39 @@ export default async function HoldingsPage() {
             </Typography>
           </>
         )}
+
+        <Card>
+          <CardContent>
+            <Stack direction="row" sx={{ alignItems: "center", gap: 2, flexWrap: "wrap" }}>
+              <Box sx={{ flexGrow: 1, minWidth: 260 }}>
+                <Typography variant="h2" gutterBottom>
+                  Stock awards from work (<Term k="rsu">RSUs</Term>)
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {awards.grants.length ? (
+                    <>
+                      {awards.grants
+                        .map(
+                          (v) =>
+                            `${v.grant.symbol}: ${sharesText(v.summary.unvested)} shares still to vest${v.summary.next ? `, next ${sharesText(v.summary.next.shares)} on ${day(v.summary.next.date)}` : ""}`,
+                        )
+                        .join(". ")}
+                      .
+                      {awards.totals.unvestedValue != null &&
+                        ` About ${money(awards.totals.unvestedValue, 0)} at today's price, before tax.`}{" "}
+                      Not counted above, because unvested shares aren&apos;t yours yet.
+                    </>
+                  ) : (
+                    "Shares your employer has promised you on a vesting schedule. Add them to see what's vested, what's coming and when, kept apart from what you own."
+                  )}
+                </Typography>
+              </Box>
+              <LinkButton variant="outlined" href="/holdings/awards">
+                {awards.grants.length ? "See vesting schedule" : "Add a stock award"}
+              </LinkButton>
+            </Stack>
+          </CardContent>
+        </Card>
 
         <Card>
           <CardContent>

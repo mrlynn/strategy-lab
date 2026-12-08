@@ -29,6 +29,8 @@ import { STOCK_RULES, computeStockStats, sma } from "@strategy-lab/engine";
 import { parseTickers, positionOf, sharesText, sp500Member } from "@strategy-lab/shared";
 import { SignedMoney } from "@/components/holdings/PortfolioSummary";
 import { loadPortfolio } from "@/lib/holdings";
+import { loadAwards } from "@/lib/rsu";
+import { AwardCard } from "@/components/holdings/AwardCard";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { AskAiCard } from "@/components/assistant/AskAiCard";
@@ -198,23 +200,25 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
   }
 
   const others = (await readyMyStockSymbols(db)).filter((s) => s !== symbol);
-  const [adjusted, strategies, runs, profile, dirInfo, notes, alerts, pf] = await Promise.all([
-    loadAdjusted([symbol, ...COMPARE_FUNDS.map((f) => f.symbol), ...others]),
-    listStrategies(db),
-    backtestRunsCollection(db)
-      .find(
-        { "benchmark.symbol": symbol, status: "complete" },
-        { projection: { equity: 0, notes: 0 } },
-      )
-      .sort({ createdAt: -1 })
-      .limit(20)
-      .toArray(),
-    getStockProfile(db, symbol),
-    getSymbolInfo(db, symbol),
-    listNotes(db, symbol),
-    listAlerts(db, symbol),
-    loadPortfolio(),
-  ]);
+  const [adjusted, strategies, runs, profile, dirInfo, notes, alerts, pf, awards] =
+    await Promise.all([
+      loadAdjusted([symbol, ...COMPARE_FUNDS.map((f) => f.symbol), ...others]),
+      listStrategies(db),
+      backtestRunsCollection(db)
+        .find(
+          { "benchmark.symbol": symbol, status: "complete" },
+          { projection: { equity: 0, notes: 0 } },
+        )
+        .sort({ createdAt: -1 })
+        .limit(20)
+        .toArray(),
+      getStockProfile(db, symbol),
+      getSymbolInfo(db, symbol),
+      listNotes(db, symbol),
+      listAlerts(db, symbol),
+      loadPortfolio(),
+      loadAwards(symbol),
+    ]);
   const series = adjusted.get(symbol);
   const pos = positionOf(pf, symbol);
   if (!series) return <LookUpView symbol={symbol} />;
@@ -346,6 +350,15 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
             </CardContent>
           </Card>
         )}
+
+        {awards.grants.map((v) => (
+          <Stack key={v.grant.id} spacing={0.5}>
+            <AwardCard view={v} compact />
+            <Typography variant="body2" sx={{ textAlign: "right" }}>
+              <TextLink href="/holdings/awards">Full vesting schedule</TextLink>
+            </Typography>
+          </Stack>
+        ))}
 
         <Card>
           <CardContent>

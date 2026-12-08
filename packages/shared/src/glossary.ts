@@ -149,6 +149,21 @@ export const CONCEPT_GLOSSARY = {
     short: "A stock you mean to keep for years, whatever the short-term rules say.",
     long: "Marking a stock this way keeps its daily signals on the Today page but labels them as information only. Selling long-term winners has real costs: taxes on the gain, and the risk of missing the rebound.",
   },
+  rsu: {
+    term: "RSU (restricted stock unit)",
+    short: "Shares your employer has promised you, which become yours bit by bit on set dates.",
+    long: "An employer might grant you 15,000 RSUs that arrive over four years. Until a date arrives the shares aren't yours: if you leave the company, the ones still waiting are usually lost. That's why the lab keeps them apart from what you own.",
+  },
+  vesting: {
+    term: "Vesting",
+    short: "The moment promised shares actually become yours.",
+    long: "On each vest date a batch of shares lands in your stock plan account (E*TRADE for many employers). They count as pay that day, so tax is usually taken by holding back or selling some of them: expect fewer shares to arrive than the schedule says. A common pattern is a one-year 'cliff' (a big first batch after a year) and then a smaller batch every three months.",
+  },
+  unvested: {
+    term: "Unvested shares",
+    short: "Promised shares whose vest date hasn't come yet. Not yours yet.",
+    long: "Their value here is just today's price times the number of shares, before tax. The real amount depends on the price on each vest day, which nobody knows ahead of time. When they vest, that day's price becomes their price paid (cost basis).",
+  },
   costBasis: {
     term: "Price paid (cost basis)",
     short: "What you paid for your shares, including any you added later.",
