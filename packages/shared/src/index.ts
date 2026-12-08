@@ -7,3 +7,4 @@ export * from "./my-stocks";
 export * from "./daily";
 export * from "./onboarding";
 export * from "./research";
+export * from "./assistant";

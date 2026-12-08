@@ -136,6 +136,19 @@ reports what rules would have done; it doesn't recommend trades.
 - **The screener** ("Ideas to explore") needs prices for all S&P 500 members. "Set up the screener" downloads them once (about 5 to 15 minutes on the free plan); after that, every evening refresh queues `refresh-screener`, which tops them up and recomputes the numbers in `stock_stats`. Presets: steady climbers, near a 1-year high, dip in an uptrend, calm movers, beat the S&P 500 last year, big drops. Each says what it checks and the catch. They describe the past; none is a recommendation.
 - The S&P 500 list lives in `packages/shared/src/sp500.ts`. Refresh it now and then with `npm run data:sp500` (public-domain list from github.com/datasets/s-and-p-500-companies). It is today's membership, so screens over past years carry survivorship bias.
 
+## Ask AI (local research assistant)
+
+`/assistant`, plus an "Ask AI" panel on every stock page and backtest result. It runs on a free local model through [Ollama](https://ollama.com), so nothing leaves your Mac and there's no bill.
+
+1. Install and open Ollama, then `ollama pull qwen4` (or a smaller model such as `qwen3:8b`).
+2. Optional in `.env.local`: `AI_MODEL` (defaults to the best installed model, Qwen 4 first), `OLLAMA_HOST` (default `http://localhost:11434`), `AI_THINK=true` for slower, more careful answers.
+
+How it stays honest:
+
+- The app works out every number first (trend, swings, drops, RSI, MACD, Bollinger position, past backtests, and "what happened after this setup before" from `engine/patterns.ts`) and gives the model only that numbered fact sheet. Answers cite facts as chips you can hover; the full sheet is one click away.
+- The prompt forbids predictions and buy/sell calls. Any number in an answer that isn't in the facts (or the question) gets a warning under the answer.
+- "Test a hunch" asks the model to write the idea in a small rule vocabulary (`IdeaCondition` in `shared/assistant.ts`, constrained by a JSON Schema). The app compiles it into the real rule format (`engine/ideas.ts`) with its own costs, sizing and benchmark, shows the exact rules and the model's guesses, and only then runs a normal backtest with the in-sample / out-of-sample split.
+
 ## Running a backtest from the command line
 
 ```sh

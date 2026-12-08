@@ -51,7 +51,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
             variant="h6"
             color="inherit"
             underline="none"
-            sx={{ fontWeight: 700, mr: 2 }}
+            sx={{ fontWeight: 700, mr: 2, whiteSpace: "nowrap" }}
           >
             Strategy Lab
           </TextLink>
@@ -60,9 +60,10 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
           <NavButton href="/pots">Play money</NavButton>
           <NavButton href="/stocks">My stocks</NavButton>
           <NavButton href="/research">Research</NavButton>
+          <NavButton href="/assistant">Ask AI</NavButton>
           <ExploreMenu items={explore} />
           <Box sx={{ flexGrow: 1 }} />
-          <Box sx={{ display: { xs: "none", lg: "block" }, mr: 1 }}>
+          <Box sx={{ display: { xs: "none", xl: "block" }, mr: 1 }}>
             <StockSearch size="small" width={240} placeholder="Look up a stock" />
           </Box>
           {session?.user && (

@@ -29,6 +29,7 @@ import { STOCK_RULES, computeStockStats, sma } from "@strategy-lab/engine";
 import { parseTickers, sp500Member } from "@strategy-lab/shared";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
+import { AskAiCard } from "@/components/assistant/AskAiCard";
 import { LinkButton, TextLink } from "@/components/links";
 import { StockExplorer, type ExplorerData } from "@/components/stocks/StockExplorer";
 import { StockResearch } from "@/components/stocks/StockResearch";
@@ -334,6 +335,8 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
             </Typography>
           </CardContent>
         </Card>
+
+        <AskAiCard symbol={symbol} />
 
         <StockResearch
           data={chartData}

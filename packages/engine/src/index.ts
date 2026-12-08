@@ -13,3 +13,5 @@ export * from "./stock-rules";
 export * from "./signals";
 export * from "./aggressive";
 export * from "./stock-stats";
+export * from "./ideas";
+export * from "./patterns";

@@ -20,6 +20,7 @@ import {
 import { describeStrategy, drawdownSeries, monthlyReturns } from "@strategy-lab/engine";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
+import { AskAiCard } from "@/components/assistant/AskAiCard";
 import { ActionButton } from "@/components/ActionButton";
 import { LinkButton } from "@/components/links";
 import { Term } from "@/components/Term";
@@ -148,6 +149,8 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
         </Stack>
 
         {run.verdict && <VerdictBanner verdict={run.verdict} />}
+
+        {run.status === "complete" && <AskAiCard runId={run._id.toHexString()} />}
 
         {full && benchFull && (
           <Stack direction={{ xs: "column", md: "row" }} spacing={2}>

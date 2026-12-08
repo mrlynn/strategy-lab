@@ -1,0 +1,174 @@
+/**
+ * The research assistant: a local language model that explains numbers the app
+ * computed. It never sees raw prices it could misquote, only a numbered fact
+ * sheet, and it is told to cite each fact it uses as [F3].
+ */
+
+/** One number (or short statement) the app worked out, with where it came from. */
+export interface Fact {
+  /** "F1", "F2", ... in the order given to the model. */
+  id: string;
+  label: string;
+  /** Already formatted for reading, e.g. "+12.4%" or "$187.20" or "above". */
+  value: string;
+  /** Plain-English meaning, for the hover card. */
+  hint?: string;
+}
+
+export interface FactSheet {
+  /** What the sheet is about, e.g. "AAPL" or "Golden cross v2, run of Dec 7". */
+  title: string;
+  /** Last trading day the numbers include. */
+  asOf: string | null;
+  facts: Fact[];
+}
+
+export type AssistantContext =
+  { kind: "stock"; symbol: string } | { kind: "run"; runId: string } | { kind: "overview" };
+
+export interface ChatTurn {
+  role: "user" | "assistant";
+  content: string;
+}
+
+/** One line of the streamed answer (newline-delimited JSON). */
+export type AskEvent =
+  | { type: "facts"; sheet: FactSheet; model: string }
+  | { type: "text"; text: string }
+  | { type: "done" }
+  | { type: "error"; message: string };
+
+// ---------- Hunch → rules ----------
+
+/**
+ * The small rule vocabulary the model may use to write down a hunch. The app
+ * turns it into a real strategy (compileIdea in the engine), so the model never
+ * writes the full JSON rule format itself.
+ */
+export type IdeaCondition =
+  | { kind: "priceAboveAverage"; days: number }
+  | { kind: "priceBelowAverage"; days: number }
+  | { kind: "priceCrossesAboveAverage"; days: number }
+  | { kind: "priceCrossesBelowAverage"; days: number }
+  | { kind: "averageCrossesAbove"; fastDays: number; slowDays: number }
+  | { kind: "averageCrossesBelow"; fastDays: number; slowDays: number }
+  | { kind: "rsiBelow"; level: number }
+  | { kind: "rsiAbove"; level: number }
+  | { kind: "newHigh"; days: number }
+  | { kind: "newLow"; days: number }
+  | { kind: "droppedPercent"; percent: number; days: number }
+  | { kind: "rosePercent"; percent: number; days: number }
+  | { kind: "macdCrossesAbove" }
+  | { kind: "macdCrossesBelow" }
+  | { kind: "belowLowerBand" }
+  | { kind: "aboveUpperBand" };
+
+export type IdeaConditionKind = IdeaCondition["kind"];
+
+export interface Idea {
+  /** Short name, e.g. "Buy AAPL dips in an uptrend". */
+  name: string;
+  /** Tickers to test it on. */
+  symbols: string[];
+  /** All must be true to buy. */
+  buyWhen: IdeaCondition[];
+  /** Any one sells. May be empty if a stop handles selling. */
+  sellWhen: IdeaCondition[];
+  stopLossPercent: number | null;
+  trailingStopPercent: number | null;
+  takeProfitPercent: number | null;
+  maxDaysHeld: number | null;
+  /** The model's plain-English summary of the idea. */
+  summary: string;
+  /** Where the model had to guess or simplify what was asked. */
+  assumptions: string[];
+}
+
+/** What the model's rule vocabulary means, for the prompt and for the UI. */
+export const IDEA_CONDITION_HELP: Record<IdeaConditionKind, string> = {
+  priceAboveAverage: "the close is above its N-day average (days)",
+  priceBelowAverage: "the close is below its N-day average (days)",
+  priceCrossesAboveAverage: "the close crosses from below to above its N-day average (days)",
+  priceCrossesBelowAverage: "the close crosses from above to below its N-day average (days)",
+  averageCrossesAbove:
+    "the fastDays-day average crosses above the slowDays-day average (a 'golden cross' is 50 over 200)",
+  averageCrossesBelow:
+    "the fastDays-day average crosses below the slowDays-day average (a 'death cross' is 50 under 200)",
+  rsiBelow: "14-day RSI is below level (30 or under means recent days were mostly down)",
+  rsiAbove: "14-day RSI is above level (70 or over means recent days were mostly up)",
+  newHigh: "the close is higher than every close of the previous N days (days)",
+  newLow: "the close is lower than every close of the previous N days (days)",
+  droppedPercent: "the close is at least percent% lower than it was days trading days ago",
+  rosePercent: "the close is at least percent% higher than it was days trading days ago",
+  macdCrossesAbove: "the MACD line crosses above its signal line (momentum turning up)",
+  macdCrossesBelow: "the MACD line crosses below its signal line (momentum turning down)",
+  belowLowerBand:
+    "the close is below the lower Bollinger band (unusually low for the last 20 days)",
+  aboveUpperBand:
+    "the close is above the upper Bollinger band (unusually high for the last 20 days)",
+};
+
+// ---------- Checking the answer ----------
+
+const NUMBER_RE = /([-+−]?\$?\d[\d,]*(?:\.\d+)?)(\s*%)?/g;
+
+function parseNum(s: string): number {
+  return Number(s.replace(/[$,+\s]/g, "").replace("−", "-"));
+}
+
+/** Every number in a fact value, as written and (for percents) as a fraction too. */
+function factNumbers(facts: readonly Fact[]): number[] {
+  const out: number[] = [];
+  for (const f of facts) {
+    for (const m of f.value.matchAll(NUMBER_RE)) {
+      const v = parseNum(m[1]!);
+      if (Number.isFinite(v)) out.push(Math.abs(v));
+    }
+    for (const m of f.label.matchAll(NUMBER_RE)) {
+      const v = parseNum(m[1]!);
+      if (Number.isFinite(v)) out.push(Math.abs(v));
+    }
+  }
+  return out;
+}
+
+/**
+ * Numbers in the answer that don't match any fact (or the question), allowing
+ * for rounding. Small whole numbers ("3 reasons", "50-day"), years and dates are
+ * skipped. Used to warn when a model makes a number up.
+ */
+export function unsupportedNumbers(
+  answer: string,
+  facts: readonly Fact[],
+  alsoAllowed = "",
+): string[] {
+  const known = factNumbers(facts);
+  for (const m of alsoAllowed.matchAll(NUMBER_RE)) known.push(Math.abs(parseNum(m[1]!)));
+  // Dates like 2024-03-05 and fact ids like F12 aren't amounts.
+  const text = answer.replace(/\d{4}-\d{2}-\d{2}/g, " ").replace(/\[?F\d+\]?/g, " ");
+  const out: string[] = [];
+  for (const m of text.matchAll(NUMBER_RE)) {
+    const raw = m[0].trim();
+    const v = Math.abs(parseNum(m[1]!));
+    if (!Number.isFinite(v)) continue;
+    const isPct = !!m[2];
+    const isMoney = m[1]!.includes("$");
+    if (!isPct && !isMoney && Number.isInteger(v) && v <= 400) continue; // counts, day lengths
+    if (!isPct && !isMoney && v >= 1900 && v <= 2100 && Number.isInteger(v)) continue; // years
+    const decimals = (m[1]!.split(".")[1] ?? "").length;
+    const tol = Math.max(0.5 * 10 ** -decimals, v * 0.01) + 1e-9;
+    if (known.some((k) => Math.abs(k - v) <= tol)) continue;
+    if (!out.includes(raw)) out.push(raw);
+  }
+  return out;
+}
+
+/** The fact ids an answer cites, in order of first use. */
+export function citedFacts(answer: string): string[] {
+  const out: string[] = [];
+  for (const m of answer.matchAll(/F(\d+)/g)) {
+    const id = `F${m[1]}`;
+    if (!out.includes(id)) out.push(id);
+  }
+  return out;
+}
