@@ -16,3 +16,4 @@ export * from "./stock-stats";
 export * from "./ideas";
 export * from "./patterns";
 export * from "./buy-check";
+export * from "./copy-trades";

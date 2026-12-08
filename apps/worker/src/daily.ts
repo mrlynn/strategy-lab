@@ -12,7 +12,7 @@ import {
   type FollowDoc,
   type PotDoc,
 } from "@strategy-lab/db";
-import { ruleTrust, runBacktest, signalRows } from "@strategy-lab/engine";
+import { ruleTrust, runBacktest, signalRows, type CopyResult } from "@strategy-lab/engine";
 import type {
   BacktestResult,
   PotOrder,
@@ -21,6 +21,7 @@ import type {
   PotTrade,
   StrategySpec,
 } from "@strategy-lab/shared";
+import { runCopySleeve } from "./politicians/copy";
 import { nyClock } from "./schedule";
 
 const POT_BENCHMARK = "SPY";
@@ -85,14 +86,20 @@ export async function computePot(
   pot: PotDoc,
   now: Date = new Date(),
 ): Promise<PotSnapshot> {
-  const results: { name: string; capital: number; result: BacktestResult | null }[] = [];
+  const results: SleeveOutcome[] = [];
   const notes: string[] = [];
   for (const sleeve of pot.sleeves) {
     const capital = (pot.amount * sleeve.weight) / 100;
+    if (sleeve.copy) {
+      const r = await runCopySleeve(db, sleeve.copy, capital, pot.startDate, now);
+      results.push(r ? fromCopy(sleeve.name, capital, r) : idle(sleeve.name, capital));
+      if (r) for (const n of r.notes.slice(0, 5)) notes.push(`${sleeve.name}: ${n}`);
+      continue;
+    }
     const version = await getStrategyVersion(db, sleeve.strategyVersionId);
     if (!version) {
       notes.push(`${sleeve.name}: its strategy version was deleted, so it holds cash.`);
-      results.push({ name: sleeve.name, capital, result: null });
+      results.push(idle(sleeve.name, capital));
       continue;
     }
     const spec: StrategySpec = {
@@ -102,7 +109,7 @@ export async function computePot(
     };
     const { bars, actions, last } = await loadFor(db, spec, now);
     if (!last || last < pot.startDate) {
-      results.push({ name: sleeve.name, capital, result: null });
+      results.push(idle(sleeve.name, capital));
       continue;
     }
     const result = runBacktest({
@@ -112,19 +119,19 @@ export async function computePot(
       range: { start: pot.startDate, end: last },
       forward: true,
     });
-    results.push({ name: sleeve.name, capital, result });
+    results.push(fromBacktest(sleeve.name, capital, result));
+    for (const n of result.notes)
+      if (n.kind === "orderCut" || n.kind === "orderCancelled")
+        notes.push(`${sleeve.name}: ${n.message}`);
   }
 
   // Add the sleeves up day by day. A sleeve with no data yet counts as cash.
-  const dates = [
-    ...new Set(results.flatMap((r) => r.result?.equity.map((e) => e.date) ?? [])),
-  ].sort();
+  const dates = [...new Set(results.flatMap((r) => r.curve.map((e) => e.date)))].sort();
   const curve = dates.map((date) => {
     let equity = 0;
     let benchmark = 0;
     for (const r of results) {
-      const pts = r.result?.equity ?? [];
-      const p = [...pts].reverse().find((e) => e.date <= date);
+      const p = [...r.curve].reverse().find((e) => e.date <= date);
       equity += p ? p.equity : r.capital;
       benchmark += p ? p.benchmark : r.capital;
     }
@@ -140,39 +147,7 @@ export async function computePot(
     return worst;
   };
 
-  const positions: PotPosition[] = [];
-  const orders: PotOrder[] = [];
-  const trades: PotTrade[] = [];
-  let cash = 0;
-  let costs = 0;
-  let tradeCount = 0;
-  for (const r of results) {
-    const end = r.result?.endState;
-    cash += end ? end.cash : r.capital;
-    if (!r.result || !end) continue;
-    positions.push(...end.positions.map((p) => ({ ...p, sleeve: r.name })));
-    orders.push(...end.orders.map((o) => ({ ...o, sleeve: r.name })));
-    for (const t of r.result.trades) {
-      costs +=
-        t.entry.commission + t.entry.slippage + (t.exit ? t.exit.commission + t.exit.slippage : 0);
-      if (!t.exit) continue;
-      tradeCount++;
-      trades.push({
-        sleeve: r.name,
-        symbol: t.symbol,
-        entryDate: t.entry.date,
-        entryPrice: t.entry.price,
-        exitDate: t.exit.date,
-        exitPrice: t.exit.price,
-        reason: t.exit.reason,
-        pnl: t.pnl,
-        pnlPct: t.pnlPct,
-      });
-    }
-    for (const n of r.result.notes)
-      if (n.kind === "orderCut" || n.kind === "orderCancelled")
-        notes.push(`${r.name}: ${n.message}`);
-  }
+  const trades = results.flatMap((r) => r.trades);
   trades.sort((a, b) => (a.exitDate < b.exitDate ? 1 : -1));
   const lastPoint = curve.at(-1);
   const value = lastPoint?.equity ?? pot.amount;
@@ -182,24 +157,125 @@ export async function computePot(
     computedAt: now,
     firstDay: curve[0]?.date ?? null,
     value,
-    cash,
+    cash: results.reduce((a, r) => a + r.cash, 0),
     benchmarkValue,
     totalReturn: value / pot.amount - 1,
     benchmarkReturn: benchmarkValue / pot.amount - 1,
     maxDrawdown: dd([pot.amount, ...curve.map((c) => c.equity)]),
     benchmarkMaxDrawdown: dd([pot.amount, ...curve.map((c) => c.benchmark)]),
-    costsPaid: costs,
-    tradeCount,
-    positions,
-    orders,
+    costsPaid: results.reduce((a, r) => a + r.costs, 0),
+    tradeCount: trades.length,
+    positions: results.flatMap((r) => r.positions),
+    orders: results.flatMap((r) => r.orders),
     recentTrades: trades.slice(0, 50),
     curve,
     sleeves: results.map((r) => ({
       name: r.name,
       start: r.capital,
-      value: r.result?.equity.at(-1)?.equity ?? r.capital,
+      value: r.curve.at(-1)?.equity ?? r.capital,
     })),
     notes: notes.slice(-20),
+  };
+}
+
+/** One pot share's result in a common shape, whether it ran rules or copied trades. */
+interface SleeveOutcome {
+  name: string;
+  capital: number;
+  curve: { date: string; equity: number; benchmark: number }[];
+  cash: number;
+  costs: number;
+  positions: PotPosition[];
+  orders: PotOrder[];
+  trades: PotTrade[];
+}
+
+const idle = (name: string, capital: number): SleeveOutcome => ({
+  name,
+  capital,
+  curve: [],
+  cash: capital,
+  costs: 0,
+  positions: [],
+  orders: [],
+  trades: [],
+});
+
+function fromBacktest(name: string, capital: number, r: BacktestResult): SleeveOutcome {
+  const end = r.endState;
+  let costs = 0;
+  const trades: PotTrade[] = [];
+  for (const t of r.trades) {
+    costs +=
+      t.entry.commission + t.entry.slippage + (t.exit ? t.exit.commission + t.exit.slippage : 0);
+    if (!t.exit) continue;
+    trades.push({
+      sleeve: name,
+      symbol: t.symbol,
+      entryDate: t.entry.date,
+      entryPrice: t.entry.price,
+      exitDate: t.exit.date,
+      exitPrice: t.exit.price,
+      reason: t.exit.reason,
+      pnl: t.pnl,
+      pnlPct: t.pnlPct,
+    });
+  }
+  return {
+    name,
+    capital,
+    curve: r.equity.map((e) => ({ date: e.date, equity: e.equity, benchmark: e.benchmark })),
+    cash: end ? end.cash : capital,
+    costs,
+    positions: end?.positions.map((p) => ({ ...p, sleeve: name })) ?? [],
+    orders: end?.orders.map((o) => ({ ...o, sleeve: name })) ?? [],
+    trades,
+  };
+}
+
+function fromCopy(name: string, capital: number, r: CopyResult): SleeveOutcome {
+  const lastDate = r.end;
+  return {
+    name,
+    capital,
+    curve: r.curve,
+    cash: r.cash,
+    costs: r.costsPaid,
+    positions: r.positions.map((p) => ({
+      sleeve: name,
+      symbol: p.symbol,
+      shares: p.shares,
+      entryDate: p.firstBought,
+      entryPrice: p.cost / p.shares,
+      lastDate,
+      lastClose: p.lastPrice,
+      value: p.value,
+      pnl: p.value - p.cost,
+      pnlPct: p.value / p.cost - 1,
+      barsHeld: 0,
+    })),
+    orders: r.pending.map((o) => ({
+      sleeve: name,
+      side: o.side,
+      symbol: o.symbol,
+      signalDate: o.signalDate,
+      shares: 0,
+      why:
+        o.side === "buy"
+          ? "A purchase they reported; copied at the next open."
+          : "A sale they reported; copied at the next open.",
+    })),
+    trades: r.roundTrips.map((t) => ({
+      sleeve: name,
+      symbol: t.symbol,
+      entryDate: t.entryDate,
+      entryPrice: t.entryPrice,
+      exitDate: t.exitDate,
+      exitPrice: t.exitPrice,
+      reason: "rule",
+      pnl: t.pnl,
+      pnlPct: t.pnlPct,
+    })),
   };
 }
 

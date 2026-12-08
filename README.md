@@ -149,6 +149,19 @@ How it stays honest:
 - The prompt forbids predictions and buy/sell calls. Any number in an answer that isn't in the facts (or the question) gets a warning under the answer.
 - "Test a hunch" asks the model to write the idea in a small rule vocabulary (`IdeaCondition` in `shared/assistant.ts`, constrained by a JSON Schema). The app compiles it into the real rule format (`engine/ideas.ts`) with its own costs, sizing and benchmark, shows the exact rules and the model's guesses, and only then runs a normal backtest with the in-sample / out-of-sample split.
 
+## Politicians' trades
+
+Explore → **Politicians' trades** (`/politicians`) lists the stock trades members of Congress report under the STOCK Act, from the two free, official sources:
+
+- **House**: the Clerk's yearly index (`disclosures-clerk.house.gov/public_disc/financial-pdfs/{YEAR}FD.zip`) and each online-filed report's PDF, read by text position with pdf.js.
+- **Senate**: the eFD site (`efdsearch.senate.gov`). The site asks visitors to accept its terms first (no commercial use, credit ratings or fundraising); the worker accepts them for personal use on each run.
+
+Paper reports are scanned images and are listed with a link instead of being read. The worker job `refresh-politicians` runs each evening after the bar refresh (and from the page's button). The first run reads this year's and last year's reports, a couple of thousand, and takes 20 to 40 minutes; later runs only read new ones. It then downloads prices (Alpaca) for recently bought tickers and for people you follow.
+
+Each person's page has a copy test: $1,000 into every reported stock or fund purchase at the market open **after the report went public** (never the trade date, which nobody outside knew), sales copied for shares bought from that person, compared with the same dollars in SPY on the same days. Their own trade-date timing is shown too, as the impossible upper bound. From there you can start a play-money pot that copies them from today on.
+
+After pulling this, run `npm run db:setup` to create the `politician_filings`, `politician_trades` and `followed_politicians` collections.
+
 ## Running a backtest from the command line
 
 ```sh

@@ -31,6 +31,13 @@ export const refreshBars: JobHandler<"refresh-bars"> = async (job, ctx) => {
       { tradingDate: job.payload.tradingDate },
       { dedupeKey: `refresh-screener:${job.payload.tradingDate}`, maxAttempts: 2 },
     );
+    // New congressional trade reports (they're filed on weekdays; once a day is plenty).
+    await enqueueJob(
+      ctx.db,
+      "refresh-politicians",
+      {},
+      { dedupeKey: `refresh-politicians:${job.payload.tradingDate}`, maxAttempts: 2 },
+    );
     await enqueueJob(
       ctx.db,
       "refresh-symbols",

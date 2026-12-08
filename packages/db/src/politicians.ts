@@ -1,0 +1,288 @@
+import { ObjectId, type Db, type Filter } from "mongodb";
+import type {
+  Chamber,
+  FollowedPolitician,
+  PoliticianDataStatus,
+  PoliticianFiling,
+  PoliticianSummary,
+  PoliticianTrade,
+} from "@strategy-lab/shared";
+import { COLLECTIONS } from "./collections";
+
+/** Report ids are the Clerk's DocID or the Senate's report id, prefixed by chamber. */
+export type PoliticianFilingDoc = Omit<PoliticianFiling, "_id"> & { _id: string };
+export type PoliticianTradeDoc = Omit<PoliticianTrade, "_id"> & { _id: ObjectId };
+export type FollowedPoliticianDoc = FollowedPolitician & { _id?: ObjectId };
+
+interface PoliticianStatusDoc {
+  _id: "politicians";
+  lastRunAt?: Date;
+  lastError?: string;
+  fromYear?: number;
+}
+
+export function politicianFilingsCollection(db: Db) {
+  return db.collection<PoliticianFilingDoc>(COLLECTIONS.politicianFilings);
+}
+export function politicianTradesCollection(db: Db) {
+  return db.collection<PoliticianTradeDoc>(COLLECTIONS.politicianTrades);
+}
+export function followedPoliticiansCollection(db: Db) {
+  return db.collection<FollowedPoliticianDoc>(COLLECTIONS.followedPoliticians);
+}
+const statusCollection = (db: Db) => db.collection<PoliticianStatusDoc>(COLLECTIONS.appState);
+
+export async function knownFilingIds(db: Db, chamber: Chamber): Promise<Set<string>> {
+  const docs = await politicianFilingsCollection(db)
+    // Failed reads are tried again next time.
+    .find({ chamber, status: { $ne: "failed" } }, { projection: { _id: 1 } })
+    .toArray();
+  return new Set(docs.map((d) => d._id));
+}
+
+type TradeInput = Omit<PoliticianTrade, "_id" | "filingId">;
+
+const signature = (
+  t: Pick<
+    PoliticianTrade,
+    "memberKey" | "tradeDate" | "assetName" | "type" | "owner" | "amountText"
+  >,
+) => [t.memberKey, t.tradeDate, t.assetName.toLowerCase(), t.type, t.owner, t.amountText].join("|");
+
+/**
+ * Saves one report and replaces its trade lines. An amended report usually
+ * repeats the original's lines, so for amendments, lines that match one the
+ * person already reported are skipped rather than counted twice.
+ */
+export async function saveFiling(
+  db: Db,
+  filing: PoliticianFilingDoc,
+  trades: TradeInput[],
+  opts: { amendment?: boolean } = {},
+): Promise<number> {
+  const col = politicianTradesCollection(db);
+  await col.deleteMany({ filingId: filing._id });
+  let keep = trades;
+  if (opts.amendment && trades.length) {
+    const existing = await col
+      .find(
+        { memberKey: filing.memberKey },
+        {
+          projection: {
+            _id: 0,
+            memberKey: 1,
+            tradeDate: 1,
+            assetName: 1,
+            type: 1,
+            owner: 1,
+            amountText: 1,
+          },
+        },
+      )
+      .toArray();
+    const counts = new Map<string, number>();
+    for (const e of existing) counts.set(signature(e), (counts.get(signature(e)) ?? 0) + 1);
+    keep = trades.filter((t) => {
+      const k = signature(t);
+      const n = counts.get(k) ?? 0;
+      if (n > 0) {
+        counts.set(k, n - 1);
+        return false;
+      }
+      return true;
+    });
+  }
+  if (keep.length)
+    await col.insertMany(keep.map((t) => ({ ...t, _id: new ObjectId(), filingId: filing._id })));
+  await politicianFilingsCollection(db).replaceOne(
+    { _id: filing._id },
+    { ...filing, tradeCount: keep.length },
+    { upsert: true },
+  );
+  return keep.length;
+}
+
+export interface TradeQuery {
+  memberKeys?: string[];
+  symbol?: string;
+  chamber?: Chamber;
+  types?: PoliticianTrade["type"][];
+  /** Only stocks and funds with a ticker. */
+  copyableOnly?: boolean;
+  disclosedFrom?: string;
+  limit?: number;
+}
+
+export async function listPoliticianTrades(
+  db: Db,
+  q: TradeQuery = {},
+): Promise<PoliticianTradeDoc[]> {
+  const f: Filter<PoliticianTradeDoc> = {};
+  if (q.memberKeys) f.memberKey = { $in: q.memberKeys };
+  if (q.symbol) f.symbol = q.symbol.toUpperCase();
+  if (q.chamber) f.chamber = q.chamber;
+  if (q.types) f.type = { $in: q.types };
+  if (q.copyableOnly) f.copyable = true;
+  if (q.disclosedFrom) f.disclosedDate = { $gte: q.disclosedFrom };
+  const cur = politicianTradesCollection(db)
+    .find(f)
+    .sort({ disclosedDate: -1, tradeDate: -1, _id: 1 });
+  if (q.limit) cur.limit(q.limit);
+  return cur.toArray();
+}
+
+/** Everyone with at least one trade line, busiest first. */
+export async function listPoliticians(
+  db: Db,
+  opts: { sinceDisclosed?: string } = {},
+): Promise<PoliticianSummary[]> {
+  const followed = new Set((await listFollowedPoliticians(db)).map((f) => f.memberKey));
+  const rows = await politicianTradesCollection(db)
+    .aggregate<{
+      _id: string;
+      memberName: string;
+      chamber: Chamber;
+      state?: string;
+      trades: number;
+      buys: number;
+      sells: number;
+      lastDisclosed: string;
+      late: number[];
+      symbols: (string | null)[];
+    }>([
+      ...(opts.sinceDisclosed
+        ? [{ $match: { disclosedDate: { $gte: opts.sinceDisclosed } } }]
+        : []),
+      { $sort: { disclosedDate: -1 } },
+      {
+        $group: {
+          _id: "$memberKey",
+          memberName: { $first: "$memberName" },
+          chamber: { $first: "$chamber" },
+          state: { $first: "$state" },
+          trades: { $sum: 1 },
+          buys: { $sum: { $cond: [{ $eq: ["$type", "buy"] }, 1, 0] } },
+          sells: { $sum: { $cond: [{ $in: ["$type", ["sell", "partial-sell"]] }, 1, 0] } },
+          lastDisclosed: { $max: "$disclosedDate" },
+          late: { $push: "$lateDays" },
+          symbols: { $push: { $cond: ["$copyable", "$symbol", null] } },
+        },
+      },
+      { $sort: { trades: -1 } },
+    ])
+    .toArray();
+  return rows.map((r) => {
+    const late = [...r.late].sort((a, b) => a - b);
+    const counts = new Map<string, number>();
+    for (const s of r.symbols) if (s) counts.set(s, (counts.get(s) ?? 0) + 1);
+    return {
+      memberKey: r._id,
+      memberName: r.memberName,
+      chamber: r.chamber,
+      ...(r.state ? { state: r.state } : {}),
+      trades: r.trades,
+      buys: r.buys,
+      sells: r.sells,
+      lastDisclosed: r.lastDisclosed,
+      medianLateDays: late.length ? late[Math.floor(late.length / 2)]! : null,
+      topSymbols: [...counts.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5)
+        .map(([s]) => s),
+      followed: followed.has(r._id),
+    };
+  });
+}
+
+export async function getPolitician(db: Db, memberKey: string): Promise<PoliticianSummary | null> {
+  const t = await politicianTradesCollection(db).findOne({ memberKey });
+  if (!t) return null;
+  const [s] = (await listPoliticians(db)).filter((p) => p.memberKey === memberKey);
+  return s ?? null;
+}
+
+export async function listPoliticianFilings(
+  db: Db,
+  q: { memberKey?: string; status?: PoliticianFiling["status"]; limit?: number } = {},
+): Promise<PoliticianFilingDoc[]> {
+  const f: Filter<PoliticianFilingDoc> = {};
+  if (q.memberKey) f.memberKey = q.memberKey;
+  if (q.status) f.status = q.status;
+  return politicianFilingsCollection(db)
+    .find(f)
+    .sort({ disclosedDate: -1 })
+    .limit(q.limit ?? 200)
+    .toArray();
+}
+
+export async function listFollowedPoliticians(db: Db): Promise<FollowedPoliticianDoc[]> {
+  return followedPoliticiansCollection(db).find({}).sort({ followedAt: 1 }).toArray();
+}
+
+export async function followPolitician(
+  db: Db,
+  p: Omit<FollowedPolitician, "followedAt">,
+  now = new Date(),
+): Promise<void> {
+  await followedPoliticiansCollection(db).updateOne(
+    { memberKey: p.memberKey },
+    { $setOnInsert: { ...p, followedAt: now } },
+    { upsert: true },
+  );
+}
+
+export async function unfollowPolitician(db: Db, memberKey: string): Promise<void> {
+  await followedPoliticiansCollection(db).deleteOne({ memberKey });
+}
+
+/** Tickers (stocks and funds) these people traded. */
+export async function politicianSymbols(db: Db, memberKeys: readonly string[]): Promise<string[]> {
+  if (!memberKeys.length) return [];
+  const s = await politicianTradesCollection(db).distinct("symbol", {
+    memberKey: { $in: [...memberKeys] },
+    copyable: true,
+  });
+  return (s.filter(Boolean) as string[]).sort();
+}
+
+/** Tickers of purchases disclosed on or after a date (for the "latest" list's what-ifs). */
+export async function recentlyBoughtSymbols(db: Db, since: string): Promise<string[]> {
+  const s = await politicianTradesCollection(db).distinct("symbol", {
+    disclosedDate: { $gte: since },
+    copyable: true,
+    type: "buy",
+  });
+  return (s.filter(Boolean) as string[]).sort();
+}
+
+export async function setPoliticianStatus(
+  db: Db,
+  patch: { lastRunAt?: Date; lastError?: string | null; fromYear?: number },
+): Promise<void> {
+  const { lastError, ...rest } = patch;
+  await statusCollection(db).updateOne(
+    { _id: "politicians" },
+    {
+      $set: { ...rest, ...(lastError ? { lastError } : {}) },
+      ...(lastError === null ? { $unset: { lastError: "" } } : {}),
+    },
+    { upsert: true },
+  );
+}
+
+export async function politicianDataStatus(db: Db): Promise<PoliticianDataStatus> {
+  const [status, filings, trades, paperFilings] = await Promise.all([
+    statusCollection(db).findOne({ _id: "politicians" }),
+    politicianFilingsCollection(db).countDocuments({}),
+    politicianTradesCollection(db).countDocuments({}),
+    politicianFilingsCollection(db).countDocuments({ status: "unreadable" }),
+  ]);
+  return {
+    ...(status?.lastRunAt ? { lastRunAt: status.lastRunAt } : {}),
+    ...(status?.lastError ? { lastError: status.lastError } : {}),
+    ...(status?.fromYear ? { fromYear: status.fromYear } : {}),
+    filings,
+    trades,
+    paperFilings,
+  };
+}

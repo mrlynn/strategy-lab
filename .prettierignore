@@ -3,3 +3,4 @@ node_modules
 dist
 package-lock.json
 packages/shared/src/sp500.ts
+apps/worker/src/politicians/fixtures

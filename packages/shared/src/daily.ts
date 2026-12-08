@@ -2,6 +2,7 @@
  * Daily signals ("Today" page) and play-money pots (paper trading).
  * The lab reports what the rules you picked say. It never recommends trades.
  */
+import type { CopyTradeSettings } from "./politicians";
 import type { EquityPoint, ExitReason, HeldPosition, NextOrder, Verdict } from "./runs";
 
 export type SignalAction = "buy" | "sell" | "hold" | "wait";
@@ -72,6 +73,8 @@ export interface PotSleeve {
   weight: number;
   /** Example id when it came from the aggressive examples. */
   exampleId?: string;
+  /** Set when this share copies politicians' disclosed trades instead of running a strategy. */
+  copy?: CopyTradeSettings;
 }
 
 export interface PotPosition extends HeldPosition {
