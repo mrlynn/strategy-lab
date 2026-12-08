@@ -11,6 +11,8 @@ import {
   listPoliticianTrades,
   listPoliticians,
   politicianDataStatus,
+  politicianSuggestions,
+  searchPoliticianTrades,
   politicianSymbols,
   saveFiling,
 } from "@strategy-lab/db";
@@ -67,6 +69,7 @@ function fakeSites() {
       return Response.json(start === 0 ? page : { ...page, data: [] });
     }
     if (url.includes("/search/view/ptr/")) return new Response(fx("senate-ptr-paul.html"));
+    if (url.includes("congress-legislators")) return new Response(fx("legislators-sample.json"));
     return new Response("not found", { status: 404 });
   }) as typeof fetch;
   return { fetchFn, calls };
@@ -110,6 +113,10 @@ describe("refreshPoliticians", () => {
     // 13 Senate rows: 12 online (each served Rand Paul's 3 trades), 1 paper.
     expect(r.senate).toMatchObject({ checked: 13, added: 12, trades: 36, paper: 1, failed: 0 });
     expect(r.prices?.skipped).toMatch(/Alpaca/);
+    // Party and official names from the members list.
+    expect(r.members?.matched).toBeGreaterThan(3);
+    const [paul] = await listPoliticianTrades(db, { memberKeys: ["senate-paul-rand"] });
+    expect(paul).toMatchObject({ party: "R", memberName: "Rand Paul" });
 
     const status = await politicianDataStatus(db);
     expect(status).toMatchObject({ filings: 27, trades: 92, paperFilings: 1, fromYear: 2026 });
@@ -149,6 +156,47 @@ describe("refreshPoliticians", () => {
     expect(await politicianSymbols(db, [p.memberKey])).toEqual(["NVDA"]);
     const filings = await listPoliticianFilings(db, { memberKey: "senate-paul-rand" });
     expect(filings[0]!.tradeCount).toBe(3);
+  });
+
+  it("searches trade lines and people", async () => {
+    const all = await searchPoliticianTrades(db, {});
+    expect(all.total).toBe(92);
+    // Every word must match: a name and a ticker.
+    const paulNvda = await searchPoliticianTrades(db, { q: "paul nvda" });
+    expect(paulNvda.total).toBe(3);
+    // A state finds the people who represent it.
+    const ky = await searchPoliticianTrades(db, { q: "ky", pageSize: 200 });
+    expect(ky.total).toBeGreaterThan(0);
+    expect(ky.rows.some((r) => r.memberName.includes("Paul"))).toBe(true);
+    // Company names match too, case-insensitive.
+    expect((await searchPoliticianTrades(db, { q: "nvidia", side: "buy" })).total).toBe(36);
+    expect((await searchPoliticianTrades(db, { q: "nvidia", side: "sell" })).total).toBe(0);
+    expect(
+      (await searchPoliticianTrades(db, { party: "R", chamber: "senate" })).total,
+    ).toBeGreaterThan(0);
+    expect(
+      (await searchPoliticianTrades(db, { minAmount: 100_001 })).rows.every(
+        (r) => r.amountMin >= 100_001,
+      ),
+    ).toBe(true);
+    // Paging and sorting.
+    const p2 = await searchPoliticianTrades(db, { pageSize: 10, page: 2, sort: "amount" });
+    expect(p2.rows).toHaveLength(10);
+    expect(p2.rows[0]!.amountMin).toBeGreaterThanOrEqual(p2.rows[9]!.amountMin);
+    const beyond = await searchPoliticianTrades(db, { pageSize: 50, page: 99 });
+    expect(beyond.page).toBe(2);
+    // Regex characters are taken literally.
+    expect((await searchPoliticianTrades(db, { q: "(.*" })).total).toBe(0);
+
+    const people = await listPoliticians(db, { q: "NVDA" });
+    expect(people.map((p) => p.memberKey)).toContain("senate-paul-rand");
+    const byName = await listPoliticians(db, { sort: "name" });
+    expect(byName.length).toBeGreaterThan(5);
+
+    const s = await politicianSuggestions(db, "nv");
+    expect(s.stocks[0]).toMatchObject({ symbol: "NVDA" });
+    const s2 = await politicianSuggestions(db, "rand");
+    expect(s2.people[0]).toMatchObject({ memberKey: "senate-paul-rand", party: "R" });
   });
 
   it("doesn't double count an amended report that repeats the original", async () => {

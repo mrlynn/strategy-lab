@@ -59,7 +59,14 @@ const INDEXES: Record<string, IndexDef[]> = {
     { key: { memberKey: 1, disclosedDate: -1 } },
     { key: { symbol: 1, disclosedDate: -1 } },
     { key: { filingId: 1 } },
+    { key: { party: 1, disclosedDate: -1 } },
+    { key: { chamber: 1, disclosedDate: -1 } },
+    { key: { type: 1, disclosedDate: -1 } },
+    { key: { amountMin: -1, disclosedDate: -1 } },
+    { key: { lateDays: -1, disclosedDate: -1 } },
+    { key: { tradeDate: -1 } },
   ],
+  [COLLECTIONS.politicianProfiles]: [{ key: { party: 1 } }],
   [COLLECTIONS.followedPoliticians]: [{ key: { memberKey: 1 }, options: { unique: true } }],
 };
 

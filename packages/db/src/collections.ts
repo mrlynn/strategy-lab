@@ -43,6 +43,7 @@ export const COLLECTIONS = {
   politicianFilings: "politician_filings",
   politicianTrades: "politician_trades",
   followedPoliticians: "followed_politicians",
+  politicianProfiles: "politician_profiles",
 } as const;
 
 /** A daily bar. Prices are raw (unadjusted); adjustments are applied on read. */

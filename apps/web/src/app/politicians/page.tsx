@@ -1,77 +1,98 @@
 import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Stack from "@mui/material/Stack";
-import Table from "@mui/material/Table";
-import TableBody from "@mui/material/TableBody";
-import TableCell from "@mui/material/TableCell";
-import TableHead from "@mui/material/TableHead";
-import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import {
   jobsCollection,
   listFollowedPoliticians,
-  listPoliticianTrades,
   listPoliticians,
+  type PeopleSort,
   politicianDataStatus,
+  profileFor,
+  searchPoliticianTrades,
+  type TradeSort,
 } from "@strategy-lab/db";
 import { ActionButton } from "@/components/ActionButton";
 import { AppShell } from "@/components/AppShell";
 import { PageExplainer } from "@/components/PageExplainer";
-import { ChipLink, TextLink } from "@/components/links";
+import { CardLink } from "@/components/links";
+import { PersonAvatar } from "@/components/politicians/PersonBits";
+import { PoliticianExplorer, type Paged } from "@/components/politicians/PoliticianExplorer";
 import { AutoRefresh } from "@/components/run/AutoRefresh";
 import { Term } from "@/components/Term";
 import { getDb } from "@/lib/db";
-import { day, int, money, signedPct } from "@/lib/format";
+import { int } from "@/lib/format";
 import { nyDate } from "@/lib/ny";
-import { CHAMBER_LABEL, OWNER_LABEL, TYPE_LABEL, placeLabel, withWhatIfs } from "@/lib/politicians";
-import { checkForReports, followAction, unfollowAction } from "./actions";
+import { PERIODS, parseFilters, periodStart } from "@/lib/politician-filters";
+import { tradeViews } from "@/lib/politicians";
+import type { PoliticianSummary } from "@strategy-lab/shared";
+import { checkForReports } from "./actions";
 
 export const dynamic = "force-dynamic";
 
-const daysAgo = (n: number) => {
-  const d = new Date(`${nyDate()}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() - n);
-  return d.toISOString().slice(0, 10);
-};
+const PAGE_SIZE = 50;
 
-type Search = { show?: string; chamber?: string };
-
-export default async function PoliticiansPage({ searchParams }: { searchParams: Promise<Search> }) {
-  const sp = await searchParams;
-  const show = sp.show === "all" ? "all" : sp.show === "following" ? "following" : "buys";
-  const chamber = sp.chamber === "house" || sp.chamber === "senate" ? sp.chamber : undefined;
+export default async function PoliticiansPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const f = parseFilters(await searchParams);
   const db = getDb();
-  const [status, followed, people, job] = await Promise.all([
+  const since = periodStart(f.period, nyDate());
+  const [status, followed, job] = await Promise.all([
     politicianDataStatus(db),
     listFollowedPoliticians(db),
-    listPoliticians(db, { sinceDisclosed: daysAgo(365) }),
     jobsCollection(db).findOne(
       { type: "refresh-politicians", status: { $in: ["queued", "running"] } },
       { sort: { createdAt: -1 } },
     ),
   ]);
-  const followedKeys = followed.map((f) => f.memberKey);
-  const trades = await listPoliticianTrades(db, {
-    disclosedFrom: daysAgo(60),
-    ...(chamber ? { chamber } : {}),
-    // "Purchases" means stock and fund purchases; bonds, options and private deals are under "All trades".
-    ...(show === "buys" ? { types: ["buy"], copyableOnly: true } : {}),
-    ...(show === "following" ? { memberKeys: followedKeys } : {}),
-    limit: 150,
-  });
-  const rows = await withWhatIfs(trades);
-  const href = (patch: Search) => {
-    const q = new URLSearchParams({
-      ...(show !== "buys" ? { show } : {}),
-      ...(chamber ? { chamber } : {}),
-      ...Object.fromEntries(Object.entries(patch).filter(([, v]) => v)),
-    });
-    for (const [k, v] of Object.entries(patch)) if (!v) q.delete(k);
-    const s = q.toString();
-    return s ? `/politicians?${s}` : "/politicians";
+  const memberKeys = f.following ? followed.map((p) => p.memberKey) : undefined;
+  const common = {
+    ...(f.q ? { q: f.q } : {}),
+    ...(f.chamber ? { chamber: f.chamber } : {}),
+    ...(f.party ? { party: f.party } : {}),
+    ...(memberKeys ? { memberKeys } : {}),
   };
+
+  let trades: Paged<Awaited<ReturnType<typeof tradeViews>>[number]> | undefined;
+  let people: Paged<PoliticianSummary> | undefined;
+  if (f.view === "people") {
+    const all = await listPoliticians(db, {
+      ...common,
+      ...(since ? { sinceDisclosed: since } : {}),
+      sort: (f.sort || "trades") as PeopleSort,
+    });
+    const pages = Math.max(1, Math.ceil(all.length / PAGE_SIZE));
+    const page = Math.min(f.page, pages);
+    people = {
+      rows: all.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+      total: all.length,
+      page,
+      pageSize: PAGE_SIZE,
+    };
+  } else {
+    const found = await searchPoliticianTrades(db, {
+      ...common,
+      ...(f.side !== "all" ? { side: f.side } : {}),
+      ...(since ? { disclosedFrom: since } : {}),
+      ...(f.min ? { minAmount: f.min } : {}),
+      stocksOnly: !f.everything,
+      ...(f.sort ? { sort: f.sort as TradeSort } : {}),
+      dir: f.dir,
+      page: f.page,
+      pageSize: PAGE_SIZE,
+    });
+    trades = { ...found, rows: await tradeViews(found.rows) };
+  }
+  const followedProfiles = await Promise.all(
+    followed.map(async (p) => ({ ...p, party: (await profileFor(db, p.memberKey))?.party })),
+  );
   const busy = !!job;
+  const periodLabel = PERIODS.find((p) => p.value === f.period)!.label.toLowerCase();
 
   return (
     <AppShell>
@@ -112,232 +133,69 @@ export default async function PoliticiansPage({ searchParams }: { searchParams: 
             minute or two each evening.
           </Alert>
         )}
-        {!busy && status.trades === 0 && (
-          <Alert severity="info">
-            No reports downloaded yet. Press “Check for new reports” to fetch this year&apos;s and
-            last year&apos;s. The worker (npm run dev) has to be running.
-          </Alert>
-        )}
         {status.lastError && <Alert severity="warning">Last download: {status.lastError}</Alert>}
 
-        {followed.length > 0 && (
+        {status.trades === 0 ? (
           <Card>
             <CardContent>
-              <Typography variant="h2" gutterBottom>
-                People you follow
-              </Typography>
-              <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap" }}>
-                {followed.map((f) => (
-                  <ChipLink
-                    key={f.memberKey}
-                    label={f.memberName}
-
-                    href={`/politicians/${f.memberKey}`}
-                  />
-                ))}
+              <Stack spacing={1.5} sx={{ alignItems: "center", textAlign: "center", py: 6 }}>
+                <Typography variant="h2">
+                  {busy ? "Your first download is on its way" : "No reports downloaded yet"}
+                </Typography>
+                <Typography color="text.secondary" sx={{ maxWidth: 520 }}>
+                  {busy
+                    ? "Trades appear here as reports are read. You can leave this page open; it updates by itself."
+                    : "Fetch this year's and last year's reports from the House and Senate. The first time takes 20 to 40 minutes, and the worker (npm run dev) has to be running."}
+                </Typography>
+                {!busy && (
+                  <ActionButton
+                    variant="contained"
+                    action={checkForReports.bind(null, undefined)}
+                    doneLabel="Started"
+                  >
+                    Download reports
+                  </ActionButton>
+                )}
               </Stack>
             </CardContent>
           </Card>
-        )}
-
-        <Card>
-          <CardContent>
-            <Stack direction="row" sx={{ alignItems: "center", gap: 1, flexWrap: "wrap", mb: 1 }}>
-              <Typography variant="h2" sx={{ flexGrow: 1 }}>
-                Reported in the last 60 days
-              </Typography>
-              <ChipLink
-                label="Stock purchases"
-
-                href={href({ show: "" })}
-                color={show === "buys" ? "primary" : "default"}
-              />
-              <ChipLink
-                label="All trades"
-
-                href={href({ show: "all" })}
-                color={show === "all" ? "primary" : "default"}
-              />
-              {followed.length > 0 && (
-                <ChipLink
-                  label="People I follow"
-
-                  href={href({ show: "following" })}
-                  color={show === "following" ? "primary" : "default"}
-                />
-              )}
-              <ChipLink
-                label="House"
-                variant="outlined"
-
-                href={href({ chamber: chamber === "house" ? "" : "house" })}
-                color={chamber === "house" ? "primary" : "default"}
-              />
-              <ChipLink
-                label="Senate"
-                variant="outlined"
-
-                href={href({ chamber: chamber === "senate" ? "" : "senate" })}
-                color={chamber === "senate" ? "primary" : "default"}
-              />
-            </Stack>
-            {rows.length === 0 ? (
-              <Typography color="text.secondary">Nothing reported in this view yet.</Typography>
-            ) : (
-              <Table size="small">
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Made public</TableCell>
-                    <TableCell>Who</TableCell>
-                    <TableCell>What</TableCell>
-                    <TableCell>Stock</TableCell>
-                    <TableCell>
-                      <Term k="amountRange">Amount</Term>
-                    </TableCell>
-                    <TableCell>
-                      <Term k="reportDelay">Traded</Term>
-                    </TableCell>
-                    <TableCell>
-                      <Term k="tradeOwner">Account</Term>
-                    </TableCell>
-                    <TableCell align="right">
-                      <Term k="copyTrade">$1,000 copied is now</Term>
-                    </TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {rows.map(({ id, trade: t, whatIf }) => (
-                    <TableRow key={id}>
-                      <TableCell>{day(t.disclosedDate)}</TableCell>
-                      <TableCell>
-                        <TextLink href={`/politicians/${t.memberKey}`}>{t.memberName}</TextLink>
-                        <Typography variant="caption" color="text.secondary" component="div">
-                          {CHAMBER_LABEL[t.chamber]} {placeLabel(t.chamber, t.state)}
-                        </Typography>
-                      </TableCell>
-                      <TableCell>{TYPE_LABEL[t.type]}</TableCell>
-                      <TableCell>
-                        {t.symbol && t.copyable ? (
-                          <TextLink href={`/stocks/${t.symbol}`}>{t.symbol}</TextLink>
-                        ) : (
-                          (t.symbol ?? "")
-                        )}
-                        <Typography
-                          variant="caption"
-                          color="text.secondary"
-                          component="div"
-                          sx={{ maxWidth: 260 }}
-                        >
-                          {t.assetName}
-                          {t.assetType && t.assetType !== "Stock" ? ` (${t.assetType})` : ""}
-                        </Typography>
-                      </TableCell>
-                      <TableCell>{t.amountText}</TableCell>
-                      <TableCell>
-                        {day(t.tradeDate)}
-                        <Typography variant="caption" color="text.secondary" component="div">
-                          {t.lateDays} days before
-                        </Typography>
-                      </TableCell>
-                      <TableCell>{OWNER_LABEL[t.owner]}</TableCell>
-                      <TableCell align="right">
-                        {whatIf?.fromDisclosure ? (
-                          <>
-                            {money(whatIf.fromDisclosure.value, 0)}{" "}
-                            <Typography
-                              component="span"
-                              variant="body2"
-                              color={
-                                whatIf.fromDisclosure.change >= 0 ? "success.main" : "error.main"
-                              }
-                            >
-                              ({signedPct(whatIf.fromDisclosure.change)})
-                            </Typography>
-                          </>
-                        ) : whatIf ? (
-                          <Typography variant="caption" color="text.secondary">
-                            Buys at the next open
+        ) : (
+          <>
+            {followedProfiles.length > 0 && (
+              <Box>
+                <Typography variant="overline" color="text.secondary">
+                  People you follow
+                </Typography>
+                <Stack direction="row" sx={{ gap: 1.5, flexWrap: "wrap", mt: 0.5 }}>
+                  {followedProfiles.map((p) => (
+                    <Card key={p.memberKey} sx={{ borderRadius: 999 }}>
+                      <CardLink
+                        href={`/politicians/${p.memberKey}`}
+                        sx={{ pl: 0.75, pr: 2, py: 0.75 }}
+                      >
+                        <Stack direction="row" sx={{ gap: 1, alignItems: "center" }}>
+                          <PersonAvatar name={p.memberName} party={p.party} size={28} />
+                          <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                            {p.memberName}
                           </Typography>
-                        ) : (
-                          ""
-                        )}
-                      </TableCell>
-                    </TableRow>
+                        </Stack>
+                      </CardLink>
+                    </Card>
                   ))}
-                </TableBody>
-              </Table>
+                </Stack>
+              </Box>
             )}
-            <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1 }}>
-              “$1,000 copied” buys at the market open after the report went public and values it at
-              the latest close, dividends included. A blank means the lab has no prices for that
-              ticker yet (they download each evening for recent purchases and for people you
-              follow), or it isn&apos;t a stock or fund.
-            </Typography>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent>
-            <Typography variant="h2" gutterBottom>
-              Who trades the most (past 12 months)
-            </Typography>
-            {people.length === 0 ? (
-              <Typography color="text.secondary">No reports yet.</Typography>
-            ) : (
-              <Table size="small">
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Who</TableCell>
-                    <TableCell align="right">Trades</TableCell>
-                    <TableCell align="right">Buys</TableCell>
-                    <TableCell align="right">Sells</TableCell>
-                    <TableCell align="right">
-                      <Term k="reportDelay">Typical delay</Term>
-                    </TableCell>
-                    <TableCell>Most traded</TableCell>
-                    <TableCell>Last report</TableCell>
-                    <TableCell />
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {people.slice(0, 40).map((p) => (
-                    <TableRow key={p.memberKey}>
-                      <TableCell>
-                        <TextLink href={`/politicians/${p.memberKey}`}>{p.memberName}</TextLink>
-                        <Typography variant="caption" color="text.secondary" component="div">
-                          {CHAMBER_LABEL[p.chamber]} {placeLabel(p.chamber, p.state)}
-                        </Typography>
-                      </TableCell>
-                      <TableCell align="right">{int(p.trades)}</TableCell>
-                      <TableCell align="right">{int(p.buys)}</TableCell>
-                      <TableCell align="right">{int(p.sells)}</TableCell>
-                      <TableCell align="right">
-                        {p.medianLateDays == null ? "—" : `${p.medianLateDays} days`}
-                      </TableCell>
-                      <TableCell>{p.topSymbols.join(", ")}</TableCell>
-                      <TableCell>{day(p.lastDisclosed)}</TableCell>
-                      <TableCell align="right">
-                        {p.followed ? (
-                          <ActionButton
-                            size="small"
-                            color="inherit"
-                            action={unfollowAction.bind(null, p.memberKey)}
-                          >
-                            Unfollow
-                          </ActionButton>
-                        ) : (
-                          <ActionButton size="small" action={followAction.bind(null, p.memberKey)}>
-                            Follow
-                          </ActionButton>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-          </CardContent>
-        </Card>
+            <PoliticianExplorer
+              mode="all"
+              base="/politicians"
+              filters={f}
+              {...(trades ? { trades } : {})}
+              {...(people ? { people } : {})}
+              followingCount={followed.length}
+              periodLabel={f.period === "all" ? "" : `reported ${periodLabel}`}
+            />
+          </>
+        )}
 
         <Typography variant="body2" color="text.secondary">
           {int(status.trades)} trade lines from {int(status.filings)} reports
@@ -346,7 +204,8 @@ export default async function PoliticiansPage({ searchParams }: { searchParams: 
             `${int(status.paperFilings)} reports were filed on paper and can't be read automatically; they're linked on each person's page. `}
           {status.lastRunAt && `Last checked ${status.lastRunAt.toLocaleString("en-US")}. `}
           Sources: the House Clerk (disclosures-clerk.house.gov) and the Senate&apos;s eFD site
-          (efdsearch.senate.gov), for personal, non-commercial use.
+          (efdsearch.senate.gov), for personal, non-commercial use. Party from the public
+          congress-legislators list.
         </Typography>
       </Stack>
     </AppShell>

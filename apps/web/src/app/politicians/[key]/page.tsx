@@ -4,17 +4,13 @@ import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Link from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
-import Table from "@mui/material/Table";
-import TableBody from "@mui/material/TableBody";
-import TableCell from "@mui/material/TableCell";
-import TableHead from "@mui/material/TableHead";
-import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import {
   getPolitician,
   jobsCollection,
   listPoliticianFilings,
-  listPoliticianTrades,
+  searchPoliticianTrades,
+  type TradeSort,
 } from "@strategy-lab/db";
 import { notFound } from "next/navigation";
 import { ActionButton } from "@/components/ActionButton";
@@ -23,19 +19,15 @@ import { PageExplainer } from "@/components/PageExplainer";
 import { ChipLink, TextLink } from "@/components/links";
 import { CopyChart } from "@/components/politicians/CopyChart";
 import { CopyPotForm } from "@/components/politicians/CopyPotForm";
+import { PartyBadge, PersonAvatar } from "@/components/politicians/PersonBits";
+import { PoliticianExplorer } from "@/components/politicians/PoliticianExplorer";
 import { AutoRefresh } from "@/components/run/AutoRefresh";
 import { Term } from "@/components/Term";
 import { getDb } from "@/lib/db";
 import { day, int, money, pct, signedPct } from "@/lib/format";
 import { nyDate } from "@/lib/ny";
-import {
-  CHAMBER_LABEL,
-  OWNER_LABEL,
-  TYPE_LABEL,
-  copyTest,
-  placeLabel,
-  withWhatIfs,
-} from "@/lib/politicians";
+import { parseFilters } from "@/lib/politician-filters";
+import { CHAMBER_LABEL, copyTest, placeLabel, tradeViews } from "@/lib/politicians";
 import { checkForReports, followAction, unfollowAction } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -51,21 +43,31 @@ export default async function PoliticianPage({
   searchParams,
 }: {
   params: Promise<{ key: string }>;
-  searchParams: Promise<{ since?: string; family?: string; all?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { key } = await params;
   const sp = await searchParams;
+  const f = parseFilters(sp);
   const db = getDb();
   const person = await getPolitician(db, key);
   if (!person) notFound();
-  const sinceKey = sp.since && SINCE[sp.since] ? sp.since : "1y";
+  const sinceKey = typeof sp.since === "string" && SINCE[sp.since] ? sp.since : "1y";
   const includeFamily = sp.family !== "no";
   const today = nyDate();
   const years = SINCE[sinceKey]!.years;
   const since = years ? `${Number(today.slice(0, 4)) - years}${today.slice(4)}` : "2000-01-01";
 
-  const [trades, filings, job, test] = await Promise.all([
-    listPoliticianTrades(db, { memberKeys: [key] }),
+  const [found, filings, job, test] = await Promise.all([
+    searchPoliticianTrades(db, {
+      memberKeys: [key],
+      ...(f.q ? { q: f.q } : {}),
+      ...(f.side !== "all" ? { side: f.side } : {}),
+      ...(f.min ? { minAmount: f.min } : {}),
+      ...(f.sort ? { sort: f.sort as TradeSort } : {}),
+      dir: f.dir,
+      page: f.page,
+      pageSize: 25,
+    }),
     listPoliticianFilings(db, { memberKey: key }),
     jobsCollection(db).findOne({
       type: "refresh-politicians",
@@ -73,7 +75,7 @@ export default async function PoliticianPage({
     }),
     copyTest([key], { since, perBuy: 1000, includeFamily }),
   ]);
-  const rows = await withWhatIfs(trades.slice(0, sp.all ? 1000 : 40));
+  const trades = { ...found, rows: await tradeViews(found.rows) };
   const unreadable = filings.filter((f) => f.status !== "parsed");
   const r = test?.disclosed;
   const t = test?.traded;
@@ -86,12 +88,15 @@ export default async function PoliticianPage({
           theirTiming: t.curve[i]?.equity ?? c.equity,
         }))
       : [];
+  // Copy-test settings; the trade list keeps its own search in the URL alongside.
+  const copySettings = {
+    ...(sinceKey !== "1y" ? { since: sinceKey } : {}),
+    ...(!includeFamily ? { family: "no" } : {}),
+  };
   const q = (patch: Record<string, string>) => {
-    const p = new URLSearchParams({
-      ...(sinceKey !== "1y" ? { since: sinceKey } : {}),
-      ...(!includeFamily ? { family: "no" } : {}),
-      ...patch,
-    });
+    const p = new URLSearchParams();
+    for (const [k, v] of Object.entries(sp)) if (typeof v === "string") p.set(k, v);
+    for (const [k, v] of Object.entries(patch)) p.set(k, v);
     for (const [k, v] of [...p.entries()]) if (!v) p.delete(k);
     const s = p.toString();
     return `/politicians/${key}${s ? `?${s}` : ""}`;
@@ -101,32 +106,64 @@ export default async function PoliticianPage({
     <AppShell>
       <AutoRefresh active={!!job} ms={5000} />
       <Stack spacing={3}>
-        <Stack direction="row" sx={{ alignItems: "flex-end", gap: 2, flexWrap: "wrap" }}>
-          <div style={{ flexGrow: 1 }}>
-            <Typography variant="body2">
-              <TextLink href="/politicians">What politicians trade</TextLink>
-            </Typography>
-            <Typography variant="h1">{person.memberName}</Typography>
-            <Typography color="text.secondary">
-              {CHAMBER_LABEL[person.chamber]} {placeLabel(person.chamber, person.state)} ·{" "}
-              {int(person.trades)} reported trades · typical <Term k="reportDelay">delay</Term>{" "}
-              {person.medianLateDays == null ? "—" : `${person.medianLateDays} days`}
-            </Typography>
-          </div>
-          {person.followed ? (
-            <ActionButton
-              variant="outlined"
-              color="inherit"
-              action={unfollowAction.bind(null, key)}
-            >
-              Unfollow
-            </ActionButton>
-          ) : (
-            <ActionButton variant="contained" action={followAction.bind(null, key)}>
-              Follow
-            </ActionButton>
-          )}
-        </Stack>
+        <Box>
+          <Typography variant="body2" sx={{ mb: 1 }}>
+            <TextLink href="/politicians">‹ What politicians trade</TextLink>
+          </Typography>
+          <Stack direction="row" sx={{ alignItems: "center", gap: 2, flexWrap: "wrap" }}>
+            <PersonAvatar name={person.memberName} party={person.party} size={64} />
+            <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+              <Typography variant="h1">{person.memberName}</Typography>
+              <Stack direction="row" sx={{ gap: 1, alignItems: "center", flexWrap: "wrap" }}>
+                <PartyBadge party={person.party} full />
+                <Typography color="text.secondary">
+                  {person.chamber === "house" ? "Representative" : "Senator"},{" "}
+                  {CHAMBER_LABEL[person.chamber]} {placeLabel(person.chamber, person.state)}
+                </Typography>
+              </Stack>
+            </Box>
+            {person.followed ? (
+              <ActionButton
+                variant="outlined"
+                color="inherit"
+                action={unfollowAction.bind(null, key)}
+              >
+                Following ✓
+              </ActionButton>
+            ) : (
+              <ActionButton variant="contained" action={followAction.bind(null, key)}>
+                Follow
+              </ActionButton>
+            )}
+          </Stack>
+        </Box>
+
+        <Box
+          sx={{
+            display: "grid",
+            gap: 2,
+            gridTemplateColumns: { xs: "repeat(2, 1fr)", md: "repeat(4, 1fr)" },
+          }}
+        >
+          {[
+            { label: "Reported trades", value: int(person.trades) },
+            { label: "Bought · sold", value: `${int(person.buys)} · ${int(person.sells)}` },
+            {
+              label: "Typical reporting delay",
+              value: person.medianLateDays == null ? "—" : `${person.medianLateDays} days`,
+            },
+            { label: "Latest report", value: day(person.lastDisclosed) },
+          ].map((s) => (
+            <Card key={s.label}>
+              <CardContent>
+                <Typography variant="overline" color="text.secondary">
+                  {s.label}
+                </Typography>
+                <Typography variant="h3">{s.value}</Typography>
+              </CardContent>
+            </Card>
+          ))}
+        </Box>
 
         <PageExplainer>
           these are the trades {person.memberName} reported, newest first. Following someone puts
@@ -251,85 +288,18 @@ export default async function PoliticianPage({
           </CardContent>
         </Card>
 
-        <Card>
-          <CardContent>
-            <Typography variant="h2" gutterBottom>
-              Their reported trades
-            </Typography>
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell>Made public</TableCell>
-                  <TableCell>Traded</TableCell>
-                  <TableCell>What</TableCell>
-                  <TableCell>Stock</TableCell>
-                  <TableCell>
-                    <Term k="amountRange">Amount</Term>
-                  </TableCell>
-                  <TableCell>
-                    <Term k="tradeOwner">Account</Term>
-                  </TableCell>
-                  <TableCell align="right">$1,000 copied is now</TableCell>
-                  <TableCell align="right">At their date</TableCell>
-                  <TableCell />
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {rows.map(({ id, trade: x, whatIf: w }) => (
-                  <TableRow key={id}>
-                    <TableCell>{day(x.disclosedDate)}</TableCell>
-                    <TableCell>
-                      {day(x.tradeDate)}
-                      <Typography variant="caption" color="text.secondary" component="div">
-                        {x.lateDays} days before
-                      </Typography>
-                    </TableCell>
-                    <TableCell>{TYPE_LABEL[x.type]}</TableCell>
-                    <TableCell>
-                      {x.symbol && x.copyable ? (
-                        <TextLink href={`/stocks/${x.symbol}`}>{x.symbol}</TextLink>
-                      ) : (
-                        (x.symbol ?? "")
-                      )}
-                      <Typography
-                        variant="caption"
-                        color="text.secondary"
-                        component="div"
-                        sx={{ maxWidth: 280 }}
-                      >
-                        {x.assetName}
-                        {x.assetType && x.assetType !== "Stock" ? ` (${x.assetType})` : ""}
-                      </Typography>
-                    </TableCell>
-                    <TableCell>{x.amountText}</TableCell>
-                    <TableCell>{OWNER_LABEL[x.owner]}</TableCell>
-                    <TableCell align="right">
-                      {w?.fromDisclosure
-                        ? `${money(w.fromDisclosure.value, 0)} (${signedPct(w.fromDisclosure.change)})`
-                        : ""}
-                    </TableCell>
-                    <TableCell align="right">
-                      {w?.fromTrade
-                        ? `${money(w.fromTrade.value, 0)} (${signedPct(w.fromTrade.change)})`
-                        : ""}
-                    </TableCell>
-                    <TableCell>
-                      <Link href={x.url} target="_blank" rel="noopener noreferrer" variant="body2">
-                        Report
-                      </Link>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-            {trades.length > rows.length && (
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                Showing the newest {rows.length} of {int(trades.length)}.{" "}
-                <TextLink href={q({ all: "1" })}>Show all</TextLink>
-              </Typography>
-            )}
-          </CardContent>
-        </Card>
+        <Box>
+          <Typography variant="h2" sx={{ mb: 1.5 }}>
+            Their reported trades
+          </Typography>
+          <PoliticianExplorer
+            mode="person"
+            base={`/politicians/${key}`}
+            filters={f}
+            extra={copySettings}
+            trades={trades}
+          />
+        </Box>
 
         {unreadable.length > 0 && (
           <Card>

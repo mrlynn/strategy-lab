@@ -11,6 +11,9 @@
 
 export type Chamber = "house" | "senate";
 
+/** Democrat, Republican or independent (independents who caucus with a party count as I). */
+export type Party = "D" | "R" | "I";
+
 export type PoliticianTradeType = "buy" | "sell" | "partial-sell" | "exchange" | "other";
 
 /** Who owned the account the trade was made in. */
@@ -25,6 +28,8 @@ export interface PoliticianTrade {
   memberName: string;
   /** Two-letter state, plus district for the House, e.g. "CA11". */
   state?: string;
+  /** Filled in from the current-members list; missing for people who have left Congress. */
+  party?: Party;
   /** The report this line came from. */
   filingId: string;
   /** Ticker as written in the report, upper case. Missing for bonds, funds without one, etc. */
@@ -78,6 +83,7 @@ export interface PoliticianSummary {
   memberName: string;
   chamber: Chamber;
   state?: string;
+  party?: Party;
   trades: number;
   buys: number;
   sells: number;

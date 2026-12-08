@@ -6,6 +6,7 @@ import type {
   PoliticianFiling,
   PoliticianSummary,
   PoliticianTrade,
+  Party,
 } from "@strategy-lab/shared";
 import { COLLECTIONS } from "./collections";
 
@@ -24,6 +25,8 @@ interface PoliticianStatusDoc {
 export function politicianFilingsCollection(db: Db) {
   return db.collection<PoliticianFilingDoc>(COLLECTIONS.politicianFilings);
 }
+export const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 export function politicianTradesCollection(db: Db) {
   return db.collection<PoliticianTradeDoc>(COLLECTIONS.politicianTrades);
 }
@@ -92,8 +95,40 @@ export async function saveFiling(
       return true;
     });
   }
+  // Party and official name come from the members list once the person is matched.
+  const profile = await db
+    .collection<{
+      _id: string;
+      party: Party;
+      officialName: string;
+      chamber: Chamber;
+      state: string;
+    }>(COLLECTIONS.politicianProfiles)
+    .findOne({ _id: filing.memberKey });
+  // Senate reports don't give the state; House reports give the seat, so keep that.
+  const senatorState = profile?.chamber === "senate" && profile.state ? profile.state : undefined;
+  const fromProfile = profile
+    ? {
+        party: profile.party,
+        memberName: profile.officialName,
+        ...(senatorState ? { state: senatorState } : {}),
+      }
+    : {};
+  if (profile)
+    filing = {
+      ...filing,
+      memberName: profile.officialName,
+      ...(senatorState ? { state: senatorState } : {}),
+    };
   if (keep.length)
-    await col.insertMany(keep.map((t) => ({ ...t, _id: new ObjectId(), filingId: filing._id })));
+    await col.insertMany(
+      keep.map((t) => ({
+        ...t,
+        ...fromProfile,
+        _id: new ObjectId(),
+        filingId: filing._id,
+      })),
+    );
   await politicianFilingsCollection(db).replaceOne(
     { _id: filing._id },
     { ...filing, tradeCount: keep.length },
@@ -132,17 +167,52 @@ export async function listPoliticianTrades(
 }
 
 /** Everyone with at least one trade line, busiest first. */
+export type PeopleSort = "trades" | "buys" | "sells" | "recent" | "delay" | "name";
+
+export interface PeopleQuery {
+  sinceDisclosed?: string;
+  /** Matches name, state ("CA", "CA-11") or a ticker they traded. */
+  q?: string;
+  chamber?: Chamber;
+  party?: Party;
+  memberKeys?: string[];
+  sort?: PeopleSort;
+}
+
+/** Everyone with at least one trade line, busiest first unless sorted otherwise. */
 export async function listPoliticians(
   db: Db,
-  opts: { sinceDisclosed?: string } = {},
+  opts: PeopleQuery = {},
 ): Promise<PoliticianSummary[]> {
   const followed = new Set((await listFollowedPoliticians(db)).map((f) => f.memberKey));
+  const match: Filter<PoliticianTradeDoc> = {};
+  if (opts.sinceDisclosed) match.disclosedDate = { $gte: opts.sinceDisclosed };
+  if (opts.chamber) match.chamber = opts.chamber;
+  if (opts.party) match.party = opts.party;
+  if (opts.memberKeys) match.memberKey = { $in: opts.memberKeys };
+  const q = opts.q?.trim();
+  if (q) {
+    // People whose name or seat matches, or who traded a matching ticker.
+    const re = new RegExp(escapeRegex(q), "i");
+    const seat = q.replace(/[-\s]/g, "").toUpperCase();
+    const keys = await politicianTradesCollection(db).distinct("memberKey", {
+      $or: [
+        { memberName: re },
+        { symbol: q.toUpperCase().replace(/^\$/, "") },
+        ...(/^[A-Z]{2}\d{0,2}$/.test(seat) ? [{ state: new RegExp(`^${seat}`) }] : []),
+      ],
+    });
+    match.memberKey = opts.memberKeys
+      ? { $in: keys.filter((k) => opts.memberKeys!.includes(k)) }
+      : { $in: keys };
+  }
   const rows = await politicianTradesCollection(db)
     .aggregate<{
       _id: string;
       memberName: string;
       chamber: Chamber;
       state?: string;
+      party?: Party;
       trades: number;
       buys: number;
       sells: number;
@@ -150,9 +220,7 @@ export async function listPoliticians(
       late: number[];
       symbols: (string | null)[];
     }>([
-      ...(opts.sinceDisclosed
-        ? [{ $match: { disclosedDate: { $gte: opts.sinceDisclosed } } }]
-        : []),
+      ...(Object.keys(match).length ? [{ $match: match }] : []),
       { $sort: { disclosedDate: -1 } },
       {
         $group: {
@@ -160,6 +228,7 @@ export async function listPoliticians(
           memberName: { $first: "$memberName" },
           chamber: { $first: "$chamber" },
           state: { $first: "$state" },
+          party: { $first: "$party" },
           trades: { $sum: 1 },
           buys: { $sum: { $cond: [{ $eq: ["$type", "buy"] }, 1, 0] } },
           sells: { $sum: { $cond: [{ $in: ["$type", ["sell", "partial-sell"]] }, 1, 0] } },
@@ -168,10 +237,9 @@ export async function listPoliticians(
           symbols: { $push: { $cond: ["$copyable", "$symbol", null] } },
         },
       },
-      { $sort: { trades: -1 } },
     ])
     .toArray();
-  return rows.map((r) => {
+  const people: PoliticianSummary[] = rows.map((r) => {
     const late = [...r.late].sort((a, b) => a - b);
     const counts = new Map<string, number>();
     for (const s of r.symbols) if (s) counts.set(s, (counts.get(s) ?? 0) + 1);
@@ -180,6 +248,7 @@ export async function listPoliticians(
       memberName: r.memberName,
       chamber: r.chamber,
       ...(r.state ? { state: r.state } : {}),
+      ...(r.party ? { party: r.party } : {}),
       trades: r.trades,
       buys: r.buys,
       sells: r.sells,
@@ -192,12 +261,26 @@ export async function listPoliticians(
       followed: followed.has(r._id),
     };
   });
+  const by: Record<PeopleSort, (a: PoliticianSummary, b: PoliticianSummary) => number> = {
+    trades: (a, b) => b.trades - a.trades,
+    buys: (a, b) => b.buys - a.buys,
+    sells: (a, b) => b.sells - a.sells,
+    recent: (a, b) =>
+      a.lastDisclosed < b.lastDisclosed ? 1 : a.lastDisclosed > b.lastDisclosed ? -1 : 0,
+    delay: (a, b) => (b.medianLateDays ?? -1) - (a.medianLateDays ?? -1),
+    name: (a, b) => lastName(a.memberName).localeCompare(lastName(b.memberName)),
+  };
+  return people.sort((a, b) => by[opts.sort ?? "trades"](a, b) || b.trades - a.trades);
 }
 
+const lastName = (n: string) =>
+  n
+    .replace(/,?\s+(Jr\.?|Sr\.?|II|III|IV)$/i, "")
+    .split(" ")
+    .at(-1) ?? n;
+
 export async function getPolitician(db: Db, memberKey: string): Promise<PoliticianSummary | null> {
-  const t = await politicianTradesCollection(db).findOne({ memberKey });
-  if (!t) return null;
-  const [s] = (await listPoliticians(db)).filter((p) => p.memberKey === memberKey);
+  const [s] = await listPoliticians(db, { memberKeys: [memberKey] });
   return s ?? null;
 }
 
