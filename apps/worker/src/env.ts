@@ -15,6 +15,8 @@ const workerEnvSchema = z.object({
   SEC_CONTACT_EMAIL: z.string().optional(),
   /** Optional free key for more headlines (https://finnhub.io). */
   FINNHUB_API_KEY: z.string().optional(),
+  /** Optional free key (api.data.gov) for member photos the first source lacks. */
+  CONGRESS_GOV_API_KEY: z.string().optional(),
   DATA_UNIVERSE: z.string().optional(),
   DATA_START: z
     .string()
@@ -32,6 +34,7 @@ export interface WorkerEnv {
   /** User-Agent for SEC requests; missing until SEC_CONTACT_EMAIL is set. */
   secUserAgent?: string;
   finnhubKey?: string;
+  congressGovKey?: string;
   /** Symbols the nightly refresh keeps up to date. */
   universe: string[];
   dataStart: string;
@@ -60,6 +63,9 @@ export function getWorkerEnv(source: NodeJS.ProcessEnv = process.env, needDb = t
       ? { secUserAgent: `StrategyLab ${env.SEC_CONTACT_EMAIL.trim()}` }
       : {}),
     ...(env.FINNHUB_API_KEY ? { finnhubKey: env.FINNHUB_API_KEY.trim() } : {}),
+    ...(env.CONGRESS_GOV_API_KEY?.trim()
+      ? { congressGovKey: env.CONGRESS_GOV_API_KEY.trim() }
+      : {}),
     universe,
     dataStart: env.DATA_START,
   };

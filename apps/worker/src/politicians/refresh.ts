@@ -19,7 +19,14 @@ import type { AlpacaClient } from "../data/alpaca";
 import { ingestSome } from "../research";
 import { lateBy } from "./house";
 import { HOUSE_BASE, parseHouseIndex, parseHousePtr, pdfItems, type HouseIndexRow } from "./house";
-import { LEGISLATORS_URL, matchMembers, type Legislator } from "./members";
+import {
+  LEGISLATORS_HISTORICAL_URLS,
+  LEGISLATORS_MIRROR_URL,
+  LEGISLATORS_URL,
+  matchMembers,
+  type Legislator,
+} from "./members";
+import { cachePhotos, type PhotoOptions, type PhotoReport } from "./photos";
 import { SenateClient, parseSenatePtr, type SenateReportRow } from "./senate";
 import type { ParsedTrade } from "./types";
 
@@ -39,7 +46,7 @@ export interface PoliticianRefreshReport {
     error?: string;
   };
   prices?: { symbols: number; skipped?: string };
-  members?: { matched: number; error?: string };
+  members?: { matched: number; former?: number; photos?: PhotoReport; error?: string };
   potsQueued: number;
 }
 
@@ -53,6 +60,8 @@ export interface RefreshOptions {
   /** Which chambers to check (Settings). Both by default. */
   chambers?: { house: boolean; senate: boolean };
   tradingDate: string;
+  /** Optional free Congress.gov key, used for photos the first source doesn't have. */
+  congressGovKey?: string;
   fetchFn?: typeof fetch;
   /** Pause between requests to the government sites, to be polite. */
   pauseMs?: number;
@@ -233,18 +242,18 @@ export async function refreshPoliticians(
     await sleep(pause);
   }
 
-  // ---- Party and official names, from the public current-members list ----
+  // ---- Party, official names and photos, from the public members lists ----
   try {
     check();
-    await opts.onProgress?.(89, "Matching people to the current members of Congress");
-    const res = await f(LEGISLATORS_URL, { headers: { "User-Agent": UA } });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const profiles = matchMembers(
-      await distinctPoliticians(db),
-      (await res.json()) as Legislator[],
-    );
-    await saveProfiles(db, profiles, now);
-    report.members = { matched: profiles.length };
+    await opts.onProgress?.(88, "Matching people to the members of Congress");
+    report.members = await updateMembers(db, {
+      fetchFn: f,
+      now,
+      ...(opts.congressGovKey ? { congressGovKey: opts.congressGovKey } : {}),
+      ...(opts.signal ? { signal: opts.signal } : {}),
+      onProgress: (done, total, name) =>
+        opts.onProgress?.(88 + (done / Math.max(1, total)) * 2, `Photo of ${name}`),
+    });
   } catch (e) {
     report.members = { matched: 0, error: e instanceof Error ? e.message : String(e) };
   }
@@ -303,4 +312,62 @@ export async function refreshPoliticians(
   });
   await opts.onProgress?.(100, `${report.house.trades + report.senate.trades} new trade lines`);
   return report;
+}
+
+/** The first address that answers with JSON. */
+async function getJson<T>(f: typeof fetch, urls: string[], signal?: AbortSignal): Promise<T> {
+  let lastError: unknown;
+  for (const url of urls) {
+    try {
+      const res = await f(url, { headers: { "User-Agent": UA }, signal });
+      if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+      return (await res.json()) as T;
+    } catch (e) {
+      if (signal?.aborted) throw e;
+      lastError = e;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error(String(lastError));
+}
+
+/**
+ * Matches everyone in the trade lines to the members lists (current, then
+ * former members who served since 2012), stores their official photos, and
+ * saves party, name and photo on their profile and trade lines.
+ */
+export async function updateMembers(
+  db: Db,
+  opts: Omit<PhotoOptions, "fetchFn"> & { fetchFn?: typeof fetch } = {},
+): Promise<{ matched: number; former: number; photos: PhotoReport }> {
+  const f = opts.fetchFn ?? fetch;
+  const current = await getJson<Legislator[]>(
+    f,
+    [LEGISLATORS_URL, LEGISLATORS_MIRROR_URL],
+    opts.signal,
+  );
+  // The former-members list is a nice-to-have: carry on without it.
+  const former = await getJson<Legislator[]>(f, LEGISLATORS_HISTORICAL_URLS, opts.signal).catch(
+    () => [] as Legislator[],
+  );
+  const people = await distinctPoliticians(db);
+  const profiles = matchMembers(people, current, former);
+  const currentIds = new Set(current.map((l) => l.id.bioguide));
+  const { report, photos } = await cachePhotos(
+    db,
+    profiles.map((p) => ({ bioguide: p.bioguide, name: p.officialName })),
+    { ...opts, fetchFn: f },
+  );
+  await saveProfiles(
+    db,
+    profiles.map((p) => {
+      const photo = photos.get(p.bioguide.toUpperCase());
+      return photo ? { ...p, photo } : p;
+    }),
+    opts.now,
+  );
+  return {
+    matched: profiles.length,
+    former: profiles.filter((p) => !currentIds.has(p.bioguide)).length,
+    photos: report,
+  };
 }

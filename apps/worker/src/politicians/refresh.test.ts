@@ -15,8 +15,15 @@ import {
   searchPoliticianTrades,
   politicianSymbols,
   saveFiling,
+  getPoliticianPhoto,
+  politicianPhotosCollection,
+  profileFor,
 } from "@strategy-lab/db";
+import { cachePhotos } from "./photos";
 import { refreshPoliticians } from "./refresh";
+
+/** Stand-in portrait bytes: enough to pass the "is this an image" check. */
+const JPEG = new Uint8Array(800).fill(7);
 
 const fx = (name: string) => readFileSync(join(import.meta.dirname, "fixtures", name));
 
@@ -69,7 +76,11 @@ function fakeSites() {
       return Response.json(start === 0 ? page : { ...page, data: [] });
     }
     if (url.includes("/search/view/ptr/")) return new Response(fx("senate-ptr-paul.html"));
-    if (url.includes("congress-legislators")) return new Response(fx("legislators-sample.json"));
+    if (url.includes("congress-legislators/legislators-current"))
+      return new Response(fx("legislators-sample.json"));
+    // Rand Paul has a portrait; nobody else does in this sample.
+    if (url.endsWith("/congress/225x275/P000603.jpg"))
+      return new Response(JPEG, { headers: { "Content-Type": "image/jpeg" } });
     return new Response("not found", { status: 404 });
   }) as typeof fetch;
   return { fetchFn, calls };
@@ -117,6 +128,22 @@ describe("refreshPoliticians", () => {
     expect(r.members?.matched).toBeGreaterThan(3);
     const [paul] = await listPoliticianTrades(db, { memberKeys: ["senate-paul-rand"] });
     expect(paul).toMatchObject({ party: "R", memberName: "Rand Paul" });
+    expect(paul?.photoId).toBe("P000603");
+    // Photos: stored in MongoDB for people who have one, initials for the rest.
+    expect(r.members?.photos?.stored).toBe(1);
+    expect(r.members?.photos?.missing).toBe((r.members?.matched ?? 0) - 1);
+    const [tuberville] = await listPoliticianTrades(db, {
+      memberKeys: ["senate-tuberville-thomas"],
+    });
+    expect(tuberville?.photoId).toBeUndefined();
+    const photo = await getPoliticianPhoto(db, "p000603");
+    expect(photo?.data?.buffer.byteLength).toBe(800);
+    expect(photo?.attribution).toMatch(/public domain/);
+    expect((await profileFor(db, "senate-paul-rand"))?.photo?.source).toBe("unitedstates");
+    const people = await listPoliticians(db, { memberKeys: ["senate-paul-rand"] });
+    expect(people[0]?.photoId).toBe("P000603");
+    const sugg = await politicianSuggestions(db, "rand paul");
+    expect(sugg.people[0]?.photoId).toBe("P000603");
 
     const status = await politicianDataStatus(db);
     expect(status).toMatchObject({ filings: 27, trades: 92, paperFilings: 1, fromYear: 2026 });
@@ -130,11 +157,15 @@ describe("refreshPoliticians", () => {
       lateDays: 28, // the newest trade, 11/09
     });
 
-    // A second run only reads what's new: nothing.
+    // A second run only reads what's new: nothing, and no photo is downloaded again.
     sites.calls.length = 0;
     const again = await refreshPoliticians(db, opts);
     expect(again.house.added + again.senate.added).toBe(0);
     expect(sites.calls.filter((c) => c.includes("ptr"))).toHaveLength(0);
+    expect(sites.calls.filter((c) => c.endsWith(".jpg"))).toHaveLength(0);
+    expect(again.members?.photos?.checked).toBe(0);
+    const [stillPaul] = await listPoliticianTrades(db, { memberKeys: ["senate-paul-rand"] });
+    expect(stillPaul?.photoId).toBe("P000603");
   });
 
   it("summarises people and follows them", async () => {
@@ -246,5 +277,59 @@ describe("refreshPoliticians", () => {
     expect(n).toBe(1);
     const all = await listPoliticianTrades(db, { memberKeys: ["senate-test-amy"] });
     expect(all.map((t) => t.symbol).sort()).toEqual(["AAPL", "MSFT"]);
+  });
+});
+
+describe("cachePhotos", () => {
+  it("tries the mirror, then Congress.gov with its credit line, and refuses non-images", async () => {
+    await politicianPhotosCollection(db).deleteMany({
+      _id: { $in: ["A000001", "B000002", "C000003"] },
+    });
+    const calls: string[] = [];
+    const fetchFn = (async (input: string | URL) => {
+      const url = String(input);
+      calls.push(url);
+      // A000001: the first host is down, the mirror has it.
+      if (url.startsWith("https://unitedstates.github.io/")) throw new Error("connect refused");
+      if (url.includes("raw.githubusercontent.com") && url.endsWith("A000001.jpg"))
+        return new Response(JPEG, { headers: { "Content-Type": "image/jpeg" } });
+      // B000002: only Congress.gov has a picture.
+      if (url.startsWith("https://api.congress.gov/v3/member/B000002"))
+        return Response.json({
+          member: {
+            depiction: {
+              imageUrl: "https://www.congress.gov/img/member/b000002_200.jpg",
+              attribution: '<a href="https://x">Courtesy U.S. House Office of Photography</a>',
+            },
+          },
+        });
+      if (url === "https://www.congress.gov/img/member/b000002_200.jpg")
+        return new Response(JPEG, { headers: { "Content-Type": "image/jpeg" } });
+      // C000003: Congress.gov answers with a web page, not an image.
+      if (url.startsWith("https://api.congress.gov/v3/member/C000003"))
+        return Response.json({ member: { depiction: { imageUrl: "https://x.test/c.html" } } });
+      if (url === "https://x.test/c.html")
+        return new Response("<html></html>", { headers: { "Content-Type": "text/html" } });
+      return new Response("not found", { status: 404 });
+    }) as typeof fetch;
+    const { report, photos } = await cachePhotos(
+      db,
+      [
+        { bioguide: "a000001", name: "A" },
+        { bioguide: "B000002", name: "B" },
+        { bioguide: "C000003", name: "C" },
+        { bioguide: "not-an-id", name: "Nobody" },
+      ],
+      { fetchFn, congressGovKey: "KEY" },
+    );
+    expect(report).toMatchObject({ checked: 3, stored: 2, fromCongressGov: 1, failed: 1 });
+    expect(photos.get("A000001")?.source).toBe("unitedstates");
+    expect(photos.get("B000002")).toEqual({
+      source: "congress.gov",
+      attribution: "Courtesy U.S. House Office of Photography",
+    });
+    expect(photos.has("C000003")).toBe(false);
+    expect((await getPoliticianPhoto(db, "B000002"))?.sourceUrl).toContain("congress.gov");
+    expect(calls.some((c) => c.includes("not-an-id"))).toBe(false);
   });
 });

@@ -90,7 +90,14 @@ export default async function PoliticiansPage({
     trades = { ...found, rows: await tradeViews(found.rows) };
   }
   const followedProfiles = await Promise.all(
-    followed.map(async (p) => ({ ...p, party: (await profileFor(db, p.memberKey))?.party })),
+    followed.map(async (p) => {
+      const profile = await profileFor(db, p.memberKey);
+      return {
+        ...p,
+        party: profile?.party,
+        photoId: profile?.photo ? profile.bioguide : undefined,
+      };
+    }),
   );
   const busy = !!job;
   const periodLabel = PERIODS.find((p) => p.value === f.period)!.label.toLowerCase();
@@ -173,7 +180,12 @@ export default async function PoliticiansPage({
                         sx={{ pl: 0.75, pr: 2, py: 0.75 }}
                       >
                         <Stack direction="row" sx={{ gap: 1, alignItems: "center" }}>
-                          <PersonAvatar name={p.memberName} party={p.party} size={28} />
+                          <PersonAvatar
+                            name={p.memberName}
+                            party={p.party}
+                            photoId={p.photoId}
+                            size={28}
+                          />
                           <Typography variant="body2" sx={{ fontWeight: 600 }}>
                             {p.memberName}
                           </Typography>
@@ -204,7 +216,9 @@ export default async function PoliticiansPage({
           {status.lastRunAt && `Last checked ${status.lastRunAt.toLocaleString("en-US")}. `}
           Sources: the House Clerk (disclosures-clerk.house.gov) and the Senate&apos;s eFD site
           (efdsearch.senate.gov), for personal, non-commercial use. Party from the public
-          congress-legislators list.
+          congress-legislators list. Official photos from the Government Publishing Office (public
+          domain, via the unitedstates/images project), stored on this computer; initials when
+          there&apos;s no photo.
         </Typography>
       </Stack>
     </AppShell>

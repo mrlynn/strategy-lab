@@ -159,6 +159,8 @@ export interface TradeView {
   chamber: Chamber;
   state?: string;
   party?: Party;
+  /** Bioguide ID when the person's photo is stored. */
+  photoId?: string;
   symbol?: string;
   copyable: boolean;
   assetName: string;

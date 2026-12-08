@@ -20,6 +20,7 @@ type Option =
       chamber: Chamber;
       state?: string;
       party?: Party;
+      photoId?: string;
       trades: number;
     }
   | { kind: "stock"; symbol: string; assetName: string; trades: number; people: number };
@@ -155,7 +156,7 @@ export function PoliticianSearch({
         const { key, ...rest } = props as typeof props & { key: string };
         return o.kind === "person" ? (
           <Box component="li" key={key} {...rest} sx={{ gap: 1.5 }}>
-            <PersonAvatar name={o.memberName} party={o.party} size={28} />
+            <PersonAvatar name={o.memberName} party={o.party} photoId={o.photoId} size={28} />
             <Box sx={{ minWidth: 0, flexGrow: 1 }}>
               <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>
                 {o.memberName}

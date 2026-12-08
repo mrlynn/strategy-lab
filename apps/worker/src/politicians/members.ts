@@ -9,6 +9,16 @@ import { slug } from "./common";
 
 export const LEGISLATORS_URL =
   "https://unitedstates.github.io/congress-legislators/legislators-current.json";
+/** The same list on GitHub's raw file host, tried when the first address fails. */
+export const LEGISLATORS_MIRROR_URL =
+  "https://raw.githubusercontent.com/unitedstates/congress-legislators/gh-pages/legislators-current.json";
+/** Everyone who has left Congress (about 13 MB), so people who retired still get a party and photo. */
+export const LEGISLATORS_HISTORICAL_URLS = [
+  "https://unitedstates.github.io/congress-legislators/legislators-historical.json",
+  "https://raw.githubusercontent.com/unitedstates/congress-legislators/gh-pages/legislators-historical.json",
+];
+/** Former members only count if they served after this, so a namesake from 1850 never matches. */
+export const HISTORICAL_SINCE = "2012-01-01";
 
 export interface Legislator {
   id: { bioguide: string };
@@ -46,13 +56,29 @@ export interface PersonToMatch {
 /**
  * Finds each person in the current-members list: same chamber and last name,
  * then (House) the same state and district, then a first-name check to break
- * any remaining tie. People who have left Congress aren't in the list and stay
- * unmatched.
+ * any remaining tie. People who have left Congress are looked up the same way
+ * in the former-members list, when it's given (only people who served since
+ * 2012); otherwise they stay unmatched.
  */
 export function matchMembers(
   people: readonly PersonToMatch[],
   list: readonly Legislator[],
+  former: readonly Legislator[] = [],
 ): MemberProfile[] {
+  const current = matchIn(people, list);
+  if (!former.length) return current;
+  const found = new Set(current.map((m) => m.memberKey));
+  const recent = former.filter((l) => (l.terms.at(-1)?.end ?? "") >= HISTORICAL_SINCE);
+  return [
+    ...current,
+    ...matchIn(
+      people.filter((p) => !found.has(p.memberKey)),
+      recent,
+    ),
+  ];
+}
+
+function matchIn(people: readonly PersonToMatch[], list: readonly Legislator[]): MemberProfile[] {
   const out: MemberProfile[] = [];
   const firstWords = (l: Legislator) =>
     [l.name.first, l.name.middle, l.name.nickname, l.name.official_full?.split(" ")[0]]
