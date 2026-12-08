@@ -624,6 +624,62 @@ export const POLITICIAN_GLOSSARY = {
   },
 } as const satisfies Record<string, GlossaryEntry>;
 
+export const NEWS_GLOSSARY = {
+  newsLeaning: {
+    term: "News leaning",
+    short:
+      "The AI's read of whether recent news looks good or bad for the stock, on a five-step scale.",
+    long: "It weighs what happened (results, deals, share sales, insider trades), not how cheerful the headline sounds. It is not a forecast: the price usually reacts to public news within minutes, so by the time you read it, the market may already have priced it in. Treat it as a summary to check, not a signal to act on.",
+    goodBad:
+      "Look at the confidence and the case against. Low confidence with a thin news week means there's little to go on.",
+  },
+  aiConfidence: {
+    term: "How sure the AI is",
+    short: "Low, medium or high: how much the reading rests on solid, company-specific news.",
+    long: "Low when there are only a few items, mostly press releases, or they point different ways. High only when several solid items agree. Even high confidence is the AI's reading of the news, not knowledge of the future.",
+  },
+  marketReaction: {
+    term: "How the price reacted",
+    short:
+      "The stock's move on the first trading day the news could affect, and five trading days later.",
+    long: "News after the 4pm close counts toward the next day. The move compares with the close before the news. Other things move prices the same day (the whole market, other news), so a move isn't proof the news caused it.",
+  },
+  secFiling: {
+    term: "SEC filing",
+    short:
+      "An official report a public company (or its insiders) must file with the US Securities and Exchange Commission.",
+    long: "They're free on the SEC's EDGAR site. Unlike articles, filings are the company's own legal statements, so they're the most reliable source, though written in dense legal language. The lab translates the important parts.",
+  },
+  form8k: {
+    term: "8-K (big-event report)",
+    short:
+      "A report a company must file within four business days of something important happening.",
+    long: "Results, a big contract, a new loan, an executive leaving, a deal to buy or sell a business. Each 8-K lists numbered items (2.02 is results, 5.02 is an executive change, 1.01 is a major agreement), which the lab turns into words.",
+  },
+  form4: {
+    term: "Form 4 (insider trade)",
+    short:
+      "A report an executive, director or big owner must file within two business days of trading the company's stock.",
+    long: "Only some lines mean much. An open-market purchase (code P) is someone spending their own money on the stock, often read as confidence. Sales (S) happen for many reasons. Awards (A), tax withholding (F) and option exercises (M) are mostly pay, not a view on the stock.",
+  },
+  form144: {
+    term: "Form 144 (planned sale)",
+    short: "Advance notice that an insider plans to sell shares.",
+    long: "Filed before the sale; the sale itself shows up later on a Form 4. Several at once can mean insiders are cashing out, though often it's routine.",
+  },
+  dilution: {
+    term: "Dilution (selling new shares)",
+    short:
+      "When a company creates and sells new shares, each existing share becomes a smaller slice of the company.",
+    long: "Companies do it to raise cash. It's often read as bad for the price, especially when the company needs the money, unless the cash funds something clearly worthwhile. Registration forms (S-1, S-3) and 424B filings are how it shows up.",
+  },
+  pricedIn: {
+    term: "Priced in",
+    short: "When the market has already moved the price to reflect news everyone knows.",
+    long: "Big traders read news in seconds. By the evening, the price usually already includes it. That's why good news can come with a falling price: the result was expected, or the market hoped for more.",
+  },
+} as const satisfies Record<string, GlossaryEntry>;
+
 export const GLOSSARY_SECTIONS = [
   { title: "The basics", entries: BASICS_GLOSSARY },
   { title: "Testing honestly", entries: CONCEPT_GLOSSARY },
@@ -635,6 +691,7 @@ export const GLOSSARY_SECTIONS = [
   { title: "Reading a chart", entries: CHART_GLOSSARY },
   { title: "What-ifs", entries: WHATIF_GLOSSARY },
   { title: "Politicians' trades", entries: POLITICIAN_GLOSSARY },
+  { title: "News and filings", entries: NEWS_GLOSSARY },
 ] as const;
 
 const ALL_ENTRIES: Record<string, GlossaryEntry> = Object.assign(

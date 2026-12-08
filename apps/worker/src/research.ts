@@ -89,7 +89,7 @@ export async function ingestSome(
 }
 
 /** Adjusted series for a batch of symbols, as known now. */
-async function loadAdjustedBatch(
+export async function loadAdjustedBatch(
   db: Db,
   symbols: readonly string[],
   now: Date,

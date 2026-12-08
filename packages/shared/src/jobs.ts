@@ -2,6 +2,7 @@
 
 import type { DailyUpdatePayload } from "./daily";
 import type { RefreshPoliticiansPayload } from "./politicians";
+import type { RefreshNewsPayload } from "./news";
 
 export const JOB_TYPES = [
   "echo",
@@ -13,6 +14,7 @@ export const JOB_TYPES = [
   "refresh-screener",
   "look-up-stock",
   "refresh-politicians",
+  "refresh-news",
 ] as const;
 export type JobType = (typeof JOB_TYPES)[number];
 
@@ -81,6 +83,7 @@ export interface JobPayloads {
   "refresh-screener": RefreshScreenerPayload;
   "look-up-stock": LookUpStockPayload;
   "refresh-politicians": RefreshPoliticiansPayload;
+  "refresh-news": RefreshNewsPayload;
 }
 
 export interface Job<T extends JobType = JobType> {

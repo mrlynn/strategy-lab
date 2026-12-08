@@ -47,6 +47,7 @@ import { COMPARE_FUNDS, alignCloses, loadAdjusted, round2 } from "@/lib/prices";
 import { day, money, pct, signedPct } from "@/lib/format";
 import { PageHeader } from "@/components/PageHeader";
 import { JumpBar } from "@/components/JumpBar";
+import { NewsSection } from "@/components/news/NewsSection";
 
 export const dynamic = "force-dynamic";
 
@@ -145,7 +146,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
       listAlerts(db, symbol),
       loadPortfolio(),
       loadAwards(symbol),
-      listPoliticianTrades(db, { symbol, copyableOnly: true, limit: 15 }),
+      listPoliticianTrades(db, { symbol, copyableOnly: true, limit: 40 }),
     ]);
   const series = adjusted.get(symbol);
   const pos = positionOf(pf, symbol);
@@ -344,6 +345,12 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
         </Card>
 
         <AskAiCard symbol={symbol} />
+
+        <NewsSection
+          symbol={symbol}
+          series={{ dates: series.dates, closes: series.adj.c }}
+          politicianTrades={congress}
+        />
 
         <StockResearch
           data={chartData}

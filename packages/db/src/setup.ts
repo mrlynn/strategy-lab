@@ -68,6 +68,14 @@ const INDEXES: Record<string, IndexDef[]> = {
   ],
   [COLLECTIONS.politicianProfiles]: [{ key: { party: 1 } }],
   [COLLECTIONS.followedPoliticians]: [{ key: { memberKey: 1 }, options: { unique: true } }],
+  [COLLECTIONS.newsItems]: [
+    { key: { symbols: 1, publishedAt: -1 } },
+    { key: { publishedAt: -1 } },
+    { key: { kind: 1, publishedAt: -1 } },
+  ],
+  [COLLECTIONS.newsRollups]: [],
+  [COLLECTIONS.newsSymbols]: [],
+  [COLLECTIONS.secCompanies]: [{ key: { cik: 1 } }],
 };
 
 export interface SetupReport {
