@@ -115,11 +115,13 @@ export function GrowthChart({
             connectNulls: true,
             valueFormatter: change,
           }))}
-          sx={Object.fromEntries(
-            rebased
-              .filter((l) => l.highlight)
-              .map((l) => [`& path[data-series="${l.symbol}"]`, { strokeWidth: 3 }]),
-          )}
+          sx={
+            Object.fromEntries(
+              rebased
+                .filter((l) => l.highlight)
+                .map((l) => [`& path[data-series="${l.symbol}"]`, { strokeWidth: 3 }]),
+            ) as Record<string, Record<string, string | number>>
+          }
           grid={{ horizontal: true }}
           margin={{ right: 16 }}
         >
