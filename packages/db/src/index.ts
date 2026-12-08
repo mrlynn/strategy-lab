@@ -19,4 +19,5 @@ export * from "./ticker";
 export * from "./settings";
 export * from "./politician-search";
 export * from "./politician-photos";
+export * from "./logos";
 export * from "./news";

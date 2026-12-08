@@ -10,6 +10,7 @@ import Typography from "@mui/material/Typography";
 import NextLink from "next/link";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { TickerItem, TickerStripData } from "@/lib/ticker";
+import { StockLogo } from "@/components/stocks/StockLogo";
 
 const UP = "success.main";
 const DOWN = "error.main";
@@ -67,6 +68,7 @@ function Item({ item, hidden }: { item: TickerItem; hidden: boolean }) {
         "& b": { fontWeight: 600 },
       }}
     >
+      <StockLogo symbol={item.symbol} size={18} />
       <b>{item.symbol}</b>
       {item.close == null ? (
         <Box component="span" sx={{ color: "text.secondary" }}>

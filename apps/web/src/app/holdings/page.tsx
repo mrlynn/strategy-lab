@@ -24,6 +24,7 @@ import { day, money, pct, signedPct } from "@/lib/format";
 import { loadPortfolio } from "@/lib/holdings";
 import { loadAwards } from "@/lib/rsu";
 import { PageHeader } from "@/components/PageHeader";
+import { StockLogo } from "@/components/stocks/StockLogo";
 
 export const dynamic = "force-dynamic";
 
@@ -111,9 +112,15 @@ export default async function HoldingsPage() {
                       return (
                         <TableRow key={h.id} hover>
                           <TableCell sx={{ fontWeight: 700 }}>
-                            <TextLink href={`/stocks/${encodeURIComponent(h.symbol)}`}>
-                              {h.symbol}
-                            </TextLink>
+                            <Box
+                              component="span"
+                              sx={{ display: "inline-flex", alignItems: "center", gap: 1.25 }}
+                            >
+                              <StockLogo symbol={h.symbol} size={28} />
+                              <TextLink href={`/stocks/${encodeURIComponent(h.symbol)}`}>
+                                {h.symbol}
+                              </TextLink>
+                            </Box>
                           </TableCell>
                           {multi && <TableCell>{h.account}</TableCell>}
                           <TableCell align="right">{sharesText(h.shares)}</TableCell>

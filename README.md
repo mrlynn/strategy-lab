@@ -88,6 +88,14 @@ slide-out menu. The theme (`src/theme.ts`) follows Apple's interface guidelines 
 one blue accent, light and dark modes that follow your computer (switch at the bottom of the
 sidebar), and reduced motion when the operating system asks for it.
 
+**Company logos.** Tickers show the company's logo on a small rounded tile (the scrolling ticker,
+stock pages, My stocks, What I own, search suggestions, the screener and politicians' trades). Logos
+come from the free, open [nvstly/icons](https://github.com/nvstly/icons) collection. The first time
+a ticker is shown, the app downloads its logo once into the `stock_logos` collection and serves it
+from `/api/logos/{TICKER}` after that. White logos are drawn on a dark tile so they show in light
+mode. Tickers with no logo, which includes most funds such as SPY, get a coloured letter badge
+instead and are looked up again after two weeks.
+
 ## Start here
 
 The app opens on **Start here** until its four steps are done: add the stocks you own (and mark

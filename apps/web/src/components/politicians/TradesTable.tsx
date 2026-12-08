@@ -27,6 +27,7 @@ import {
   type TradeView,
 } from "@/lib/politician-filters";
 import { PersonAvatar } from "./PersonBits";
+import { StockLogo } from "../stocks/StockLogo";
 
 /** Renders a header cell; sortable lists pass one that adds a sort arrow. */
 export type SortHeader = (key: string, label: ReactNode, align?: "right") => ReactNode;
@@ -168,26 +169,35 @@ export function TradesTable({
                 </TableCell>
                 {mode !== "stock" && (
                   <TableCell>
-                    {t.symbol && t.copyable ? (
-                      <TextLink href={`/stocks/${t.symbol}`} sx={{ fontWeight: 700 }}>
-                        {t.symbol}
-                      </TextLink>
-                    ) : (
-                      <Typography component="span" sx={{ fontWeight: 600 }}>
-                        {t.symbol ?? ""}
-                      </Typography>
-                    )}
-                    <Typography
-                      variant="caption"
-                      color="text.secondary"
-                      component="div"
-                      sx={{ maxWidth: 130 }}
-                      noWrap
-                      title={t.assetName}
-                    >
-                      {t.assetName}
-                      {t.assetType && t.assetType !== "Stock" ? ` (${t.assetType})` : ""}
-                    </Typography>
+                    <Stack direction="row" sx={{ gap: 1.25, alignItems: "center" }}>
+                      {t.symbol ? (
+                        <StockLogo symbol={t.symbol} size={28} />
+                      ) : (
+                        <Box sx={{ width: 28, flexShrink: 0 }} />
+                      )}
+                      <Box sx={{ minWidth: 0 }}>
+                        {t.symbol && t.copyable ? (
+                          <TextLink href={`/stocks/${t.symbol}`} sx={{ fontWeight: 700 }}>
+                            {t.symbol}
+                          </TextLink>
+                        ) : (
+                          <Typography component="span" sx={{ fontWeight: 600 }}>
+                            {t.symbol ?? ""}
+                          </Typography>
+                        )}
+                        <Typography
+                          variant="caption"
+                          color="text.secondary"
+                          component="div"
+                          sx={{ maxWidth: 130 }}
+                          noWrap
+                          title={t.assetName}
+                        >
+                          {t.assetName}
+                          {t.assetType && t.assetType !== "Stock" ? ` (${t.assetType})` : ""}
+                        </Typography>
+                      </Box>
+                    </Stack>
                   </TableCell>
                 )}
                 <TableCell sx={{ whiteSpace: "nowrap" }}>
