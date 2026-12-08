@@ -49,6 +49,18 @@ const INDEXES: Record<string, IndexDef[]> = {
   [COLLECTIONS.brokerAccounts]: [{ key: { name: 1 }, options: { unique: true } }],
   [COLLECTIONS.holdingImports]: [{ key: { importedAt: -1 } }],
   [COLLECTIONS.rsuGrants]: [{ key: { symbol: 1 } }],
+  [COLLECTIONS.politicianFilings]: [
+    { key: { chamber: 1 } },
+    { key: { memberKey: 1, disclosedDate: -1 } },
+    { key: { disclosedDate: -1 } },
+  ],
+  [COLLECTIONS.politicianTrades]: [
+    { key: { disclosedDate: -1, tradeDate: -1 } },
+    { key: { memberKey: 1, disclosedDate: -1 } },
+    { key: { symbol: 1, disclosedDate: -1 } },
+    { key: { filingId: 1 } },
+  ],
+  [COLLECTIONS.followedPoliticians]: [{ key: { memberKey: 1 }, options: { unique: true } }],
 };
 
 export interface SetupReport {

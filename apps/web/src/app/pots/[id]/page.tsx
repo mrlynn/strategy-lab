@@ -58,7 +58,7 @@ export default async function PotPage({ params }: { params: Promise<{ id: string
       type: { $in: ["daily-update", "backtest"] },
       status: { $in: ["queued", "running"] },
     }),
-    latestRunsByStrategy(pot.sleeves.map((s) => new ObjectId(s.strategyId))),
+    latestRunsByStrategy(pot.sleeves.filter((s) => !s.copy).map((s) => new ObjectId(s.strategyId))),
   ]);
   const s = pot.latest;
   const days = s?.curve.length ?? 0;
@@ -275,6 +275,31 @@ export default async function PotPage({ params }: { params: Promise<{ id: string
             </Typography>
             <Stack spacing={2}>
               {pot.sleeves.map((sl) => {
+                if (sl.copy) {
+                  const now = s?.sleeves.find((x) => x.name === sl.name);
+                  return (
+                    <Box key={`copy-${sl.name}`}>
+                      <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                        {sl.name}{" "}
+                        <Typography component="span" variant="body2" color="text.secondary">
+                          {sl.weight}% of the pot
+                          {now && ` · ${money(now.start, 0)} → ${money(now.value, 0)}`}
+                        </Typography>
+                      </Typography>
+                      <Typography variant="body2">
+                        Copies the stock purchases and sales that{" "}
+                        {sl.copy.members.map((m, i) => (
+                          <span key={m.memberKey}>
+                            {i > 0 && ", "}
+                            <TextLink href={`/politicians/${m.memberKey}`}>{m.memberName}</TextLink>
+                          </span>
+                        ))}{" "}
+                        report, {money(sl.copy.perBuy, 0)} per purchase, bought at the next open
+                        after the report is public (never on their own trade date).
+                      </Typography>
+                    </Box>
+                  );
+                }
                 const ex = AGGRESSIVE_EXAMPLES.find((e) => e.id === sl.exampleId);
                 const now = s?.sleeves.find((x) => x.name === sl.name);
                 const run = runs.get(sl.strategyId);

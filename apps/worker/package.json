@@ -17,6 +17,7 @@
     "@strategy-lab/engine": "^0.0.0",
     "@strategy-lab/shared": "^0.0.0",
     "mongodb": "^7.10.0",
+    "pdfjs-dist": "^6.5.438",
     "zod": "^4.6.7"
   }
 }

@@ -21,6 +21,7 @@ import {
   listNotes,
   listStrategies,
   readyMyStockSymbols,
+  listPoliticianTrades,
 } from "@strategy-lab/db";
 import { STOCK_RULES, computeStockStats, sma } from "@strategy-lab/engine";
 import { parseTickers, positionOf, sharesText, sp500Member } from "@strategy-lab/shared";
@@ -29,6 +30,7 @@ import { loadPortfolio } from "@/lib/holdings";
 import { loadAwards } from "@/lib/rsu";
 import { AwardCard } from "@/components/holdings/AwardCard";
 import { notFound } from "next/navigation";
+import { PoliticianTradesCard } from "@/components/politicians/PoliticianTradesCard";
 import { AppShell } from "@/components/AppShell";
 import { AskAiCard } from "@/components/assistant/AskAiCard";
 import { LinkButton, TextLink } from "@/components/links";
@@ -124,7 +126,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
   }
 
   const others = (await readyMyStockSymbols(db)).filter((s) => s !== symbol);
-  const [adjusted, strategies, runs, profile, dirInfo, notes, alerts, pf, awards] =
+  const [adjusted, strategies, runs, profile, dirInfo, notes, alerts, pf, awards, congress] =
     await Promise.all([
       loadAdjusted([symbol, ...COMPARE_FUNDS.map((f) => f.symbol), ...others]),
       listStrategies(db),
@@ -142,6 +144,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
       listAlerts(db, symbol),
       loadPortfolio(),
       loadAwards(symbol),
+      listPoliticianTrades(db, { symbol, copyableOnly: true, limit: 15 }),
     ]);
   const series = adjusted.get(symbol);
   const pos = positionOf(pf, symbol);
@@ -430,6 +433,8 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
             </CardContent>
           </Card>
         )}
+
+        <PoliticianTradesCard symbol={symbol} trades={congress} />
 
         <Alert severity="warning" variant="outlined">
           One stock&apos;s history is a small sample: a few big news days can decide the whole

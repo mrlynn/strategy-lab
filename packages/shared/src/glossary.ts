@@ -587,6 +587,43 @@ export const WHATIF_GLOSSARY = {
   },
 } as const satisfies Record<string, GlossaryEntry>;
 
+export const POLITICIAN_GLOSSARY = {
+  stockAct: {
+    term: "STOCK Act report",
+    short:
+      "A public form members of Congress must file within 45 days of buying or selling a stock, for themselves, their spouse or their children.",
+    long: 'The 2012 STOCK Act made members of Congress report each trade over $1,000 on a "periodic transaction report". The House Clerk and the Senate publish them for free. The lab downloads them each evening and reads the online-filed ones; paper forms are scanned pictures it can\'t read, so those are listed with a link.',
+  },
+  reportDelay: {
+    term: "Reporting delay",
+    short: "Days between the trade and the day the report went public.",
+    long: 'The law allows up to 45 days, and some reports are later still. Nobody outside knew about the trade until the report, so anything you copy starts on the report day. A big part of any "they beat the market" story often happens in the weeks before the public finds out.',
+    goodBad:
+      "Under 10 days is quick. 30 to 45 days is common. Over 45 days is late (a small fine applies).",
+  },
+  amountRange: {
+    term: "Amount range",
+    short: "Reports give a dollar band, such as $1,001 to $15,000, never the exact amount.",
+    long: "So you can tell a small trade from a large one, but not much more. The lab's copy-trades put the same fixed amount into every purchase instead of guessing their size.",
+  },
+  copyTrade: {
+    term: "Copy-trading",
+    short: "Buying what someone else reported buying, after their report becomes public.",
+    long: "Here each reported purchase is bought at the next market open after the report day, with your chosen amount; each reported sale sells what you copied from that same person. It is play money only. People in Congress trade for many reasons (taxes, gifts to charity, a spouse's manager), and a report says nothing about why.",
+  },
+  sameDaysBenchmark: {
+    term: "Same days in SPY",
+    short:
+      "The same dollars, put into SPY on the same days instead of the stock, and taken out on the same days.",
+    long: "This is the fair test of copy-trading. If copying them ended with $1,200 but the same money in SPY on the same days ended with $1,250, copying didn't help; the market did the work.",
+  },
+  tradeOwner: {
+    term: "Whose account",
+    short: "Self, spouse, joint or child: whose money the trade was made with.",
+    long: "Many of the best-known trades are in a spouse's account, managed by them or an adviser. They still have to be reported.",
+  },
+} as const satisfies Record<string, GlossaryEntry>;
+
 export const GLOSSARY_SECTIONS = [
   { title: "The basics", entries: BASICS_GLOSSARY },
   { title: "Testing honestly", entries: CONCEPT_GLOSSARY },
@@ -597,6 +634,7 @@ export const GLOSSARY_SECTIONS = [
   { title: "Researching stocks", entries: RESEARCH_GLOSSARY },
   { title: "Reading a chart", entries: CHART_GLOSSARY },
   { title: "What-ifs", entries: WHATIF_GLOSSARY },
+  { title: "Politicians' trades", entries: POLITICIAN_GLOSSARY },
 ] as const;
 
 const ALL_ENTRIES: Record<string, GlossaryEntry> = Object.assign(

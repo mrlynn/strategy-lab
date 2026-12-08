@@ -1,6 +1,7 @@
 /** Job documents are the only channel between the web app and the worker. */
 
 import type { DailyUpdatePayload } from "./daily";
+import type { RefreshPoliticiansPayload } from "./politicians";
 
 export const JOB_TYPES = [
   "echo",
@@ -11,6 +12,7 @@ export const JOB_TYPES = [
   "refresh-symbols",
   "refresh-screener",
   "look-up-stock",
+  "refresh-politicians",
 ] as const;
 export type JobType = (typeof JOB_TYPES)[number];
 
@@ -78,6 +80,7 @@ export interface JobPayloads {
   "refresh-symbols": RefreshSymbolsPayload;
   "refresh-screener": RefreshScreenerPayload;
   "look-up-stock": LookUpStockPayload;
+  "refresh-politicians": RefreshPoliticiansPayload;
 }
 
 export interface Job<T extends JobType = JobType> {

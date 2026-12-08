@@ -1,0 +1,60 @@
+Prefix	Last	First	Suffix	FilingType	StateDst	Year	FilingDate	DocID
+	Aaron	Richard		W	MI04	2026	4/15/2026	8068
+	Abdulle	Abdisallam		C	MN02	2026	6/11/2026	10078673
+	Abdulle	Abdisallam		X	MN02	2026	5/20/2026	30028196
+	Abel	William P.		C	TX31	2026	5/13/2026	10078016
+	Abu-Ghazalah	Maad		C	NC07	2026	5/13/2026	10077852
+	Acevedo-Arreguin	Luis Antonio		C	CA18	2026	5/2/2026	10076549
+	Adair	Patti		C	OR05	2026	5/5/2026	10076351
+Mr.	Ager	Jamie Peterson		C	NC11	2026	6/15/2026	10079888
+	Akin	Ammie		C	AL07	2026	6/30/2026	10081152
+	Al-Aqidi	Dalia		C	MN05	2026	8/10/2026	10081549
+	Albright	Joe		C	IL16	2026	11/5/2026	10076295
+Hon.	Alford	Mark		P	MO04	2026	3/31/2026	20034201
+	Ali	Mussab		C	NJ08	2026	5/4/2026	10076653
+	Allen	Mary Theresa		C	IN08	2026	4/30/2026	9115800
+Hon.	Allen	Richard W.		P	GA12	2026	1/15/2026	20033751
+Hon.	Allen	Richard W.		P	GA12	2026	2/17/2026	20033945
+Hon.	Allen	Richard W.		P	GA12	2026	3/11/2026	20034133
+Hon.	Allen	Richard W.		P	GA12	2026	5/4/2026	20034315
+Hon.	Allen	Richard W.		P	GA12	2026	6/5/2026	20034473
+Hon.	Allen	Richard W.		P	GA12	2026	6/16/2026	20034740
+Hon.	Allen	Richard W.		P	GA12	2026	7/15/2026	20034945
+Hon.	Allen	Richard W.		P	GA12	2026	8/18/2026	20035260
+Hon.	Allen	Richard W.		P	GA12	2026	9/22/2026	20035492
+Hon.	Allen	Richard W.		P	GA12	2026	10/14/2026	20035648
+Hon.	Allen	Richard W.		P	GA12	2026	11/11/2026	20035821
+	Allred	Colin		C	TX33	2026	12/4/2026	10084284
+	Alponte	Monica Maria		C	AZ01	2026	5/28/2026	10079877
+	Altman	Susan Copius		C	NJ12	2026	5/4/2026	10076280
+	Alvarado	Ralph A.		C	KY06	2026	5/11/2026	10077303
+	Amador	Jaliel		C	NY13	2026	1/30/2026	10073252
+	Ambrose	Benjamin		C	MI02	2026	9/6/2026	10082791
+	Ambrosio	Ralph		C	NY20	2026	5/24/2026	10077865
+Mr.	Amyx	William Kory		C	IN06	2026	4/13/2026	10075521
+	Andersen	Brent		C	FL20	2026	7/14/2026	10081274
+	Anderson	Elizabeth		W	AL06	2026	1/20/2026	8036
+	Anderson	Lindsey		C	NH01	2026	9/8/2026	10082721
+	Anderson	Tera		X	NV03	2026	5/20/2026	30028119
+	Antropov	Jayden		D	FL22	2026	5/5/2026	40004954
+	Appeaning	Anjanita Monique		C	LA06	2026	4/14/2026	10075378
+	Aranda	Miguel		C	WI01	2026	5/14/2026	10076655
+	Arias	Victor M.		C	FL19	2026	7/9/2026	10081219
+	Arias	Victor M.		D	FL19	2026	5/23/2026	9115948
+	Arias	Victor M.		X	FL19	2026	6/4/2026	9115946
+	Arias	Vincent Michael		A	FL27	2026	5/25/2026	10079846
+	Arias	Vincent Michael		C	FL27	2026	5/21/2026	10079760
+	Armstrong	Christopher Campbell		C	WI07	2026	6/14/2026	10080045
+	Arndt	Matthew John		C	WI06	2026	7/3/2026	10081083
+	Arndt	Matthew John		X	WI06	2026	6/30/2026	30028477
+	Arness	Mark		C	MD05	2026	4/8/2026	10075322
+Ms.	Arnold	Marie Encar A		A	NV01	2026	4/1/2026	10074814
+	Arnold	Marie Encar Arana		C	NV01	2026	3/30/2026	10074613
+Ms.	Arnold	Marie Encar Arana		W		2026		9116303
+Hon.	Arrington	Jodey		P	TX19	2026	10/27/2026	20035714
+	Askar	Casey		C	FL22	2026	7/17/2026	10081256
+	Askar	Casey		D	FL22	2026	7/10/2026	40004994
+	Askar	Casey		X	FL22	2026	7/14/2026	30028500
+	Atchley	David Michael		C	SC04	2026	5/13/2026	10076977
+	Atwood	John		W		2026		9115765
+Hon.	Auchincloss	Jake		P	MA04	2026	2/19/2026	20034024

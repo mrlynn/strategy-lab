@@ -19,6 +19,11 @@ const EXPLORE: ExploreItem[] = [
     label: "Compare stocks",
     hint: "Any tickers side by side: growth, risk, how they move together",
   },
+  {
+    href: "/politicians",
+    label: "Politicians' trades",
+    hint: "What members of Congress report buying, and what copying them would have done",
+  },
   { href: "/lab", label: "Backtest lab", hint: "Test rules against years of past prices" },
   { href: "/strategies", label: "Strategies", hint: "Ready-made examples and the rule editor" },
   { href: "/runs", label: "Past tests", hint: "Every backtest you've run" },
