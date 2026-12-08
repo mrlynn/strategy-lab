@@ -11,6 +11,7 @@ import { TextLink } from "./links";
 import { ExploreMenu, type ExploreItem } from "./ExploreMenu";
 import { NavButton } from "./NavButton";
 import { StockSearch } from "./research/StockSearch";
+import { TickerStrip } from "./ticker/TickerStrip";
 
 const EXPLORE: ExploreItem[] = [
   { href: "/watchlist", label: "Watchlist", hint: "Your price alerts and chart notes" },
@@ -28,6 +29,7 @@ const EXPLORE: ExploreItem[] = [
   { href: "/strategies", label: "Strategies", hint: "Ready-made examples and the rule editor" },
   { href: "/runs", label: "Past tests", hint: "Every backtest you've run" },
   { href: "/glossary", label: "Glossary", hint: "Every term, in plain English" },
+  { href: "/settings", label: "Settings", hint: "Choose what the price ticker shows" },
   { href: "/system", label: "System", hint: "Data downloads and background jobs" },
 ];
 
@@ -49,6 +51,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
     : EXPLORE;
   return (
     <>
+      <TickerStrip />
       <AppBar position="static" color="default" elevation={0}>
         <Toolbar sx={{ gap: 1 }}>
           <TextLink
