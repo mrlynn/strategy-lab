@@ -15,6 +15,7 @@ import { parsePortfolioCsv, sharesText, type ParsedPortfolio } from "@strategy-l
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { importPortfolio, type ImportOutcome } from "@/app/holdings/actions";
+import { xlsxToCsv } from "@/lib/xlsx";
 import { TextLink } from "@/components/links";
 import { day, money } from "@/lib/format";
 
@@ -26,42 +27,91 @@ import { day, money } from "@/lib/format";
 export function HoldingsImport({ existingAccounts }: { existingAccounts: string[] }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
-  const [file, setFile] = useState<{ name: string; text: string } | null>(null);
+  const [file, setFile] = useState<{
+    name: string;
+    parts: { label: string; text: string }[];
+  } | null>(null);
   const [parsed, setParsed] = useState<ParsedPortfolio | null>(null);
   const [result, setResult] = useState<ImportOutcome | null>(null);
   const [pending, startTransition] = useTransition();
 
+  const fail = (error: string) => {
+    setFile(null);
+    setParsed({ broker: "Spreadsheet", accounts: [], skipped: [], asOf: null, error });
+  };
+
   const pick = async (f: File | undefined) => {
     setResult(null);
     if (!f) return;
-    if (/\.xlsx?$/i.test(f.name)) {
-      setFile(null);
+    if (/\.xls$/i.test(f.name))
+      return fail(
+        "That's an old-style Excel file (.xls). Open it in Numbers or Excel and save it as .xlsx or CSV, then pick that here.",
+      );
+    if (/\.xlsx$/i.test(f.name)) {
+      // Every tab is read; the ones that hold positions are kept.
+      let sheets;
+      try {
+        sheets = await xlsxToCsv(await f.arrayBuffer());
+      } catch {
+        return fail("The lab couldn't open that Excel file. Try saving it again as .xlsx or CSV.");
+      }
+      const good = sheets
+        .map((sh) => ({ sh, p: parsePortfolioCsv(sh.csv) }))
+        .filter((x) => !x.p.error);
+      if (!good.length)
+        return fail(
+          `None of the tabs (${sheets.map((x) => x.name).join(", ")}) has holdings the lab can read. It needs a ticker column and a share-count column.`,
+        );
+      const ignored = sheets.filter((sh) => !good.some((g) => g.sh === sh)).map((sh) => sh.name);
+      setFile({
+        name: f.name,
+        parts: good.map((g) => ({ label: `${f.name} › ${g.sh.name}`, text: g.sh.csv })),
+      });
       setParsed({
-        broker: "Spreadsheet",
-        accounts: [],
-        skipped: [],
-        asOf: null,
-        error:
-          "That's an Excel file. Open it in Numbers or Excel and use File › Export to › CSV (Numbers) or File › Save As › CSV (Excel), then pick the CSV here.",
+        broker: good[0]!.p.broker,
+        accounts: good.flatMap((g) => g.p.accounts),
+        skipped: good.flatMap((g) => g.p.skipped),
+        asOf: good.find((g) => g.p.asOf)?.p.asOf ?? null,
+        notes: [
+          ...good.flatMap((g) => g.p.notes ?? []),
+          ...(ignored.length
+            ? [`Tabs with nothing to import, skipped: ${ignored.join(", ")}.`]
+            : []),
+        ],
       });
       return;
     }
     const text = await f.text();
-    setFile({ name: f.name, text });
+    setFile({ name: f.name, parts: [{ label: f.name, text }] });
     setParsed(parsePortfolioCsv(text));
   };
 
   const save = () =>
     file &&
     startTransition(async () => {
-      const r = await importPortfolio(file.text, file.name);
-      setResult(r);
-      if (r.ok) {
-        setFile(null);
-        setParsed(null);
-        if (input.current) input.current.value = "";
-        router.refresh();
+      let r: ImportOutcome | null = null;
+      const total = {
+        added: 0,
+        updated: 0,
+        removed: 0,
+        newStocks: [] as string[],
+        accounts: [] as string[],
+      };
+      for (const part of file.parts) {
+        r = await importPortfolio(part.text, part.label);
+        if (!r.ok) break;
+        total.added += r.added;
+        total.updated += r.updated;
+        total.removed += r.removed;
+        total.newStocks.push(...r.newStocks);
+        total.accounts.push(...r.accounts);
       }
+      if (r && !r.ok) return setResult(r);
+      setResult({ ok: true, ...total });
+      setFile(null);
+      setParsed(null);
+      if (input.current) input.current.value = "";
+      router.refresh();
     });
 
   const positions = parsed?.accounts.flatMap((a) => a.positions) ?? [];
@@ -73,7 +123,7 @@ export function HoldingsImport({ existingAccounts }: { existingAccounts: string[
         <input
           ref={input}
           type="file"
-          accept=".csv,text/csv,.xls,.xlsx"
+          accept=".csv,text/csv,.xlsx,.xls"
           hidden
           onChange={(e) => void pick(e.target.files?.[0])}
         />
