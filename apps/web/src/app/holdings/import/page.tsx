@@ -68,10 +68,9 @@ export default async function ImportHoldingsPage() {
             </Stack>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
               E*TRADE moves buttons around now and then. If you can&apos;t find the download icon,
-              look for “Download” or “Export” near the list of positions. If it gives you an Excel
-              file instead of CSV, open it in Numbers or Excel and export it as CSV. Files from
-              other brokers or your own spreadsheet work too, as long as there&apos;s a column for
-              the ticker and one for the number of shares.
+              look for “Download” or “Export” near the list of positions. Excel (.xlsx) files work
+              as well as CSV. Files from other brokers or your own spreadsheet work too, as long as
+              there&apos;s a column for the ticker and one for the number of shares.
             </Typography>
           </CardContent>
         </Card>
@@ -91,17 +90,15 @@ export default async function ImportHoldingsPage() {
                 <b>View by status</b>.
               </Typography>
               <Typography component="li">
-                Click <b>Download</b>, then <b>Download expanded</b>. You get an Excel file with a
-                tab for each kind of share, such as “Restricted Stock” and “ESPP”.
+                Download the holdings or <b>benefit history</b> file. E*TRADE gives you an Excel
+                (.xlsx) file with a tab for each kind of share, such as “Restricted Stock” and
+                “ESPP”.
               </Typography>
               <Typography component="li">
-                Open it in Numbers, Excel or Google Sheets and save each tab you have as its own CSV
-                file (Google Sheets: File › Download › CSV saves the tab you&apos;re looking at).
-              </Typography>
-              <Typography component="li">
-                Import each CSV below. The lab counts only shares that are yours to sell now;
-                unvested shares are listed but left out. For RSUs, the price paid is the share price
-                on the day they vested, which is also what taxes treat as your cost.
+                Choose that .xlsx file below as it is; the lab reads every tab. It counts only
+                shares that are yours to sell now; unvested shares are listed but left out. For
+                RSUs, the price paid is the share price on the day they vested, which is also what
+                taxes treat as your cost.
               </Typography>
             </Stack>
           </CardContent>

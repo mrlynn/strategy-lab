@@ -19,3 +19,4 @@ apps/web/AGENTS.md
 *.csv
 *.xlsx
 *.xls
+!apps/web/src/lib/fixtures/*.xlsx
