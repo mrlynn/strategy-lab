@@ -81,6 +81,11 @@ export async function POST(req: Request) {
       if (/reach Ollama/.test(lastErr)) break;
     }
   }
+  if (idea?.cannotTest)
+    return NextResponse.json(
+      { error: `This one can't be tested with price rules. ${idea.cannotTest}` },
+      { status: 422 },
+    );
   if (!idea)
     return NextResponse.json(
       { error: `The model couldn't turn that into rules (${lastErr}). Try saying it more simply.` },

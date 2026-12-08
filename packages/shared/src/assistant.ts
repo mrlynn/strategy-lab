@@ -82,6 +82,11 @@ export interface Idea {
   summary: string;
   /** Where the model had to guess or simplify what was asked. */
   assumptions: string[];
+  /**
+   * Set when the heart of the hunch can't be written as price rules (news,
+   * earnings, someone's opinion): why, in plain words. Nothing is tested then.
+   */
+  cannotTest: string | null;
 }
 
 /** What the model's rule vocabulary means, for the prompt and for the UI. */

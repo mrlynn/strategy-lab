@@ -69,6 +69,7 @@ export const ideaSchema = z.object({
   maxDaysHeld: z.number().int().min(1).max(1000).nullable(),
   summary: z.string().max(600),
   assumptions: z.array(z.string().max(300)).max(6),
+  cannotTest: z.string().max(400).nullable(),
 });
 
 export const ideaJsonSchema = z.toJSONSchema(ideaSchema);
@@ -87,8 +88,10 @@ How to fill the fields:
 - buyWhen: every condition must be true to buy (1 to 4).
 - sellWhen: any one condition sells (0 to 3). Leave empty only if a stop below handles selling.
 - stopLossPercent: sell if the close falls this % below the price paid; trailingStopPercent: sell if it falls this % below its best close since buying; takeProfitPercent: sell when up this %; maxDaysHeld: sell after this many trading days. Use null for any not wanted.
+- "Sell if it falls X%" or "cut losses at X%" after buying means stopLossPercent: X, measured from the price paid. "Sell if it falls X% from its peak" means trailingStopPercent: X. "Sell when it's up X%" or "take profits at X%" means takeProfitPercent: X. Use droppedPercent and rosePercent only for moves over a stated stretch of days, like "drops 10% in a week" (days: 5).
 - If the hunch doesn't say when to sell, pick a simple, common exit (for example the opposite of the buy signal, or a 10% trailing stop) and say so in assumptions.
-- If part of the hunch can't be expressed with these conditions (news, earnings, other companies' data, intraday prices), leave it out and say so in assumptions.
+- If part of the hunch can't be expressed with these conditions (news, earnings, other companies' data, intraday prices), leave that part out and say so in assumptions.
+- If the HEART of the hunch can't be expressed (for example "buy after good earnings news" or "buy what analysts like"), do not swap in a different signal as a stand-in. Set cannotTest to one or two plain sentences saying why, and suggest a price-based version the person could test instead. Otherwise set cannotTest to null.
 - name: short and plain, like "Buy AAPL after a 10% drop". summary: one or two plain sentences a beginner understands.
 - Never add numbers the person didn't give unless a default is needed, and list every default you chose in assumptions.`;
 }

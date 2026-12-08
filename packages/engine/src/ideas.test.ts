@@ -45,6 +45,7 @@ const base: Idea = {
   maxDaysHeld: null,
   summary: "",
   assumptions: [],
+  cannotTest: null,
 };
 
 const EVERY_KIND: IdeaCondition[] = [
