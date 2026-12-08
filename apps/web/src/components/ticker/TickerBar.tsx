@@ -11,8 +11,8 @@ import NextLink from "next/link";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { TickerItem, TickerStripData } from "@/lib/ticker";
 
-const UP = "#66bb6a";
-const DOWN = "#ef5350";
+const UP = "success.main";
+const DOWN = "error.main";
 /** Each half of the loop holds at least this many entries so short lists still fill the bar. */
 const MIN_PER_COPY = 12;
 
@@ -55,15 +55,16 @@ function Item({ item, hidden }: { item: TickerItem; hidden: boolean }) {
         alignItems: "center",
         height: "100%",
         gap: 0.75,
-        px: 2,
+        px: 1.75,
         color: "text.primary",
         textDecoration: "none",
         whiteSpace: "nowrap",
-        fontSize: 13,
+        fontSize: 12.5,
         fontVariantNumeric: "tabular-nums",
-        borderRight: 1,
-        borderColor: "divider",
+        borderRadius: 1,
+        transition: "background-color 120ms",
         "&:hover, &:focus-visible": { bgcolor: "action.hover" },
+        "& b": { fontWeight: 600 },
       }}
     >
       <b>{item.symbol}</b>
@@ -110,18 +111,23 @@ export function TickerBar({ items, asOf, pxPerSec }: TickerStripData) {
     <Box
       component="section"
       aria-label="Price ticker"
-      sx={{
+      sx={(t) => ({
         display: "flex",
         alignItems: "stretch",
-        height: 32,
-        bgcolor: "#090c10",
-        borderBottom: 1,
-        borderColor: "divider",
+        height: 34,
+        position: "sticky",
+        top: { xs: 52, md: 0 },
+        zIndex: t.zIndex.appBar - 1,
+        // Frosted, like a toolbar: the page scrolls softly underneath it.
+        bgcolor: "rgba(245, 245, 247, 0.78)",
+        backdropFilter: "saturate(180%) blur(20px)",
+        borderBottom: `1px solid ${t.vars!.palette.divider}`,
+        ...t.applyStyles("dark", { bgcolor: "rgba(22, 22, 24, 0.78)" }),
         "@keyframes tickerScroll": {
           from: { transform: "translateX(0)" },
           to: { transform: "translateX(-50%)" },
         },
-      }}
+      })}
     >
       <Tooltip
         title={
@@ -139,8 +145,7 @@ export function TickerBar({ items, asOf, pxPerSec }: TickerStripData) {
             px: 1.5,
             color: "text.secondary",
             whiteSpace: "nowrap",
-            borderRight: 1,
-            borderColor: "divider",
+            fontWeight: 500,
             cursor: "help",
           }}
         >
@@ -186,7 +191,7 @@ export function TickerBar({ items, asOf, pxPerSec }: TickerStripData) {
           </Box>
         </Box>
       </Box>
-      <Box sx={{ display: "flex", alignItems: "center", borderLeft: 1, borderColor: "divider" }}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 0.25, px: 0.5 }}>
         <Tooltip title={paused ? "Start scrolling" : "Pause scrolling"}>
           <IconButton
             size="small"

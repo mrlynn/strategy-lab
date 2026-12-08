@@ -1,0 +1,170 @@
+/**
+ * Every page in the sidebar, grouped the way you'd use them: the daily
+ * routine first, then your own money, research, and the backtest lab.
+ * `match` lists extra paths that should light up the same item.
+ */
+export type NavIcon =
+  | "start"
+  | "today"
+  | "pots"
+  | "watchlist"
+  | "holdings"
+  | "awards"
+  | "stocks"
+  | "research"
+  | "check"
+  | "compare"
+  | "politicians"
+  | "assistant"
+  | "lab"
+  | "strategies"
+  | "runs"
+  | "glossary"
+  | "settings"
+  | "system";
+
+export interface NavItem {
+  href: string;
+  label: string;
+  icon: NavIcon;
+  /** One line, shown as a tooltip: what the page is for. */
+  hint: string;
+  match?: string[];
+}
+
+export interface NavGroup {
+  title: string;
+  items: NavItem[];
+}
+
+export const NAV_GROUPS: NavGroup[] = [
+  {
+    title: "Every day",
+    items: [
+      {
+        href: "/today",
+        label: "Today",
+        icon: "today",
+        hint: "What the rules you follow say after the latest close",
+      },
+      {
+        href: "/pots",
+        label: "Play money",
+        icon: "pots",
+        hint: "Pretend-money pots that follow rules for you",
+      },
+      {
+        href: "/watchlist",
+        label: "Watchlist",
+        icon: "watchlist",
+        hint: "Your price alerts and chart notes",
+      },
+    ],
+  },
+  {
+    title: "My money",
+    items: [
+      {
+        href: "/holdings",
+        label: "What I own",
+        icon: "holdings",
+        hint: "Your real holdings and what they're worth",
+        match: ["/holdings/import"],
+      },
+      {
+        href: "/holdings/awards",
+        label: "Stock awards",
+        icon: "awards",
+        hint: "Shares your employer grants you over time (RSUs)",
+      },
+      {
+        href: "/stocks",
+        label: "My stocks",
+        icon: "stocks",
+        hint: "The tickers you care about, each with its own page",
+      },
+    ],
+  },
+  {
+    title: "Research",
+    items: [
+      {
+        href: "/research",
+        label: "Look up & screen",
+        icon: "research",
+        hint: "Look up any stock, or filter the S&P 500",
+      },
+      {
+        href: "/research/check",
+        label: "Thinking of buying?",
+        icon: "check",
+        hint: "A plain check of a stock and an amount against history",
+      },
+      {
+        href: "/compare",
+        label: "Compare",
+        icon: "compare",
+        hint: "Any tickers side by side: growth, risk, how they move together",
+      },
+      {
+        href: "/politicians",
+        label: "Politicians' trades",
+        icon: "politicians",
+        hint: "What members of Congress report buying, and what copying them would have done",
+      },
+      {
+        href: "/assistant",
+        label: "Ask AI",
+        icon: "assistant",
+        hint: "A private assistant that explains stocks and tests hunches",
+      },
+    ],
+  },
+  {
+    title: "Backtest lab",
+    items: [
+      { href: "/lab", label: "Lab", icon: "lab", hint: "Test rules against years of past prices" },
+      {
+        href: "/strategies",
+        label: "Strategies",
+        icon: "strategies",
+        hint: "Ready-made examples and the rule editor",
+      },
+      { href: "/runs", label: "Past tests", icon: "runs", hint: "Every backtest you've run" },
+    ],
+  },
+];
+
+export const FOOTER_ITEMS: NavItem[] = [
+  { href: "/glossary", label: "Glossary", icon: "glossary", hint: "Every term, in plain English" },
+  {
+    href: "/settings",
+    label: "Settings",
+    icon: "settings",
+    hint: "Choose what the price ticker shows",
+  },
+  { href: "/system", label: "System", icon: "system", hint: "Data downloads and background jobs" },
+];
+
+export const START_ITEM: NavItem = {
+  href: "/start",
+  label: "Start here",
+  icon: "start",
+  hint: "The getting-started guide and daily routine",
+};
+
+/** Every item, so the active one can be the longest matching path. */
+export function activeHref(pathname: string, items: NavItem[]): string | null {
+  let best: string | null = null;
+  let bestLen = -1;
+  for (const item of items) {
+    for (const p of [item.href, ...(item.match ?? [])]) {
+      const hit = pathname === p || pathname.startsWith(p + "/");
+      if (hit && p.length > bestLen) {
+        best = item.href;
+        bestLen = p.length;
+      }
+    }
+  }
+  return best;
+}

@@ -1,4 +1,4 @@
-import HelpOutline from "@mui/icons-material/HelpOutlineOutlined";
+import LightbulbOutlined from "@mui/icons-material/LightbulbOutlined";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 
@@ -8,15 +8,18 @@ export function PageExplainer({ children }: { children: React.ReactNode }) {
     <Stack
       direction="row"
       spacing={1.5}
+      component="aside"
+      aria-label="What this page means"
       sx={{
         alignItems: "flex-start",
-        p: 1.5,
-        borderRadius: 1,
-        bgcolor: "action.hover",
+        px: 2,
+        py: 1.5,
+        borderRadius: "12px",
+        bgcolor: "rgba(var(--mui-palette-primary-mainChannel) / 0.07)",
       }}
     >
-      <HelpOutline color="primary" sx={{ mt: 0.25 }} />
-      <Typography variant="body2">
+      <LightbulbOutlined sx={{ mt: 0.15, fontSize: 20, color: "primary.main" }} />
+      <Typography variant="body2" sx={{ color: "text.primary" }}>
         <b>What this page means: </b>
         {children}
       </Typography>

@@ -1,5 +1,6 @@
+import InitColorSchemeScript from "@mui/material/InitColorSchemeScript";
 import { AppRouterCacheProvider } from "@mui/material-nextjs/v16-appRouter";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Providers } from "@/components/Providers";
 
 export const metadata: Metadata = {
@@ -7,10 +8,19 @@ export const metadata: Metadata = {
   description: "Define trading rules, backtest them honestly, and keep yourself to them.",
 };
 
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#F5F5F7" },
+    { media: "(prefers-color-scheme: dark)", color: "#161618" },
+  ],
+};
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    // The color scheme class is set before React loads, so there's no flash of the wrong mode.
+    <html lang="en" suppressHydrationWarning>
       <body>
+        <InitColorSchemeScript attribute="class" defaultMode="system" />
         <AppRouterCacheProvider>
           <Providers>{children}</Providers>
         </AppRouterCacheProvider>
