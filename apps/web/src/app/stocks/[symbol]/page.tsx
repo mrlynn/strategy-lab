@@ -46,6 +46,7 @@ import { getDb } from "@/lib/db";
 import { COMPARE_FUNDS, alignCloses, loadAdjusted, round2 } from "@/lib/prices";
 import { day, money, pct, signedPct } from "@/lib/format";
 import { PageHeader } from "@/components/PageHeader";
+import { JumpBar } from "@/components/JumpBar";
 
 export const dynamic = "force-dynamic";
 
@@ -206,6 +207,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
             </>
           }
         />
+        <JumpBar />
 
         {!stock && (
           <Typography variant="body2" color="text.secondary">
@@ -296,7 +298,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
 
         <Card>
           <CardContent>
-            <Typography variant="h2" gutterBottom>
+            <Typography variant="h2" data-jump-label="If you had held" gutterBottom>
               If you had simply held it since {day(stats.first)}
             </Typography>
             <Grid container spacing={2} sx={{ mb: 2 }}>
@@ -365,7 +367,9 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
         <StockExplorer data={explorer} />
 
         <Stack spacing={1}>
-          <Typography variant="h2">Try a rule on {symbol}</Typography>
+          <Typography variant="h2" data-jump-label="Try a rule">
+            Try a rule on {symbol}
+          </Typography>
           <Typography variant="body2" color="text.secondary">
             Each rule runs on {symbol} alone over all the stored history, with trading costs, and is
             compared with just holding {symbol} the whole time. “Run it” saves the rule as a
@@ -400,7 +404,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
         {runs.length > 0 && (
           <Card>
             <CardContent>
-              <Typography variant="h2" gutterBottom>
+              <Typography variant="h2" data-jump-label="Your tests" gutterBottom>
                 Rules you&apos;ve tried on {symbol}
               </Typography>
               <Table size="small">

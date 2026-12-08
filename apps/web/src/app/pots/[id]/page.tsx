@@ -27,22 +27,15 @@ import { day, int, money, pct, signedPct } from "@/lib/format";
 import { latestRunsByStrategy, recordLine } from "@/lib/records";
 import { deletePotAction, stopPotAction } from "../actions";
 import { PageHeader } from "@/components/PageHeader";
+import { Stat } from "@/components/Stat";
 
 export const dynamic = "force-dynamic";
 
-function Stat({ label, value, sub }: { label: React.ReactNode; value: string; sub?: string }) {
+function Tile({ label, value, sub }: { label: React.ReactNode; value: string; sub?: string }) {
   return (
     <Card sx={{ flex: 1 }}>
       <CardContent>
-        <Typography variant="overline" color="text.secondary">
-          {label}
-        </Typography>
-        <Typography variant="h2">{value}</Typography>
-        {sub && (
-          <Typography variant="body2" color="text.secondary">
-            {sub}
-          </Typography>
-        )}
+        <Stat label={label} value={value} {...(sub ? { sub } : {})} />
       </CardContent>
     </Card>
   );
@@ -127,22 +120,22 @@ export default async function PotPage({ params }: { params: Promise<{ id: string
             )}
 
             <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
-              <Stat
+              <Tile
                 label="Pot value"
                 value={money(s.value, 0)}
                 sub={`${signedPct(s.totalReturn)} since the start`}
               />
-              <Stat
+              <Tile
                 label="Same money in SPY"
                 value={money(s.benchmarkValue, 0)}
                 sub={`${signedPct(s.benchmarkReturn)} · pot is ${diff >= 0 ? "ahead" : "behind"} by ${money(Math.abs(diff), 0)}`}
               />
-              <Stat
+              <Tile
                 label={<Term k="maxDrawdown">Worst drop so far</Term>}
                 value={pct(s.maxDrawdown)}
                 sub={`SPY: ${pct(s.benchmarkMaxDrawdown)}`}
               />
-              <Stat
+              <Tile
                 label="Trades finished"
                 value={int(s.tradeCount)}
                 sub={`Costs paid ${money(s.costsPaid, 0)} · cash ${money(s.cash, 0)}`}

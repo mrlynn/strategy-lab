@@ -1,9 +1,9 @@
 import Box from "@mui/material/Box";
 import Grid from "@mui/material/Grid";
-import Typography from "@mui/material/Typography";
 import type { PortfolioTotals } from "@strategy-lab/shared";
 import { Term } from "@/components/Term";
 import { money, signedPct } from "@/lib/format";
+import { Stat } from "@/components/Stat";
 
 /** A dollar amount in green when up, red when down, with a sign. */
 export function SignedMoney({
@@ -26,32 +26,6 @@ export function SignedMoney({
       {value > 0 ? "+" : ""}
       {money(value, digits)}
       {pctValue != null ? ` (${signedPct(pctValue, pctDigits)})` : ""}
-    </Box>
-  );
-}
-
-function Stat({
-  label,
-  children,
-  sub,
-}: {
-  label: React.ReactNode;
-  children: React.ReactNode;
-  sub?: React.ReactNode;
-}) {
-  return (
-    <Box>
-      <Typography variant="body2" color="text.secondary">
-        {label}
-      </Typography>
-      <Typography variant="h5" sx={{ fontWeight: 600 }}>
-        {children}
-      </Typography>
-      {sub && (
-        <Typography variant="caption" color="text.secondary">
-          {sub}
-        </Typography>
-      )}
     </Box>
   );
 }

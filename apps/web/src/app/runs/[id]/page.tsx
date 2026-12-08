@@ -34,6 +34,7 @@ import { day, pct } from "@/lib/format";
 import { toTradeItem } from "@/lib/views";
 import { followStrategyVersion } from "@/app/today/actions";
 import { PageHeader } from "@/components/PageHeader";
+import { JumpBar } from "@/components/JumpBar";
 
 export const dynamic = "force-dynamic";
 
@@ -142,6 +143,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
             </>
           }
         />
+        <JumpBar />
 
         {run.verdict && <VerdictBanner verdict={run.verdict} />}
 

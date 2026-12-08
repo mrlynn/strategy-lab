@@ -39,6 +39,7 @@ import {
   worstDropBetween,
 } from "@/lib/whatif";
 import type { DateWindow } from "@/components/chart/TradingChart";
+import { Stat } from "@/components/Stat";
 
 type TabId = "once" | "monthly" | "drop" | "past";
 
@@ -107,32 +108,6 @@ function DateField({
       slotProps={{ inputLabel: { shrink: true }, htmlInput: { min, max } }}
       sx={{ width: 170 }}
     />
-  );
-}
-
-function Stat({
-  label,
-  value,
-  sub,
-}: {
-  label: React.ReactNode;
-  value: React.ReactNode;
-  sub?: React.ReactNode;
-}) {
-  return (
-    <Box>
-      <Typography variant="body2" color="text.secondary">
-        {label}
-      </Typography>
-      <Typography variant="h5" sx={{ fontWeight: 600 }}>
-        {value}
-      </Typography>
-      {sub && (
-        <Typography variant="caption" color="text.secondary">
-          {sub}
-        </Typography>
-      )}
-    </Box>
   );
 }
 
