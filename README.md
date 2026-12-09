@@ -10,6 +10,7 @@ rules said. It never places live orders.
 | ----------------- | ---------------------------------------------------------------------------- |
 | `apps/web`        | Next.js (App Router) + Material UI. GitHub sign-in limited to one login.     |
 | `apps/worker`     | Node worker. Claims job documents from MongoDB, runs them, reports progress. |
+| `apps/desktop`    | Mac app (Electron) that starts the web app and worker. See "Mac app".        |
 | `packages/engine` | Pure TypeScript backtest engine. No I/O, so runs are reproducible.           |
 | `packages/db`     | MongoDB client, collection and index setup, the job queue.                   |
 | `packages/shared` | Types shared by the web app and the worker.                                  |
@@ -48,6 +49,32 @@ a worker dies, its job is requeued once the lease expires (up to `maxAttempts`, 
 
 4. Sign in, open **System**, and press **Queue test job**. The worker picks it up and the progress
    bar fills over about five seconds.
+
+## Mac app
+
+Strategy Lab can also run as a normal Mac app: double-click it and it starts the web app and the
+worker, opens its own window, and stops both when you quit. To build it and put it in
+**Applications**:
+
+```sh
+npm run app:install
+```
+
+Then open **Strategy Lab** from Launchpad, Spotlight, or the Applications folder. The first time,
+sign in with GitHub in its window, just as in a browser.
+
+- **Updates:** the app runs the code in this folder. After a `git pull`, the next launch rebuilds
+  it (about a minute, with a message in the window). Only rerun `npm run app:install` if you move
+  this folder or change `apps/desktop`.
+- **MongoDB** has to be running (`brew services start mongodb-community`). If it isn't, the app
+  says so and offers **Try again**.
+- **Port:** the app uses port 3000 when it's free. If `npm run dev` already has it, the app picks
+  another free port, so both can run at once.
+- **Closing the window** keeps the app running, like Mail or Notes. Quit with ⌘Q to stop the server
+  and the worker.
+- **Help menu:** _Open in Browser_, _Show Logs_ (`~/Library/Logs/Strategy Lab`), and _Restart
+  Server and Worker_.
+- `npm run app` runs it without building, for working on `apps/desktop` itself.
 
 ## Getting market data
 

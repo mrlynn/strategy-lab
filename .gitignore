@@ -20,3 +20,8 @@ apps/web/AGENTS.md
 *.xlsx
 *.xls
 !apps/web/src/lib/fixtures/*.xlsx
+
+# Mac app build output (npm run app:build)
+apps/desktop/dist/
+apps/desktop/build/
+apps/desktop/app-config.json
