@@ -13,6 +13,8 @@ export interface Fact {
   value: string;
   /** Plain-English meaning, for the hover card. */
   hint?: string;
+  /** Where it came from, e.g. "Prices" or "What I own", for the sources line. */
+  source?: string;
 }
 
 export interface FactSheet {
@@ -24,7 +26,11 @@ export interface FactSheet {
 }
 
 export type AssistantContext =
-  { kind: "stock"; symbol: string } | { kind: "run"; runId: string } | { kind: "overview" };
+  | { kind: "stock"; symbol: string }
+  | { kind: "run"; runId: string }
+  | { kind: "overview" }
+  /** "Ask anything": no page behind it; the model looks up what it needs. */
+  | { kind: "general" };
 
 export interface ChatTurn {
   role: "user" | "assistant";
@@ -34,6 +40,12 @@ export interface ChatTurn {
 /** One line of the streamed answer (newline-delimited JSON). */
 export type AskEvent =
   | { type: "facts"; sheet: FactSheet; model: string }
+  /** The model is looking something up, e.g. "Getting NVDA's price history". */
+  | { type: "step"; text: string }
+  /** Facts a lookup added to the sheet (ids continue from the sheet's). */
+  | { type: "facts-add"; facts: Fact[] }
+  /** Throw away the answer text so far: the model went on to look more things up. */
+  | { type: "retract" }
   | { type: "text"; text: string }
   | { type: "done" }
   | { type: "error"; message: string };

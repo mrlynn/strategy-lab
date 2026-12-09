@@ -1,0 +1,923 @@
+import "server-only";
+import {
+  backtestRunsCollection,
+  dataCoverage,
+  enqueueJob,
+  getNewsRollup,
+  getStockProfile,
+  latestDailySignals,
+  listNews,
+  listPoliticians,
+  listPoliticianTrades,
+  listPots,
+  listStockStats,
+  listStrategies,
+  loadBars,
+  loadCorporateActions,
+} from "@strategy-lab/db";
+import {
+  compileIdea,
+  computeStockStats,
+  describeStrategy,
+  resolveParameters,
+  runBacktest,
+  type AdjustedSeries,
+} from "@strategy-lab/engine";
+import {
+  positionOf,
+  SCORE_LABEL,
+  SCREEN_PRESETS,
+  screenPreset,
+  sharesText,
+  sortStats,
+  sp500Member,
+  sp500Members,
+  withTestingDefaults,
+  type RunMetrics,
+} from "@strategy-lab/shared";
+import { z } from "zod";
+import { loadBuyCheck } from "../buy-check";
+import { getDb } from "../db";
+import { ETF_NAMES, fixed, money, pct, signedPct } from "../format";
+import { loadPortfolio } from "../holdings";
+import { loadAdjusted } from "../prices";
+import { searchSymbols } from "../research";
+import { loadAwards } from "../rsu";
+import { loadSettings } from "../settings";
+import { dropEpisodes, indexOnOrAfter, lumpSum } from "../whatif";
+import { overviewFacts, runFacts, stockFacts } from "./facts";
+import type { ToolDefinition } from "./ollama";
+import { conditionSchema } from "./prompts";
+import { factLines, type Sheet } from "./sheet";
+
+/**
+ * The assistant's toolbox: read-only lookups over the app's own data. The
+ * model asks for one by name, the app runs it and adds what it found to the
+ * conversation's fact sheet, and the model reads those facts back. Nothing
+ * here changes data, places orders or spends money.
+ */
+
+export interface AiTool<S extends z.ZodType = z.ZodType> {
+  name: string;
+  /** For the model: what it's for and when to use it. */
+  description: string;
+  schema: S;
+  /** For the person, while it runs: "Getting NVDA's price history". */
+  step: (args: z.infer<S>) => string;
+  /** Adds facts to the sheet. May return a note for the model (e.g. "no prices yet"). */
+  run: (args: z.infer<S>, sheet: Sheet) => Promise<string | void>;
+}
+
+const tool = <S extends z.ZodType>(t: AiTool<S>): AiTool<S> => t;
+
+const ticker = z
+  .string()
+  .regex(/^[A-Za-z][A-Za-z.]{0,5}$/)
+  .describe("Stock or fund ticker, like AAPL or SPY");
+
+const up = (s: string) => s.trim().toUpperCase();
+
+const todayUtc = () => new Date().toISOString().slice(0, 10);
+
+/**
+ * Starts a price download for tickers the app hasn't stored yet (the same job
+ * a stock page starts), and says so for the model.
+ */
+async function missingPrices(symbols: readonly string[]): Promise<string> {
+  const db = getDb();
+  const started: string[] = [];
+  const unknown: string[] = [];
+  for (const symbol of symbols) {
+    const profile = await getStockProfile(db, symbol);
+    if (profile?.notFound) {
+      unknown.push(symbol);
+      continue;
+    }
+    await enqueueJob(
+      db,
+      "look-up-stock",
+      { symbol },
+      { dedupeKey: `look-up:${symbol}:${todayUtc()}`, maxAttempts: 1 },
+    );
+    started.push(symbol);
+  }
+  return [
+    started.length
+      ? `No stored prices for ${started.join(", ")} yet. The app has started downloading them, which takes about a minute; tell the person to ask again shortly.`
+      : "",
+    unknown.length ? `${unknown.join(", ")} couldn't be found by the data provider.` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+function metricsShort(m: RunMetrics | null | undefined, trades = true): string {
+  if (!m) return "—";
+  return `${m.startDate} to ${m.endDate}: per year ${signedPct(m.cagr)}, total ${signedPct(m.totalReturn)}, worst drop ${pct(m.maxDrawdown)}${trades ? `, ${m.tradeCount} trades` : ""}`;
+}
+
+function correlation(a: readonly number[], b: readonly number[]): number | null {
+  if (a.length < 40) return null;
+  const ma = a.reduce((s, v) => s + v, 0) / a.length;
+  const mb = b.reduce((s, v) => s + v, 0) / b.length;
+  let cov = 0;
+  let va = 0;
+  let vb = 0;
+  for (let k = 0; k < a.length; k++) {
+    cov += (a[k]! - ma) * (b[k]! - mb);
+    va += (a[k]! - ma) ** 2;
+    vb += (b[k]! - mb) ** 2;
+  }
+  return va && vb ? cov / Math.sqrt(va * vb) : null;
+}
+
+/** Daily moves of each series over the last `days` dates they all share. */
+function sharedMoves(series: AdjustedSeries[], days = 252): number[][] {
+  const sets = series.map((s) => new Map(s.dates.map((d, i) => [d, s.adj.c[i]!])));
+  const dates = series[0]!.dates.filter((d) => sets.every((m) => m.has(d))).slice(-(days + 1));
+  return sets.map((m) => dates.slice(1).map((d, i) => m.get(d)! / m.get(dates[i]!)! - 1));
+}
+
+const PERIODS = { "1m": "m1", "3m": "m3", "6m": "m6", "1y": "y1", "3y": "y3", "5y": "y5" } as const;
+const PERIOD_WORDS = {
+  "1m": "1 month",
+  "3m": "3 months",
+  "6m": "6 months",
+  "1y": "1 year",
+  "3y": "3 years",
+  "5y": "5 years",
+} as const;
+
+const MARKET_FUNDS = [
+  "SPY",
+  "QQQ",
+  "DIA",
+  "IWM",
+  "XLK",
+  "XLF",
+  "XLV",
+  "XLE",
+  "XLY",
+  "XLP",
+  "XLI",
+  "XLU",
+  "XLB",
+  "XLRE",
+  "XLC",
+];
+
+export const TOOLS = [
+  tool({
+    name: "find_ticker",
+    description:
+      "Find the ticker for a company or fund by name (e.g. 'apple', 'nvidia', 'gold fund'). Use it when the person names a company without its ticker.",
+    schema: z.object({ query: z.string().min(1).max(60).describe("Company or fund name") }),
+    step: (a) => `Looking up the ticker for “${a.query}”`,
+    async run(a, sheet) {
+      const hits = await searchSymbols(a.query, 8);
+      sheet.source = "Ticker list";
+      sheet.add(
+        `Tickers matching “${a.query}”`,
+        hits.length
+          ? hits
+              .map((h) => `${h.symbol} (${h.name}${h.exchange ? `, ${h.exchange}` : ""})`)
+              .join("; ")
+          : "none found",
+      );
+    },
+  }),
+
+  tool({
+    name: "stock_overview",
+    description:
+      "Everything the app knows about one stock or fund: price and changes over 1 month to 5 years, versus the S&P 500, distance from its 1-year high, trend (50/200-day averages), RSI, MACD, volatility, beta, worst drops, how common chart setups played out before versus any day, the person's own position in it, their backtests on it and price alerts. Start here for most questions about a single stock.",
+    schema: z.object({ symbol: ticker }),
+    step: (a) => `Reading ${up(a.symbol)}'s prices and setups`,
+    async run(a, sheet) {
+      const s = up(a.symbol);
+      const before = sheet.facts.length;
+      await stockFacts(s, sheet);
+      if (sheet.facts.length === before) return missingPrices([s]);
+    },
+  }),
+
+  tool({
+    name: "compare_stocks",
+    description:
+      "Compare 2 to 8 stocks or funds side by side over one period: change, versus the S&P 500, volatility, worst drop in the past year, beta, and how closely they move together (correlation). Use for 'X vs Y' questions and to see how spread out a group of holdings really is.",
+    schema: z.object({
+      symbols: z.array(ticker).min(2).max(8),
+      period: z.enum(["1m", "3m", "6m", "1y", "3y", "5y"]).default("1y"),
+    }),
+    step: (a) => `Comparing ${a.symbols.map(up).join(", ")}`,
+    async run(a, sheet) {
+      const syms = [...new Set(a.symbols.map(up))];
+      const series = await loadAdjusted([...syms, "SPY"]);
+      const spy = series.get("SPY");
+      const have = syms.filter((s) => series.has(s));
+      const missing = syms.filter((s) => !series.has(s));
+      const key = PERIODS[a.period];
+      const words = PERIOD_WORDS[a.period];
+      sheet.source = "Prices";
+      const spyStats = spy ? computeStockStats(spy) : null;
+      if (spyStats)
+        sheet.add(`S&P 500 fund (SPY) change over ${words}`, signedPct(spyStats.change[key]));
+      for (const s of have) {
+        const st = computeStockStats(series.get(s)!, spy);
+        if (!st) continue;
+        sheet.add(
+          `${s} over ${words}`,
+          [
+            `change ${signedPct(st.change[key])}`,
+            `volatility ${pct(st.volatility1y, 0)} a year`,
+            `worst drop in the past year ${pct(st.maxDrawdown1y)}`,
+            `beta ${fixed(st.beta1y)}`,
+            `${pct(-st.fromHigh52)} below its 1-year high`,
+            st.above200 == null
+              ? ""
+              : st.above200
+                ? "above its 200-day average"
+                : "below its 200-day average",
+          ]
+            .filter(Boolean)
+            .join("; "),
+        );
+      }
+      if (have.length >= 2) {
+        const moves = sharedMoves(have.map((s) => series.get(s)!));
+        const pairs: string[] = [];
+        for (let i = 0; i < have.length; i++)
+          for (let j = i + 1; j < have.length; j++) {
+            const c = correlation(moves[i]!, moves[j]!);
+            if (c != null) pairs.push(`${have[i]}–${have[j]} ${fixed(c, 2)}`);
+          }
+        if (pairs.length)
+          sheet.add(
+            "How closely they moved together day to day over the past year (correlation, -1 to 1)",
+            pairs.join("; "),
+            "1 means they always moved together, 0 means no link. Pairs near 1 don't spread risk much.",
+          );
+      }
+      if (missing.length) return missingPrices(missing);
+    },
+  }),
+
+  tool({
+    name: "big_drops",
+    description:
+      "Every big fall from a high in a stock's stored history (default 20% or more): when it started, how deep, when it bottomed, and how long it took to get back. Also what the worst fall would mean in dollars for the person's own position. Use for 'how bad could it get', crash and risk questions.",
+    schema: z.object({
+      symbol: ticker,
+      minDropPercent: z.number().min(5).max(80).default(20),
+    }),
+    step: (a) => `Finding ${up(a.symbol)}'s biggest falls`,
+    async run(a, sheet) {
+      const s = up(a.symbol);
+      const [series, pf] = await Promise.all([loadAdjusted([s]), loadPortfolio()]);
+      const ser = series.get(s);
+      if (!ser) return missingPrices([s]);
+      const eps = dropEpisodes(ser.dates, ser.adj.c, a.minDropPercent / 100);
+      sheet.source = "Prices";
+      sheet.add(
+        `${s}: falls of ${a.minDropPercent}% or more since ${ser.dates[0]}`,
+        eps.length ? `${eps.length}` : "none",
+      );
+      const worst = [...eps].sort((x, y) => x.drop - y.drop).slice(0, 6);
+      for (const e of worst)
+        sheet.add(
+          `${s}: fall from the high of ${e.peakDate}`,
+          `${pct(e.drop)} to the low on ${e.troughDate}; ${
+            e.recoveredDate
+              ? `back to the old high on ${e.recoveredDate} (${e.daysToRecover} days after the low)`
+              : "not back to that high yet"
+          }`,
+        );
+      const c = ser.adj.c;
+      const peak = Math.max(...c);
+      sheet.add(`${s}: now below its all-time high close by`, pct(1 - c[c.length - 1]! / peak));
+      const pos = positionOf(pf, s);
+      if (pos?.value != null && worst[0]) {
+        sheet.source = "What I own";
+        sheet.add(
+          `${s}: what the worst fall (${pct(worst[0].drop, 0)}) would mean for your position today`,
+          `about ${money(pos.value * worst[0].drop, 0)} on ${money(pos.value, 0)}`,
+          "A what-if from the past, not a forecast.",
+        );
+      }
+    },
+  }),
+
+  tool({
+    name: "invest_what_if",
+    description:
+      "What an amount of money put into one stock or fund on a past date would be worth now (dividends reinvested), with the lowest it got along the way. Use for 'if I had invested $X in Y in 2020' questions.",
+    schema: z.object({
+      symbol: ticker,
+      amount: z.number().min(1).max(100_000_000).default(10_000),
+      startDate: z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/)
+        .describe("YYYY-MM-DD"),
+    }),
+    step: (a) => `Working out ${money(a.amount, 0)} in ${up(a.symbol)} from ${a.startDate}`,
+    async run(a, sheet) {
+      const s = up(a.symbol);
+      const ser = (await loadAdjusted([s])).get(s);
+      if (!ser) return missingPrices([s]);
+      const i = indexOnOrAfter(ser.dates, a.startDate);
+      if (i < 0) return `${s} has no prices on or after ${a.startDate}.`;
+      const r = lumpSum(ser.dates, ser.adj.c, i, ser.dates.length - 1, a.amount);
+      if (!r) return `Couldn't work that out for ${s}.`;
+      sheet.source = "Prices";
+      sheet.add(
+        `${money(a.amount, 0)} put into ${s} on ${r.startDate}, held to ${r.endDate}`,
+        `worth ${money(r.final, 0)} (${signedPct(r.totalReturn)}${r.cagr != null ? `, ${signedPct(r.cagr)} a year` : ""}); lowest value ${money(r.lowestValue, 0)} on ${r.lowestDate}; worst fall along the way ${pct(r.worstDrop)} (${r.worstDropFrom} to ${r.worstDropTo})`,
+        "Dividends counted as reinvested; no taxes or fees.",
+      );
+    },
+  }),
+
+  tool({
+    name: "thinking_of_buying",
+    description:
+      "The app's 'Thinking of buying?' check for a ticker and dollar amount: where the price sits versus its past year and 200-day average, what happened after past days that looked like today (versus any day), how it did against the S&P 500 over one-year stretches, and how the purchase would fit with what the person already owns and their stock awards. Use when the person is weighing a purchase.",
+    schema: z.object({ symbol: ticker, amount: z.number().min(1).max(100_000_000).default(1000) }),
+    step: (a) => `Running the “Thinking of buying?” check on ${up(a.symbol)}`,
+    async run(a, sheet) {
+      const s = up(a.symbol);
+      const v = await loadBuyCheck(s, a.amount);
+      if (!v) return missingPrices([s]);
+      sheet.source = "Buy check";
+      for (const n of v.summary)
+        sheet.add(`${s}: ${n.tone === "heads-up" ? "heads-up" : "fact"}`, n.text);
+      const sim = v.check.similar;
+      if (sim)
+        sheet.add(
+          `${s}: the year after ${sim.days.length} past days that looked like today`,
+          `median ${signedPct(sim.after.y1.median)}, ended higher ${pct(sim.after.y1.upShare, 0)} of the time (any day: median ${signedPct(sim.anyDay.y1.median)}, higher ${pct(sim.anyDay.y1.upShare, 0)})`,
+        );
+      sheet.source = "What I own";
+      for (const n of v.fitSummary) sheet.add(`${s}: fit with what you own`, n.text);
+    },
+  }),
+
+  tool({
+    name: "my_holdings",
+    description:
+      "The person's real holdings (imported from their broker or typed in): each stock or fund with shares, value, share of the total, price paid and gain, plus totals and cash. Use for any question about their portfolio, concentration or how they're doing.",
+    schema: z.object({}),
+    step: () => "Looking at what you own",
+    async run(_a, sheet) {
+      const pf = await loadPortfolio();
+      sheet.source = "What I own";
+      if (!pf.rows.length) {
+        sheet.add("What you own", "nothing recorded yet (import it on What I own)");
+        return;
+      }
+      const t = pf.totals;
+      sheet.add(
+        "Everything you own in stocks and funds",
+        [
+          `worth ${money(t.value, 0)}`,
+          t.gainPct != null
+            ? `gain ${signedPct(t.gainPct)} (${money(t.gain, 0)}) on ${money(t.cost, 0)} paid`
+            : "",
+          t.dayGainPct != null ? `latest day ${signedPct(t.dayGainPct, 2)}` : "",
+          t.cash ? `plus ${money(t.cash, 0)} cash` : "",
+          pf.asOf ? `prices as of ${pf.asOf}` : "",
+        ]
+          .filter(Boolean)
+          .join("; "),
+      );
+      const symbols = [...new Set(pf.rows.map((r) => r.holding.symbol))];
+      const rows = symbols
+        .map((s) => ({ s, p: positionOf(pf, s)! }))
+        .sort((x, y) => (y.p.value ?? 0) - (x.p.value ?? 0));
+      for (const { s, p } of rows.slice(0, 25))
+        sheet.add(
+          `You own ${s}`,
+          [
+            `${sharesText(p.shares)} shares`,
+            p.value != null ? `worth ${money(p.value, 0)}` : "no price",
+            p.weight != null ? `${pct(p.weight, 1)} of the total` : "",
+            p.costPerShare != null ? `paid ${money(p.costPerShare)} a share` : "",
+            p.gainPct != null ? `gain ${signedPct(p.gainPct)}` : "",
+          ]
+            .filter(Boolean)
+            .join("; "),
+        );
+      if (rows.length > 25) sheet.add("More holdings not listed", String(rows.length - 25));
+      if (pf.lastImport)
+        sheet.add("Last imported", `${pf.lastImport.at.slice(0, 10)} from ${pf.lastImport.broker}`);
+    },
+  }),
+
+  tool({
+    name: "my_stock_awards",
+    description:
+      "The person's stock awards (RSUs): shares vested and still to vest, the next vest date, and today's value of unvested shares and of what vests in the next 12 months.",
+    schema: z.object({}),
+    step: () => "Looking at your stock awards",
+    async run(_a, sheet) {
+      const v = await loadAwards();
+      sheet.source = "Stock awards";
+      if (!v.grants.length) {
+        sheet.add("Stock awards", "none recorded");
+        return;
+      }
+      for (const { grant, summary: g } of v.grants)
+        sheet.add(
+          `Award: ${grant.symbol}${grant.name ? ` (${grant.name})` : ""}`,
+          [
+            `${g.total} shares in total, ${g.vested} vested, ${g.unvested} still to vest`,
+            g.next ? `next: ${g.next.shares} shares on ${g.next.date}` : "nothing left to vest",
+            g.unvestedValue != null
+              ? `unvested worth about ${money(g.unvestedValue, 0)} at ${money(g.price)}`
+              : "",
+            g.nextYearValue != null
+              ? `${g.nextYearShares} shares in the next 12 months, about ${money(g.nextYearValue, 0)}`
+              : "",
+          ]
+            .filter(Boolean)
+            .join("; "),
+          "Values use today's price; the price on each vest day will differ.",
+        );
+    },
+  }),
+
+  tool({
+    name: "my_play_money_pots",
+    description:
+      "The person's play-money pots (paper trading): each pot's strategies, value, return versus just holding SPY since it started, worst drop, trades and what it holds now.",
+    schema: z.object({}),
+    step: () => "Checking your play-money pots",
+    async run(_a, sheet) {
+      const pots = await listPots(getDb());
+      sheet.source = "Play money";
+      if (!pots.length) {
+        sheet.add("Play-money pots", "none yet");
+        return;
+      }
+      for (const p of pots) {
+        const l = p.latest;
+        sheet.add(
+          `Pot “${p.name}”`,
+          [
+            `${p.status}, started ${p.startDate} with ${money(p.amount, 0)}`,
+            `strategies: ${p.sleeves.map((s) => `${s.name} ${s.weight}%`).join(", ")}`,
+            l
+              ? `as of ${l.asOf} worth ${money(l.value, 0)} (${signedPct(l.totalReturn)}) vs SPY ${signedPct(l.benchmarkReturn)}; worst drop ${pct(l.maxDrawdown)} vs SPY ${pct(l.benchmarkMaxDrawdown)}; ${l.tradeCount} trades; holding ${l.positions.map((x) => x.symbol).join(", ") || "cash only"}`
+              : "no results yet",
+          ].join("; "),
+        );
+      }
+    },
+  }),
+
+  tool({
+    name: "my_backtests",
+    description:
+      "The person's most recent backtests (tests of trading rules on past prices): strategy name, dates, yearly return versus just holding, and the later test period (out-of-sample) result. Each has a runId for backtest_details.",
+    schema: z.object({ limit: z.number().int().min(1).max(15).default(8) }),
+    step: () => "Listing your recent backtests",
+    async run(a, sheet) {
+      const db = getDb();
+      const [runs, strategies] = await Promise.all([
+        backtestRunsCollection(db)
+          .find({ status: "complete" }, { projection: { equity: 0, notes: 0 } })
+          .sort({ createdAt: -1 })
+          .limit(a.limit)
+          .toArray(),
+        listStrategies(db),
+      ]);
+      const names = new Map(strategies.map((x) => [x._id.toHexString(), x.name]));
+      sheet.source = "Backtests";
+      if (!runs.length) {
+        sheet.add("Backtests", "none run yet");
+        return;
+      }
+      for (const r of runs)
+        sheet.add(
+          `Backtest “${names.get(r.strategyId.toHexString()) ?? "strategy"}” v${r.strategyVersion} (runId ${r._id.toHexString()})`,
+          [
+            `${r.range.start} to ${r.range.end}`,
+            `per year ${signedPct(r.metrics?.full.cagr)} vs holding ${r.benchmark?.symbol ?? ""} ${signedPct(r.benchmark?.metrics.full.cagr)}`,
+            `later test part ${signedPct(r.metrics?.outOfSample?.cagr)} vs holding ${signedPct(r.benchmark?.metrics.outOfSample?.cagr)}`,
+            r.verdict ? `verdict: ${r.verdict.headline}` : "",
+          ]
+            .filter(Boolean)
+            .join("; "),
+        );
+    },
+  }),
+
+  tool({
+    name: "backtest_details",
+    description:
+      "Full detail of one backtest by runId: the rules in words, results for the whole period, the earlier part (in-sample) and the later test part (out-of-sample), each against just holding, plus how trades ended and the best and worst trades.",
+    schema: z.object({ runId: z.string().regex(/^[a-f0-9]{24}$/) }),
+    step: () => "Reading the backtest",
+    async run(a, sheet) {
+      const before = sheet.facts.length;
+      await runFacts(a.runId, sheet);
+      if (sheet.facts.length === before) return "No backtest with that runId.";
+    },
+  }),
+
+  tool({
+    name: "test_rule",
+    description:
+      "Quickly test a buying and selling rule on years of past prices right now, with trading costs, and compare it with just holding, including the later test period it wasn't tuned on. Use it when the person has a hunch like 'buy when it dips 10%' or 'what if I sold on a death cross'. The result isn't saved; the person can save it with Test a hunch.",
+    schema: z.object({
+      name: z
+        .string()
+        .min(1)
+        .max(80)
+        .describe("Short plain name, like 'Buy AAPL after a 10% drop'"),
+      symbols: z.array(ticker).min(1).max(5),
+      buyWhen: z.array(conditionSchema).min(1).max(4).describe("All must be true to buy"),
+      sellWhen: z.array(conditionSchema).max(3).describe("Any one sells"),
+      stopLossPercent: z.number().min(0.5).max(90).nullable().default(null),
+      trailingStopPercent: z.number().min(0.5).max(90).nullable().default(null),
+      takeProfitPercent: z.number().min(0.5).max(1000).nullable().default(null),
+      maxDaysHeld: z.number().int().min(1).max(1000).nullable().default(null),
+    }),
+    step: (a) => `Testing “${a.name}” on past prices`,
+    async run(a, sheet) {
+      const idea = {
+        ...a,
+        symbols: a.symbols.map(up),
+        summary: "",
+        assumptions: [],
+        cannotTest: null,
+      };
+      const compiled = compileIdea(idea);
+      const spec = withTestingDefaults(compiled.spec, (await loadSettings()).testing);
+      const db = getDb();
+      const syms = spec.universe.type === "symbols" ? spec.universe.symbols : [];
+      const needed = [...new Set([...syms, spec.benchmark])];
+      const cov = await dataCoverage(db, needed);
+      const missing = needed.filter((s) => !cov.some((c) => c.symbol === s));
+      if (missing.length) return missingPrices(missing);
+      const start = cov
+        .map((c) => c.first)
+        .sort()
+        .at(-1)!;
+      const end = cov.map((c) => c.last).sort()[0]!;
+      if (start >= end) return "These tickers don't share any dates to test on.";
+      const now = new Date();
+      const [bars, actions] = await Promise.all([
+        loadBars(db, needed, { to: end }, now),
+        loadCorporateActions(db, needed, now),
+      ]);
+      const r = runBacktest({ spec, bars, actions, range: { start, end } });
+      sheet.source = "Quick test";
+      const label = `Quick test “${a.name}”`;
+      try {
+        sheet.add(`${label}: the rules`, describeStrategy(spec, resolveParameters(spec)).join(" "));
+      } catch {
+        /* the numbers below still stand */
+      }
+      if (compiled.notes.length)
+        sheet.add(`${label}: what the app filled in`, compiled.notes.join(" "));
+      const b = r.benchmark.symbol;
+      sheet.add(`${label}: whole period`, metricsShort(r.metrics.full));
+      sheet.add(
+        `${label}: just holding ${b}, whole period`,
+        metricsShort(r.benchmark.metrics.full, false),
+      );
+      sheet.add(`${label}: earlier part (in-sample)`, metricsShort(r.metrics.inSample));
+      sheet.add(
+        `${label}: later test part (out-of-sample, from ${r.outOfSampleStart})`,
+        metricsShort(r.metrics.outOfSample),
+      );
+      sheet.add(
+        `${label}: just holding ${b}, later test part`,
+        metricsShort(r.benchmark.metrics.outOfSample, false),
+      );
+      sheet.add(
+        `${label}: the app's verdict`,
+        `${r.verdict.headline} ${r.verdict.details.join(" ")}`,
+      );
+      return "Not saved. If the person wants to keep it, point them to Test a hunch.";
+    },
+  }),
+
+  tool({
+    name: "politician_trades",
+    description:
+      "Stock trades disclosed by members of Congress (STOCK Act reports): by ticker, by member name, or the latest across everyone. Shows who bought or sold, the dollar range, the trade date and the (later) day it was made public. Use for any question about politicians' or Congress trading.",
+    schema: z.object({
+      symbol: ticker.optional(),
+      member: z
+        .string()
+        .min(2)
+        .max(60)
+        .optional()
+        .describe("Part of a member's name, like 'Pelosi'"),
+      days: z
+        .number()
+        .int()
+        .min(7)
+        .max(1825)
+        .default(365)
+        .describe("How far back, by disclosure date"),
+    }),
+    step: (a) =>
+      `Checking Congress trades${a.symbol ? ` in ${up(a.symbol)}` : ""}${a.member ? ` by ${a.member}` : ""}`,
+    async run(a, sheet) {
+      const db = getDb();
+      const since = new Date(Date.now() - a.days * 86_400_000).toISOString().slice(0, 10);
+      let memberKeys: string[] | undefined;
+      if (a.member) {
+        const people = await listPoliticians(db, { q: a.member });
+        memberKeys = people.slice(0, 3).map((p) => p.memberKey);
+        if (!memberKeys.length)
+          return `No member of Congress matching “${a.member}” has trades stored.`;
+      }
+      const trades = await listPoliticianTrades(db, {
+        ...(a.symbol ? { symbol: up(a.symbol) } : {}),
+        ...(memberKeys ? { memberKeys } : {}),
+        disclosedFrom: since,
+        limit: 300,
+      });
+      sheet.source = "Congress trades";
+      const what =
+        [a.symbol ? up(a.symbol) : "", a.member ? `by ${a.member}` : ""]
+          .filter(Boolean)
+          .join(" ") || "all members";
+      const buys = trades.filter((t) => t.type === "buy").length;
+      const sells = trades.filter((t) => t.type === "sell" || t.type === "partial-sell").length;
+      sheet.add(
+        `Congress trades disclosed since ${since} (${what})`,
+        `${trades.length} trade lines: ${buys} buys, ${sells} sells`,
+        "Members have up to 45 days to report; amounts are ranges, not exact.",
+      );
+      const people = new Map<string, number>();
+      for (const t of trades) people.set(t.memberName, (people.get(t.memberName) ?? 0) + 1);
+      if (people.size > 1)
+        sheet.add(
+          "Most active members in these trades",
+          [...people]
+            .sort((x, y) => y[1] - x[1])
+            .slice(0, 6)
+            .map(([n, c]) => `${n} (${c})`)
+            .join(", "),
+        );
+      if (!a.symbol) {
+        const syms = new Map<string, number>();
+        for (const t of trades) if (t.symbol) syms.set(t.symbol, (syms.get(t.symbol) ?? 0) + 1);
+        if (syms.size)
+          sheet.add(
+            "Most traded tickers in these trades",
+            [...syms]
+              .sort((x, y) => y[1] - x[1])
+              .slice(0, 10)
+              .map(([s, c]) => `${s} (${c})`)
+              .join(", "),
+          );
+      }
+      for (const t of trades.slice(0, 12))
+        sheet.add(
+          `Trade disclosed ${t.disclosedDate}`,
+          `${t.memberName}${t.party ? ` (${t.party}${t.state ? `-${t.state}` : ""})` : ""} ${t.type} ${t.symbol ?? t.assetName}, ${t.amountText}, traded ${t.tradeDate} (${t.lateDays} days before it was made public)${t.owner !== "self" && t.owner !== "unknown" ? `, ${t.owner}'s account` : ""}`,
+        );
+    },
+  }),
+
+  tool({
+    name: "stock_news",
+    description:
+      "Recent news and SEC filings (including insider trades) for one ticker, with the app's earlier AI reading of each (leaning positive, negative or mixed) and its roll-up: the case for, the case against, and what to watch for. Use for 'why did X move', 'what's going on with X' and news questions.",
+    schema: z.object({ symbol: ticker }),
+    step: (a) => `Reading the news on ${up(a.symbol)}`,
+    async run(a, sheet) {
+      const s = up(a.symbol);
+      const db = getDb();
+      const [rollup, items] = await Promise.all([
+        getNewsRollup(db, s),
+        listNews(db, { symbols: [s], limit: 10 }),
+      ]);
+      sheet.source = "News";
+      if (!rollup && !items.length) {
+        sheet.add(
+          `${s}: news`,
+          "none stored yet (open the stock's page to fetch it; it's read overnight)",
+        );
+        return;
+      }
+      if (rollup) {
+        sheet.add(
+          `${s}: AI roll-up of ${rollup.itemCount} news items over ${rollup.days} days (made ${rollup.createdAt.toISOString().slice(0, 10)})`,
+          `${SCORE_LABEL[rollup.score]} (${rollup.confidence} confidence). ${rollup.headline}`,
+        );
+        if (rollup.bullCase.length)
+          sheet.add(`${s}: the case for, from the news`, rollup.bullCase.join(" | "));
+        if (rollup.bearCase.length)
+          sheet.add(`${s}: the case against, from the news`, rollup.bearCase.join(" | "));
+        if (rollup.watchFor.length)
+          sheet.add(`${s}: coming up that could move it`, rollup.watchFor.join(" | "));
+        if (rollup.politicians)
+          sheet.add(`${s}: news around politicians' trades`, rollup.politicians);
+      }
+      for (const it of items.slice(0, 8)) {
+        const imp = it.ai?.impacts.find((x) => x.symbol === s);
+        sheet.add(
+          `${s} ${it.kind === "article" ? "news" : it.kind === "insider" ? "insider trade" : "filing"} on ${it.publishedAt.toISOString().slice(0, 10)}`,
+          `${it.headline}${imp ? ` (AI reading: ${imp.leaning}, ${imp.strength})` : ""}${it.ai?.summary ? `. ${it.ai.summary}` : it.plain ? `. ${it.plain}` : ""}`,
+        );
+      }
+    },
+  }),
+
+  tool({
+    name: "market_today",
+    description:
+      "How the overall market and each sector did lately: the S&P 500, Nasdaq 100, Dow and small-cap funds plus the 11 sector funds, with the latest day's change, 1 month, 1 year, distance from the 1-year high and trend. Use for 'how's the market', sector and big-picture questions.",
+    schema: z.object({}),
+    step: () => "Checking the market and sectors",
+    async run(_a, sheet) {
+      const series = await loadAdjusted(MARKET_FUNDS);
+      sheet.source = "Prices";
+      for (const s of MARKET_FUNDS) {
+        const ser = series.get(s);
+        if (!ser) continue;
+        const st = computeStockStats(ser);
+        if (!st) continue;
+        const c = ser.adj.c;
+        const day = c.length > 1 ? c[c.length - 1]! / c[c.length - 2]! - 1 : null;
+        sheet.add(
+          `${s} (${ETF_NAMES[s] ?? s}) as of ${st.asOf}`,
+          `latest day ${signedPct(day, 2)}; 1 month ${signedPct(st.change.m1)}; 1 year ${signedPct(st.change.y1)}; ${pct(-st.fromHigh52)} below its 1-year high; ${st.above200 ? "above" : "below"} its 200-day average`,
+        );
+      }
+      if (!series.size) return "No market prices stored yet.";
+    },
+  }),
+
+  tool({
+    name: "todays_signals",
+    description:
+      "Today's signals from the strategies the person follows on the Today page: which rules say buy, sell or hold for which tickers, and how much each rule has earned trust in its test period.",
+    schema: z.object({}),
+    step: () => "Reading today's rule signals",
+    async run(_a, sheet) {
+      const rows = await latestDailySignals(getDb());
+      sheet.source = "Today";
+      if (!rows.length) {
+        sheet.add("Followed strategies", "none (follow one from a backtest result)");
+        return;
+      }
+      for (const { follow, latest } of rows) {
+        if (!latest) {
+          sheet.add(`Rule “${follow.name}”`, "no signals worked out yet");
+          continue;
+        }
+        const acts = latest.rows
+          .filter((r) => r.action !== "hold" && r.action !== "wait")
+          .map((r) => `${r.symbol}: ${r.headline}`);
+        sheet.add(
+          `Rule “${follow.name}” as of ${latest.asOf}`,
+          `${acts.length ? acts.join("; ") : "nothing to do"}. Trust: ${latest.trust.headline}`,
+        );
+      }
+    },
+  }),
+
+  tool({
+    name: "my_stocks_overview",
+    description:
+      "All the stocks on the person's My stocks list (and any with price alerts) at once: price, changes, versus the S&P 500, trend, RSI, volatility, beta, setups happening now, and their position in each. Use for questions about their whole list.",
+    schema: z.object({}),
+    step: () => "Reading all your stocks",
+    async run(_a, sheet) {
+      await overviewFacts(sheet);
+    },
+  }),
+
+  tool({
+    name: "screen_sp500",
+    description: `Find S&P 500 stocks matching one of the app's screens, best matches first. Screens: ${SCREEN_PRESETS.map((p) => `${p.id} = ${p.name}: ${p.tagline}`).join(" ")} Optional sector filter.`,
+    schema: z.object({
+      screen: z.enum(SCREEN_PRESETS.map((p) => p.id) as [string, ...string[]]),
+      sector: z.string().max(40).optional(),
+    }),
+    step: (a) => `Screening the S&P 500 (${screenPreset(a.screen).name})`,
+    async run(a, sheet) {
+      const preset = screenPreset(a.screen);
+      const members = sp500Members();
+      const stats = await listStockStats(
+        getDb(),
+        members.map((m) => m.symbol),
+      );
+      if (!stats.length) return "The S&P 500 screener hasn't been set up yet (Research page).";
+      const sector = a.sector?.toLowerCase();
+      const hits = stats.filter(
+        (s) =>
+          preset.test(s) &&
+          (!sector || sp500Member(s.symbol)?.sector.toLowerCase().includes(sector)),
+      );
+      const sorted = sortStats(hits, preset.sort.key, preset.sort.dir);
+      sheet.source = "Screener";
+      sheet.add(
+        `Screen “${preset.name}”${a.sector ? ` in ${a.sector}` : ""}`,
+        `${hits.length} of ${stats.length} S&P 500 stocks match. Rule: ${preset.rule}`,
+        preset.caution,
+      );
+      for (const s of sorted.slice(0, 10)) {
+        const m = sp500Member(s.symbol);
+        sheet.add(
+          `${s.symbol}${m ? ` (${m.name}, ${m.sector})` : ""}`,
+          `1 year ${signedPct(s.change.y1)}; vs S&P 500 ${signedPct(s.vsSpy1y)}; ${pct(-s.fromHigh52)} below 1-year high; volatility ${pct(s.volatility1y, 0)}; RSI ${fixed(s.rsi14, 0)}`,
+        );
+      }
+    },
+  }),
+] as const satisfies readonly AiTool[];
+
+export type ToolName = (typeof TOOLS)[number]["name"];
+
+const BY_NAME = new Map<string, AiTool>(TOOLS.map((t) => [t.name, t as unknown as AiTool]));
+
+export function findTool(name: string): AiTool | undefined {
+  return BY_NAME.get(name);
+}
+
+function jsonSchema(schema: z.ZodType): object {
+  const { $schema, ...rest } = z.toJSONSchema(schema, { io: "input" }) as Record<string, unknown>;
+  void $schema;
+  return rest;
+}
+
+/** The toolbox as Ollama wants it. */
+export function toolDefinitions(): ToolDefinition[] {
+  return TOOLS.map((t) => ({
+    type: "function",
+    function: { name: t.name, description: t.description, parameters: jsonSchema(t.schema) },
+  }));
+}
+
+/** For the JSON-plan fallback: each tool and its inputs as one schema. */
+export function planSchema(): object {
+  return {
+    type: "object",
+    properties: {
+      lookups: {
+        type: "array",
+        maxItems: 4,
+        items: {
+          anyOf: TOOLS.map((t) => ({
+            type: "object",
+            properties: { tool: { const: t.name }, arguments: jsonSchema(t.schema) },
+            required: ["tool", "arguments"],
+          })),
+        },
+      },
+    },
+    required: ["lookups"],
+  };
+}
+
+export interface ToolOutcome {
+  /** What the model reads back. */
+  content: string;
+  ok: boolean;
+}
+
+/** Runs one lookup the model asked for; never throws (errors go back to the model). */
+export async function runTool(name: string, rawArgs: unknown, sheet: Sheet): Promise<ToolOutcome> {
+  const t = findTool(name);
+  if (!t) return { ok: false, content: `There is no lookup called ${name}.` };
+  const parsed = t.schema.safeParse(rawArgs ?? {});
+  if (!parsed.success)
+    return {
+      ok: false,
+      content: `The inputs for ${name} weren't right: ${parsed.error.issues
+        .slice(0, 3)
+        .map((i) => `${i.path.join(".") || "input"} ${i.message}`)
+        .join("; ")}. Try again with corrected inputs.`,
+    };
+  const from = sheet.facts.length;
+  try {
+    const note = await t.run(parsed.data, sheet);
+    const added = sheet.since(from);
+    const lines = factLines(added);
+    return {
+      ok: true,
+      content: [lines, note ?? ""].filter(Boolean).join("\n") || "Nothing found.",
+    };
+  } catch (e) {
+    return {
+      ok: false,
+      content: `${name} failed: ${e instanceof Error ? e.message : String(e)}`,
+    };
+  }
+}
+
+/** A short "doing X" line for the person, from the model's raw arguments. */
+export function stepText(name: string, rawArgs: unknown): string {
+  const t = findTool(name);
+  if (!t) return `Trying ${name}`;
+  const parsed = t.schema.safeParse(rawArgs ?? {});
+  return parsed.success ? t.step(parsed.data) : `Looking something up (${name})`;
+}

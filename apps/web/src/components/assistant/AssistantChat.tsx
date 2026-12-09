@@ -7,11 +7,13 @@ import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
+import CircularProgress from "@mui/material/CircularProgress";
 import LinearProgress from "@mui/material/LinearProgress";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
+import CheckCircleOutline from "@mui/icons-material/CheckCircleOutlined";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import {
   citedFacts,
@@ -28,9 +30,48 @@ interface Turn {
   question: string;
   answer: string;
   sheet: FactSheet | null;
+  /** Lookups the model made, in order ("Reading NVDA's prices and setups"). */
+  steps: string[];
   model?: string;
   error?: string;
   done: boolean;
+}
+
+/** What the model looked up, ticked off as it goes. */
+function Steps({ turn }: { turn: Turn }) {
+  if (!turn.steps.length) return null;
+  const working = !turn.done && !turn.answer;
+  return (
+    <Stack spacing={0.25} sx={{ mb: 1 }}>
+      {turn.steps.map((s, i) => {
+        const running = working && i === turn.steps.length - 1;
+        return (
+          <Stack key={i} direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
+            {running ? (
+              <CircularProgress size={12} sx={{ mx: "2px" }} />
+            ) : (
+              <CheckCircleOutline sx={{ fontSize: 16 }} color="success" />
+            )}
+            <Typography variant="caption" color="text.secondary">
+              {s}
+              {running ? "…" : ""}
+            </Typography>
+          </Stack>
+        );
+      })}
+    </Stack>
+  );
+}
+
+/** "Prices · What I own": where the cited facts came from. */
+function sourcesOf(turn: Turn): string[] {
+  const facts = new Map((turn.sheet?.facts ?? []).map((f) => [f.id, f]));
+  const out: string[] = [];
+  for (const id of citedFacts(turn.answer)) {
+    const src = facts.get(id)?.source;
+    if (src && !out.includes(src)) out.push(src);
+  }
+  return out;
 }
 
 /** The facts behind an answer: the ones it cited first, then the rest. */
@@ -48,7 +89,7 @@ function DataUsed({ turn }: { turn: Turn }) {
     >
       <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ px: 0, minHeight: 0 }}>
         <Typography variant="caption" color="text.secondary">
-          Data it was given: {turn.sheet.facts.length} facts worked out by the app
+          Facts behind this answer: {turn.sheet.facts.length} worked out by the app
           {turn.sheet.asOf ? `, prices through ${turn.sheet.asOf}` : ""}
           {cited.size ? ` (${cited.size} cited)` : ""}
         </Typography>
@@ -80,14 +121,17 @@ function TurnView({ turn }: { turn: Turn }) {
         </Paper>
       </Box>
       <Box>
+        <Steps turn={turn} />
         {turn.answer ? (
           <AnswerText text={turn.answer} facts={facts} />
         ) : !turn.error && !turn.done ? (
           <Box sx={{ py: 1 }}>
             <Typography variant="caption" color="text.secondary">
-              {turn.sheet
-                ? `Thinking with ${turn.model ?? "the local model"}… (the first answer after a break loads the model, which can take a minute)`
-                : "Working out the numbers…"}
+              {!turn.sheet
+                ? "Working out the numbers…"
+                : turn.steps.length
+                  ? "Reading what it found…"
+                  : `Thinking with ${turn.model ?? "the local model"}… (the first answer after a break loads the model, which can take a minute)`}
             </Typography>
             <LinearProgress sx={{ mt: 0.5 }} />
           </Box>
@@ -104,6 +148,7 @@ function TurnView({ turn }: { turn: Turn }) {
         )}
         {turn.done && !turn.error && (
           <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
+            {sourcesOf(turn).length > 0 && <>Sources: {sourcesOf(turn).join(" · ")}. </>}
             For learning, not advice. It explains the app&apos;s numbers about the past; it
             can&apos;t know what prices will do.
             {turn.model ? ` Answered by ${turn.model} on your Mac.` : ""}
@@ -152,14 +197,17 @@ export function AssistantChat({
         { role: "user" as const, content: t.question },
         { role: "assistant" as const, content: t.answer },
       ]);
-    setTurns((ts) => [...ts, { question: q, answer: "", sheet: null, done: false }]);
+    // The facts so far go along, so the ids earlier answers cite keep their meaning.
+    const lastSheet = [...turns].reverse().find((t) => t.done && !t.error && t.sheet)?.sheet;
+    const priorFacts = lastSheet?.facts.slice(-400);
+    setTurns((ts) => [...ts, { question: q, answer: "", sheet: null, steps: [], done: false }]);
     const ctrl = new AbortController();
     abort.current = ctrl;
     try {
       const res = await fetch("/api/assistant/ask", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ context, question: q, history }),
+        body: JSON.stringify({ context, question: q, history, priorFacts }),
         signal: ctrl.signal,
       });
       if (!res.ok || !res.body) {
@@ -173,6 +221,12 @@ export function AssistantChat({
         if (!line.trim()) return;
         const e = JSON.parse(line) as AskEvent;
         if (e.type === "facts") update(index, { sheet: e.sheet, model: e.model });
+        else if (e.type === "step") update(index, (t) => ({ steps: [...t.steps, e.text] }));
+        else if (e.type === "facts-add")
+          update(index, (t) =>
+            t.sheet ? { sheet: { ...t.sheet, facts: [...t.sheet.facts, ...e.facts] } } : {},
+          );
+        else if (e.type === "retract") update(index, { answer: "" });
         else if (e.type === "text") update(index, (t) => ({ answer: t.answer + e.text }));
         else if (e.type === "error") update(index, { error: e.message, done: true });
         else update(index, { done: true });
@@ -246,8 +300,9 @@ export function AssistantChat({
         )}
       </Stack>
       <Typography variant="caption" color="text.secondary">
-        Using {status.model} on your Mac. It sees only the numbers the app worked out, never the
-        internet or news.
+        Using {status.model} on your Mac. It looks things up in this app&apos;s own data (prices,
+        what you own, backtests, Congress trades, stored news), never the internet, and cites every
+        number.
       </Typography>
     </Stack>
   );
