@@ -238,22 +238,36 @@ export const IDEA_CONDITION_HELP: Record<IdeaConditionKind, string> = {
 
 // ---------- Checking the answer ----------
 
-const NUMBER_RE = /([-+−]?\$?\d[\d,]*(?:\.\d+)?)(\s*%)?/g;
+const NUMBER_RE =
+  /([-+−]?\$?\d[\d,]*(?:\.\d+)?)(\s*%)?(?:\s*(thousand|million|billion|trillion|[kKmMbB](?![a-zA-Z])))?/g;
+
+const SCALE: Record<string, number> = {
+  k: 1e3,
+  thousand: 1e3,
+  m: 1e6,
+  million: 1e6,
+  b: 1e9,
+  billion: 1e9,
+  trillion: 1e12,
+};
 
 function parseNum(s: string): number {
   return Number(s.replace(/[$,+\s]/g, "").replace("−", "-"));
 }
+
+/** "$2.1 million" -> 2,100,000; "$563K" -> 563,000. */
+const scaleOf = (suffix: string | undefined) => (suffix ? (SCALE[suffix.toLowerCase()] ?? 1) : 1);
 
 /** Every number in a fact value, as written and (for percents) as a fraction too. */
 function factNumbers(facts: readonly Fact[]): number[] {
   const out: number[] = [];
   for (const f of facts) {
     for (const m of f.value.matchAll(NUMBER_RE)) {
-      const v = parseNum(m[1]!);
+      const v = parseNum(m[1]!) * (m[2] ? 1 : scaleOf(m[3]));
       if (Number.isFinite(v)) out.push(Math.abs(v));
     }
     for (const m of f.label.matchAll(NUMBER_RE)) {
-      const v = parseNum(m[1]!);
+      const v = parseNum(m[1]!) * (m[2] ? 1 : scaleOf(m[3]));
       if (Number.isFinite(v)) out.push(Math.abs(v));
     }
   }
@@ -271,20 +285,26 @@ export function unsupportedNumbers(
   alsoAllowed = "",
 ): string[] {
   const known = factNumbers(facts);
-  for (const m of alsoAllowed.matchAll(NUMBER_RE)) known.push(Math.abs(parseNum(m[1]!)));
-  // Dates like 2024-03-05 and fact ids like F12 aren't amounts.
-  const text = answer.replace(/\d{4}-\d{2}-\d{2}/g, " ").replace(/\[?F\d+\]?/g, " ");
+  for (const m of alsoAllowed.matchAll(NUMBER_RE))
+    known.push(Math.abs(parseNum(m[1]!) * (m[2] ? 1 : scaleOf(m[3]))));
+  // Dates like 2024-03-05, fact ids like F12 and names like "S&P 500" aren't amounts.
+  const text = answer
+    .replace(/\d{4}-\d{2}-\d{2}/g, " ")
+    .replace(/\[?F\d+\]?/g, " ")
+    .replace(/S&P\s*\d+|Russell\s*\d+|Nasdaq[- ]100|Dow\s*30|401\s*\(?k\)?/gi, " ");
   const out: string[] = [];
   for (const m of text.matchAll(NUMBER_RE)) {
     const raw = m[0].trim();
-    const v = Math.abs(parseNum(m[1]!));
-    if (!Number.isFinite(v)) continue;
     const isPct = !!m[2];
-    const isMoney = m[1]!.includes("$");
+    const scale = isPct ? 1 : scaleOf(m[3]);
+    const v = Math.abs(parseNum(m[1]!)) * scale;
+    if (!Number.isFinite(v)) continue;
+    const isMoney = m[1]!.includes("$") || scale > 1;
     if (!isPct && !isMoney && Number.isInteger(v) && v <= 400) continue; // counts, day lengths
     if (!isPct && !isMoney && v >= 1900 && v <= 2100 && Number.isInteger(v)) continue; // years
     const decimals = (m[1]!.split(".")[1] ?? "").length;
-    const tol = Math.max(0.5 * 10 ** -decimals, v * 0.01) + 1e-9;
+    // "$2.1 million" is rounded to a tenth of a million.
+    const tol = Math.max(0.5 * 10 ** -decimals * scale, v * 0.01) + 1e-9;
     if (known.some((k) => Math.abs(k - v) <= tol)) continue;
     if (!out.includes(raw)) out.push(raw);
   }

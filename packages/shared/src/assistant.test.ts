@@ -30,6 +30,19 @@ describe("unsupportedNumbers", () => {
     ).toEqual([]);
   });
 
+  it("reads $2.1 million and $563K as the amounts they stand for", () => {
+    const big: Fact[] = [
+      { id: "F1", label: "Unvested awards", value: "worth about $2,118,400" },
+      { id: "F2", label: "Next vest", value: "$562,900" },
+    ];
+    expect(unsupportedNumbers("About $2.1 million [F1]; $563K next [F2].", big)).toEqual([]);
+    expect(unsupportedNumbers("About $3.4 million in total.", big)).toEqual(["$3.4 million"]);
+  });
+
+  it("doesn't read index names as amounts", () => {
+    expect(unsupportedNumbers("Against the S&P 500 and the Nasdaq-100", facts)).toEqual([]);
+  });
+
   it("allows numbers from the question", () => {
     expect(unsupportedNumbers("A 35% drop", facts, "what if it drops 35%?")).toEqual([]);
   });
