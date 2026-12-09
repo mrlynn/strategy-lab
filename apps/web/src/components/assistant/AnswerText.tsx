@@ -2,10 +2,19 @@
 
 import Box from "@mui/material/Box";
 import Chip from "@mui/material/Chip";
+import Paper from "@mui/material/Paper";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell from "@mui/material/TableCell";
+import TableContainer from "@mui/material/TableContainer";
+import TableHead from "@mui/material/TableHead";
+import TableRow from "@mui/material/TableRow";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import type { Fact } from "@strategy-lab/shared";
+import type { ChartDataset, Fact } from "@strategy-lab/shared";
 import { Fragment } from "react";
+import { answerBlocks } from "@/lib/ai/answer-blocks";
+import { AnswerChart } from "./AnswerChart";
 
 const CITE = /\[(F\d+(?:\s*[,;]\s*F\d+)*)\]|\*\*([^*]+)\*\*/g;
 
@@ -57,56 +66,88 @@ function Inline({ text, facts }: { text: string; facts: Map<string, Fact> }) {
     if (m[1])
       for (const id of m[1].split(/\s*[,;]\s*/))
         parts.push(<Cite key={`${m.index}-${id}`} id={id} fact={facts.get(id)} />);
-    else parts.push(<strong key={m.index}>{m[2]}</strong>);
+    else
+      parts.push(
+        <strong key={m.index}>
+          <Inline text={m[2]!} facts={facts} />
+        </strong>,
+      );
     at = m.index + m[0].length;
   }
   if (at < text.length) parts.push(text.slice(at));
   return <>{parts}</>;
 }
 
-/** The model's answer: paragraphs and "- " bullets, with fact ids as hoverable chips. */
-export function AnswerText({ text, facts }: { text: string; facts: readonly Fact[] }) {
+/** The model's answer: paragraphs, bullets and small tables, with fact ids as hoverable chips. */
+export function AnswerText({
+  text,
+  facts,
+  charts,
+}: {
+  text: string;
+  facts: readonly Fact[];
+  /** Chart data by id ("D3"), for [chart D3] in the answer. */
+  charts?: ReadonlyMap<string, ChartDataset>;
+}) {
   const byId = new Map(facts.map((f) => [f.id, f]));
-  const blocks: { bullets: boolean; lines: string[] }[] = [];
-  for (const raw of text.replace(/^#+\s*/gm, "").split("\n")) {
-    const line = raw.trim();
-    if (!line) {
-      blocks.push({ bullets: false, lines: [] });
-      continue;
-    }
-    const bullet = /^([-*•]|\d+\.)\s+/.test(line);
-    const content = line.replace(/^([-*•]|\d+\.)\s+/, "");
-    const lastBlock = blocks[blocks.length - 1];
-    if (lastBlock && lastBlock.bullets === bullet && lastBlock.lines.length)
-      lastBlock.lines.push(content);
-    else blocks.push({ bullets: bullet, lines: [content] });
-  }
   return (
     <Box sx={{ "& p": { m: 0, mb: 1 }, "& ul": { m: 0, mb: 1, pl: 2.5 } }}>
-      {blocks
-        .filter((b) => b.lines.length)
-        .map((b, i) =>
-          b.bullets ? (
-            <ul key={i}>
-              {b.lines.map((l, k) => (
-                <li key={k}>
-                  <Typography variant="body2" component="span">
-                    <Inline text={l} facts={byId} />
-                  </Typography>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Typography key={i} variant="body2" component="p">
-              {b.lines.map((l, k) => (
-                <Fragment key={k}>
-                  {k > 0 && " "}
+      {answerBlocks(text).map((b, i) =>
+        b.kind === "chart" ? (
+          charts?.get(b.id) ? (
+            <AnswerChart key={i} d={charts.get(b.id)!} />
+          ) : null
+        ) : b.kind === "table" ? (
+          <TableContainer
+            key={i}
+            component={Paper}
+            variant="outlined"
+            sx={{ mb: 1.5, maxWidth: "100%", overflowX: "auto" }}
+          >
+            <Table size="small">
+              <TableHead>
+                <TableRow>
+                  {b.header.map((h, k) => (
+                    <TableCell key={k} sx={{ fontWeight: 600, whiteSpace: "nowrap" }}>
+                      <Inline text={h} facts={byId} />
+                    </TableCell>
+                  ))}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {b.rows.map((r, k) => (
+                  <TableRow key={k}>
+                    {r.map((c, j) => (
+                      <TableCell key={j}>
+                        <Inline text={c} facts={byId} />
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        ) : b.kind === "ul" ? (
+          <ul key={i}>
+            {b.lines.map((l, k) => (
+              <li key={k}>
+                <Typography variant="body2" component="span">
                   <Inline text={l} facts={byId} />
-                </Fragment>
-              ))}
-            </Typography>
-          ),
-        )}
+                </Typography>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <Typography key={i} variant="body2" component="p">
+            {b.lines.map((l, k) => (
+              <Fragment key={k}>
+                {k > 0 && " "}
+                <Inline text={l} facts={byId} />
+              </Fragment>
+            ))}
+          </Typography>
+        ),
+      )}
     </Box>
   );
 }

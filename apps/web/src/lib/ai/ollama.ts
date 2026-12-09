@@ -119,22 +119,44 @@ export async function aiStatus(): Promise<AiStatus> {
       };
 }
 
-export interface ChatMessage {
-  role: "system" | "user" | "assistant";
-  content: string;
+export interface ToolCall {
+  function: { name: string; arguments: Record<string, unknown> };
 }
 
-/** Streams the answer's text, piece by piece. */
-export async function* chatStream(opts: {
+export interface ChatMessage {
+  role: "system" | "user" | "assistant" | "tool";
+  content: string;
+  /** On an assistant message: the lookups it asked for. */
+  tool_calls?: ToolCall[];
+  /** On a tool message: which lookup this is the result of. */
+  tool_name?: string;
+}
+
+/** A tool as Ollama wants it described. */
+export interface ToolDefinition {
+  type: "function";
+  function: { name: string; description: string; parameters: object };
+}
+
+/** The model can't use tools (Ollama says so): the caller falls back to a JSON plan. */
+export class NoToolSupportError extends Error {}
+
+/** Context window for answers that may include lookups. */
+export const ANSWER_CONTEXT = 32768;
+
+/**
+ * One reply from the model, streamed: text as it's written, then any lookups
+ * it asked for. Thinking (when on) is dropped.
+ */
+export async function* chatRound(opts: {
   model: string;
   messages: ChatMessage[];
+  tools?: ToolDefinition[];
   temperature?: number;
   signal?: AbortSignal;
-  /** Let a thinking model reason first (Settings > Ask AI). */
   think?: boolean;
-  /** Longest answer, in tokens (from the answer length setting). */
   maxTokens?: number;
-}): AsyncGenerator<string> {
+}): AsyncGenerator<{ text: string } | { calls: ToolCall[] }> {
   const res = await fetch(`${OLLAMA_HOST}/api/chat`, {
     method: "POST",
     signal: opts.signal,
@@ -143,26 +165,33 @@ export async function* chatStream(opts: {
       stream: true,
       think: opts.think ?? false,
       keep_alive: "15m",
-      // Low temperature: this is explaining numbers, not brainstorming.
       options: {
         temperature: opts.temperature ?? 0.3,
-        num_ctx: 16384,
+        num_ctx: ANSWER_CONTEXT,
         num_predict: opts.maxTokens ?? ANSWER_LENGTHS.normal.maxTokens,
       },
       messages: opts.messages,
+      ...(opts.tools?.length ? { tools: opts.tools } : {}),
     }),
   });
   if (!res.ok || !res.body) {
     const text = await res.text().catch(() => "");
+    if (opts.tools?.length && /does not support tools/i.test(text))
+      throw new NoToolSupportError(text.slice(0, 200));
     throw new Error(`Ollama error ${res.status}: ${text.slice(0, 300)}`);
   }
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buf = "";
+  const calls: ToolCall[] = [];
   const piece = (line: string): string => {
     if (!line.trim()) return "";
-    const d = JSON.parse(line) as { message?: { content?: string }; error?: string };
+    const d = JSON.parse(line) as {
+      message?: { content?: string; tool_calls?: ToolCall[] };
+      error?: string;
+    };
     if (d.error) throw new Error(`Ollama error: ${d.error.slice(0, 300)}`);
+    if (d.message?.tool_calls?.length) calls.push(...d.message.tool_calls);
     return d.message?.content ?? "";
   };
   for (;;) {
@@ -173,11 +202,12 @@ export async function* chatStream(opts: {
     while ((nl = buf.indexOf("\n")) >= 0) {
       const text = piece(buf.slice(0, nl));
       buf = buf.slice(nl + 1);
-      if (text) yield text;
+      if (text) yield { text };
     }
   }
   const rest = piece(buf);
-  if (rest) yield rest;
+  if (rest) yield { text: rest };
+  if (calls.length) yield { calls };
 }
 
 /**
@@ -191,6 +221,7 @@ export async function chatJson(opts: {
   schema: object;
   temperature?: number;
   signal?: AbortSignal;
+  numCtx?: number;
 }): Promise<string> {
   const res = await fetch(`${OLLAMA_HOST}/api/chat`, {
     method: "POST",
@@ -202,7 +233,11 @@ export async function chatJson(opts: {
       // Thinking before constrained JSON mostly adds wait.
       think: false,
       keep_alive: "15m",
-      options: { temperature: opts.temperature ?? 0.2, num_ctx: 8192, num_predict: 1500 },
+      options: {
+        temperature: opts.temperature ?? 0.2,
+        num_ctx: opts.numCtx ?? 8192,
+        num_predict: 1500,
+      },
       messages: [
         { role: "system", content: opts.system },
         { role: "user", content: `${opts.user}\n\nRespond only with JSON matching the schema.` },

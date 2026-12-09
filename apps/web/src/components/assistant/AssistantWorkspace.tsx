@@ -28,7 +28,16 @@ const OVERVIEW_QUESTIONS = [
   "How spread out is my money? Is a lot of it in one stock?",
 ];
 
-/** The /assistant page: all my stocks, one stock, or testing a hunch. */
+const ANYTHING_QUESTIONS = [
+  "How's the market doing, and which sectors are leading?",
+  "How spread out is my money, and how bad could a crash get for me?",
+  "What have members of Congress been buying lately?",
+  "Test this: buy SPY after it drops 10% in a month, sell after a 15% gain",
+  "If I'd put $10,000 into NVDA at the start of 2020, what would it be worth now?",
+  "Which S&P 500 stocks are steady climbers right now?",
+];
+
+/** The /assistant page: ask anything, all my stocks, one stock, or testing a hunch. */
 export function AssistantWorkspace({ mySymbols }: { mySymbols: string[] }) {
   const [tab, setTab] = useState(0);
   const [ticker, setTicker] = useState(mySymbols[0] ?? "SPY");
@@ -36,6 +45,7 @@ export function AssistantWorkspace({ mySymbols }: { mySymbols: string[] }) {
   return (
     <Card>
       <Tabs value={tab} onChange={(_, v: number) => setTab(v)} sx={{ mx: 2.5, mt: 2.5 }}>
+        <Tab label="Ask anything" />
         <Tab label="My stocks" />
         <Tab label="One stock" />
         <Tab label="Test a hunch" />
@@ -44,13 +54,27 @@ export function AssistantWorkspace({ mySymbols }: { mySymbols: string[] }) {
         {tab === 0 && (
           <Stack spacing={2}>
             <Typography variant="body2" color="text.secondary">
+              Ask about any stock, the market, your own money, your backtests and pots, Congress
+              trades or the news. It looks up what it needs in the app, shows each step, and cites
+              every number.
+            </Typography>
+            <AssistantChat
+              context={{ kind: "general" }}
+              suggestions={ANYTHING_QUESTIONS}
+              placeholder="Ask anything about markets, your stocks or your ideas"
+            />
+          </Stack>
+        )}
+        {tab === 1 && (
+          <Stack spacing={2}>
+            <Typography variant="body2" color="text.secondary">
               Questions about all the stocks on your list (and any with a price alert) at once:
               trends, risk, and which ones show a common chart setup today.
             </Typography>
             <AssistantChat context={{ kind: "overview" }} suggestions={OVERVIEW_QUESTIONS} />
           </Stack>
         )}
-        {tab === 1 && (
+        {tab === 2 && (
           <Stack spacing={2}>
             <Stack
               direction="row"
@@ -82,7 +106,7 @@ export function AssistantWorkspace({ mySymbols }: { mySymbols: string[] }) {
             />
           </Stack>
         )}
-        {tab === 2 && (
+        {tab === 3 && (
           <Stack spacing={2}>
             <Typography variant="body2" color="text.secondary">
               Describe a buying or selling idea in your own words. The assistant writes it as exact

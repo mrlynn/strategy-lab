@@ -16,15 +16,15 @@ export default async function AssistantPage() {
       <Stack spacing={3}>
         <PageHeader
           title="Ask AI"
-          subtitle="A research helper that runs on your Mac. It explains what the numbers show and turns your hunches into rules you can test."
+          subtitle="A market advisor that runs on your Mac. It looks things up in your data, explains what the numbers show, and tests your hunches on past prices."
         />
         <PageExplainer>
-          The app works out the numbers (trends, swings, drops, indicators, how similar moments went
-          in the past) and hands them to a local AI model, which explains them in plain words and
-          cites each number it uses. It can&apos;t see the future, the news, or anything the app
-          didn&apos;t calculate, so it won&apos;t tell you what to buy. When you have a hunch, “Test
-          a hunch” turns it into rules and runs a <Term k="backtest">backtest</Term>, so you can see
-          whether it would actually have worked.
+          A local AI model answers, but every number comes from the app: it looks up prices, trends,
+          past falls, what you own, your backtests and pots, Congress trades and stored news, and
+          cites each fact it uses (hover a chip like F3 to see it). It can&apos;t see the future or
+          the internet, so it lays out what the data says and what to weigh, and won&apos;t tell you
+          what to buy. Give it a hunch and it runs a quick <Term k="backtest">backtest</Term> to
+          show whether it would actually have worked.
         </PageExplainer>
         <AssistantWorkspace mySymbols={mine} />
       </Stack>
