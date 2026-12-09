@@ -27,6 +27,12 @@ export default tseslint.config(
     },
   },
   {
+    // The Mac app's main process is plain CommonJS so it needs no build step.
+    files: ["apps/desktop/**/*.cjs"],
+    languageOptions: { sourceType: "commonjs" },
+    rules: { "@typescript-eslint/no-require-imports": "off" },
+  },
+  {
     // The engine must stay pure: no I/O, no database, no clock.
     files: ["packages/engine/src/**/*.ts"],
     rules: {
