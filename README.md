@@ -19,36 +19,36 @@ The web app never runs backtests. It inserts a document into `jobs`; the worker 
 60-second lease, renews the lease while working, and writes progress back to the same document. If
 a worker dies, its job is requeued once the lease expires (up to `maxAttempts`, default 3).
 
-## Prerequisites
+## Getting started
 
-- Node 22 (`nvm use`)
-- A MongoDB Atlas cluster (any tier; change streams need a replica set, which Atlas always is)
-- A GitHub OAuth app for sign-in
+The full guide is in [docs/setup](docs/setup/README.md). The short version:
 
-## Setup
+```sh
+gh repo clone mrlynn/strategy-lab && cd strategy-lab
+./scripts/bootstrap.sh   # new Mac: installs Homebrew and Node 22 if missing, then runs the wizard
+npm run setup            # the setup wizard, if you already have Node 22+
+npm run dev              # web app on http://localhost:3000, plus the worker
+```
 
-1. Create a GitHub OAuth app at <https://github.com/settings/developers>:
-   - Homepage URL: `http://localhost:3000`
-   - Authorization callback URL: `http://localhost:3000/api/auth/callback/github`
-2. Copy the example settings and fill them in:
+`npm run setup` walks through everything step by step: it installs the libraries, sets up MongoDB
+(on this computer or Atlas), creates the sign-in secret, walks you through the GitHub OAuth app and
+the free Alpaca account, offers the optional extras (Tiingo, SEC email, Finnhub, Congress.gov,
+Ollama and a model for Ask AI, a Claude key), tests every key as you enter it, writes `.env.local`,
+creates the collections and downloads the first prices. It asks before installing anything and is
+safe to rerun. `npm run doctor` checks the whole setup without changing anything.
 
-   ```sh
-   cp .env.example .env.local
-   npx auth secret   # or: openssl rand -base64 33, paste into AUTH_SECRET
-   ```
+| Guide                                                    | Covers                                                 |
+| -------------------------------------------------------- | ------------------------------------------------------ |
+| [Setup overview](docs/setup/README.md)                   | What the wizard does, the pieces and how they fit      |
+| [Manual setup](docs/setup/manual-setup.md)               | Every step by hand; updating after `git pull`          |
+| [Settings file reference](docs/setup/configuration.md)   | Every `.env.local` variable                            |
+| [Data sources](docs/setup/data-sources.md)               | Each feed: what it gives, keys, limits, terms          |
+| [Worker and nightly jobs](docs/setup/worker-and-jobs.md) | What runs in the background and when                   |
+| [Mac app](docs/setup/mac-app.md)                         | Building, installing and updating the double-click app |
+| [Troubleshooting](docs/setup/troubleshooting.md)         | Common problems and fixes                              |
 
-   `ALLOWED_GITHUB_LOGIN` is your GitHub username. Every other account is refused.
-
-3. Install, create the collections and indexes, and start both processes:
-
-   ```sh
-   npm install
-   npm run db:setup
-   npm run dev        # web on :3000 and the worker, together
-   ```
-
-4. Sign in, open **System**, and press **Queue test job**. The worker picks it up and the progress
-   bar fills over about five seconds.
+After signing in, open **System** and press **Queue test job**: the worker picks it up and the
+progress bar fills over about five seconds.
 
 ## Mac app
 
@@ -300,6 +300,8 @@ the full list.
 
 | Command                                           | Does                                           |
 | ------------------------------------------------- | ---------------------------------------------- |
+| `npm run setup`                                   | Setup wizard (safe to rerun)                   |
+| `npm run doctor`                                  | Check the setup and every key, change nothing  |
 | `npm run dev`                                     | Web app and worker with reload                 |
 | `npm run db:setup`                                | Create collections and indexes (safe to rerun) |
 | `npm run lint` / `npm run typecheck` / `npm test` | Checks, as CI runs them                        |
