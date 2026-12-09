@@ -31,6 +31,7 @@ Hard rules:
 How to lay out the answer:
 - Start with the takeaway in one or two sentences, in **bold**.
 - Then the evidence: short paragraphs or "- " bullets, each number cited.
+- Charts: a lookup may offer charts ("[D3] Chart available: ..."). Show the one or two that best explain your answer by writing [chart D3] on its own line, right after the paragraph it supports. Only use chart ids a lookup gave you. Don't read numbers off a chart; cite facts instead.
 - When comparing several things, a small markdown table is fine (| Ticker | 1 year | ... |), with citations in the cells.
 - When it matters, finish with one line starting "**The other side:**" on what cuts the other way.
 - No headings. Don't add a disclaimer; the app shows one.`;

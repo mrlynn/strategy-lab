@@ -90,9 +90,19 @@ async function lookUp(
 ): Promise<void> {
   o.send({ type: "step", text: stepText(name, args) });
   const from = o.sheet.facts.length;
+  const fromCharts = o.sheet.datasets.length;
+  const fromSteps = o.sheet.steps.length;
   const out = await runTool(name, args, o.sheet);
   const added = o.sheet.since(from);
-  if (added.length) o.send({ type: "facts-add", facts: added });
+  const datasets = o.sheet.datasets.slice(fromCharts);
+  const steps = o.sheet.steps.slice(fromSteps);
+  if (added.length || datasets.length || steps.length)
+    o.send({
+      type: "facts-add",
+      facts: added,
+      ...(datasets.length ? { datasets } : {}),
+      ...(steps.length ? { steps } : {}),
+    });
   messages.push({ role: "tool", tool_name: name, content: out.content });
 }
 

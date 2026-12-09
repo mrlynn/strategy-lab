@@ -11,9 +11,10 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import type { Fact } from "@strategy-lab/shared";
+import type { ChartDataset, Fact } from "@strategy-lab/shared";
 import { Fragment } from "react";
 import { answerBlocks } from "@/lib/ai/answer-blocks";
+import { AnswerChart } from "./AnswerChart";
 
 const CITE = /\[(F\d+(?:\s*[,;]\s*F\d+)*)\]|\*\*([^*]+)\*\*/g;
 
@@ -78,12 +79,25 @@ function Inline({ text, facts }: { text: string; facts: Map<string, Fact> }) {
 }
 
 /** The model's answer: paragraphs, bullets and small tables, with fact ids as hoverable chips. */
-export function AnswerText({ text, facts }: { text: string; facts: readonly Fact[] }) {
+export function AnswerText({
+  text,
+  facts,
+  charts,
+}: {
+  text: string;
+  facts: readonly Fact[];
+  /** Chart data by id ("D3"), for [chart D3] in the answer. */
+  charts?: ReadonlyMap<string, ChartDataset>;
+}) {
   const byId = new Map(facts.map((f) => [f.id, f]));
   return (
     <Box sx={{ "& p": { m: 0, mb: 1 }, "& ul": { m: 0, mb: 1, pl: 2.5 } }}>
       {answerBlocks(text).map((b, i) =>
-        b.kind === "table" ? (
+        b.kind === "chart" ? (
+          charts?.get(b.id) ? (
+            <AnswerChart key={i} d={charts.get(b.id)!} />
+          ) : null
+        ) : b.kind === "table" ? (
           <TableContainer
             key={i}
             component={Paper}

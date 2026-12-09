@@ -2,6 +2,7 @@ import "server-only";
 import {
   backtestRunsCollection,
   dataCoverage,
+  getRun,
   enqueueJob,
   getNewsRollup,
   getStockProfile,
@@ -18,6 +19,7 @@ import {
 import {
   compileIdea,
   computeStockStats,
+  sma,
   describeStrategy,
   resolveParameters,
   runBacktest,
@@ -45,6 +47,14 @@ import { searchSymbols } from "../research";
 import { loadAwards } from "../rsu";
 import { loadSettings } from "../settings";
 import { dropEpisodes, indexOnOrAfter, lumpSum } from "../whatif";
+import {
+  compareChart,
+  donutSlices,
+  drawdownChart,
+  equityChart,
+  priceChart,
+  thinLines as thin,
+} from "./charts";
 import { overviewFacts, runFacts, stockFacts } from "./facts";
 import type { ToolDefinition } from "./ollama";
 import { conditionSchema } from "./prompts";
@@ -198,6 +208,14 @@ export const TOOLS = [
       const before = sheet.facts.length;
       await stockFacts(s, sheet);
       if (sheet.facts.length === before) return missingPrices([s]);
+      const ser = (await loadAdjusted([s])).get(s);
+      if (ser)
+        sheet.chart(priceChart(s, ser.dates, ser.adj.c, sma(ser.adj.c, 50), sma(ser.adj.c, 200)));
+      sheet.step({
+        kind: "link",
+        label: `Open ${s}'s page`,
+        href: `/stocks/${encodeURIComponent(s)}`,
+      });
     },
   }),
 
@@ -258,6 +276,34 @@ export const TOOLS = [
             "1 means they always moved together, 0 means no link. Pairs near 1 don't spread risk much.",
           );
       }
+      if (have.length) {
+        const days = { "1m": 21, "3m": 63, "6m": 126, "1y": 252, "3y": 756, "5y": 1260 }[a.period];
+        const all = spy && !have.includes("SPY") ? [...have, "SPY"] : have;
+        const sets = all.map(
+          (s) => new Map(series.get(s)!.dates.map((d, i) => [d, series.get(s)!.adj.c[i]!])),
+        );
+        const dates = series
+          .get(have[0]!)!
+          .dates.filter((d) => sets.every((m) => m.has(d)))
+          .slice(-(days + 1));
+        if (dates.length > 1)
+          sheet.chart(
+            compareChart(
+              `${all.join(", ")} over ${words}`,
+              dates,
+              all.map((s, k) => ({
+                label: s,
+                values: dates.map((d) => sets[k]!.get(d) ?? null),
+                ...(s === "SPY" && !syms.includes("SPY") ? { muted: true } : {}),
+              })),
+            ),
+          );
+        sheet.step({
+          kind: "link",
+          label: "Open them in Compare",
+          href: `/compare?symbols=${have.join(",")}`,
+        });
+      }
       if (missing.length) return missingPrices(missing);
     },
   }),
@@ -293,6 +339,12 @@ export const TOOLS = [
           }`,
         );
       const c = ser.adj.c;
+      sheet.chart(drawdownChart(s, ser.dates, c));
+      sheet.step({
+        kind: "link",
+        label: `What-ifs on ${s}'s page`,
+        href: `/stocks/${encodeURIComponent(s)}`,
+      });
       const peak = Math.max(...c);
       sheet.add(`${s}: now below its all-time high close by`, pct(1 - c[c.length - 1]! / peak));
       const pos = positionOf(pf, s);
@@ -334,6 +386,14 @@ export const TOOLS = [
         `worth ${money(r.final, 0)} (${signedPct(r.totalReturn)}${r.cagr != null ? `, ${signedPct(r.cagr)} a year` : ""}); lowest value ${money(r.lowestValue, 0)} on ${r.lowestDate}; worst fall along the way ${pct(r.worstDrop)} (${r.worstDropFrom} to ${r.worstDropTo})`,
         "Dividends counted as reinvested; no taxes or fees.",
       );
+      sheet.chart({
+        kind: "lines",
+        title: `${money(a.amount, 0)} put into ${s} on ${r.startDate}`,
+        note: "What it would have been worth each day. The flat line is the amount put in.",
+        unit: "money",
+        baseline: a.amount,
+        ...thin(ser.dates.slice(i, i + r.values.length), [{ label: "Value", values: r.values }], 0),
+      });
     },
   }),
 
@@ -356,6 +416,29 @@ export const TOOLS = [
           `${s}: the year after ${sim.days.length} past days that looked like today`,
           `median ${signedPct(sim.after.y1.median)}, ended higher ${pct(sim.after.y1.upShare, 0)} of the time (any day: median ${signedPct(sim.anyDay.y1.median)}, higher ${pct(sim.anyDay.y1.upShare, 0)})`,
         );
+      if (sim)
+        sheet.chart({
+          kind: "bars",
+          title: `${s}: what happened after days like today, against any day`,
+          note: "The middle result (median) over each stretch. A small sample, not a promise.",
+          unit: "percent",
+          categories: ["Next 3 months", "Next 6 months", "Next year"],
+          series: [
+            {
+              label: "After days like today",
+              values: [sim.after.m3.median, sim.after.m6.median, sim.after.y1.median],
+            },
+            {
+              label: "Any day",
+              values: [sim.anyDay.m3.median, sim.anyDay.m6.median, sim.anyDay.y1.median],
+            },
+          ],
+        });
+      sheet.step({
+        kind: "link",
+        label: `Full “Thinking of buying?” check on ${s}`,
+        href: `/research/check?symbol=${encodeURIComponent(s)}&amount=${Math.round(a.amount)}`,
+      });
       sheet.source = "What I own";
       for (const n of v.fitSummary) sheet.add(`${s}: fit with what you own`, n.text);
     },
@@ -407,6 +490,16 @@ export const TOOLS = [
             .join("; "),
         );
       if (rows.length > 25) sheet.add("More holdings not listed", String(rows.length - 25));
+      sheet.chart({
+        kind: "donut",
+        title: "Where your money sits",
+        note: "Share of what you own in stocks and funds, by today's value.",
+        unit: "money",
+        slices: donutSlices(
+          rows.map(({ s, p }) => ({ label: s, value: Math.round(p.value ?? 0) })),
+        ),
+      });
+      sheet.step({ kind: "link", label: "Open What I own", href: "/holdings" });
       if (pf.lastImport)
         sheet.add("Last imported", `${pf.lastImport.at.slice(0, 10)} from ${pf.lastImport.broker}`);
     },
@@ -442,6 +535,23 @@ export const TOOLS = [
             .join("; "),
           "Values use today's price; the price on each vest day will differ.",
         );
+      const upcoming = v.grants
+        .flatMap((g) =>
+          g.summary.schedule
+            .filter((e) => e.status !== "vested")
+            .map((e) => ({ ...e, symbol: g.grant.symbol })),
+        )
+        .sort((x, y) => (x.date < y.date ? -1 : 1))
+        .slice(0, 12);
+      if (upcoming.length)
+        sheet.chart({
+          kind: "bars",
+          title: "Shares still to vest, by date",
+          unit: "number",
+          categories: upcoming.map((e) => `${e.date} ${e.symbol}`),
+          series: [{ label: "Shares", values: upcoming.map((e) => e.shares) }],
+        });
+      sheet.step({ kind: "link", label: "Open your vesting schedule", href: "/holdings/awards" });
     },
   }),
 
@@ -471,6 +581,18 @@ export const TOOLS = [
           ].join("; "),
         );
       }
+      const shown =
+        pots.find((p) => p.status === "active" && p.latest?.curve.length) ??
+        pots.find((p) => p.latest?.curve.length);
+      if (shown?.latest)
+        sheet.chart(
+          equityChart(
+            `Pot “${shown.name}” against the same money in SPY`,
+            shown.latest.curve,
+            "SPY",
+          ),
+        );
+      sheet.step({ kind: "link", label: "Open Play money", href: "/pots" });
     },
   }),
 
@@ -508,6 +630,26 @@ export const TOOLS = [
             .filter(Boolean)
             .join("; "),
         );
+      const tested = runs.filter((r) => r.metrics?.outOfSample);
+      if (tested.length)
+        sheet.chart({
+          kind: "bars",
+          title: "Your backtests in the later test period: per year, against just holding",
+          note: "The later test period is the stretch the rules weren't tuned on.",
+          unit: "percent",
+          horizontal: true,
+          categories: tested.map(
+            (r) => `${names.get(r.strategyId.toHexString()) ?? "strategy"} v${r.strategyVersion}`,
+          ),
+          series: [
+            { label: "Strategy", values: tested.map((r) => r.metrics?.outOfSample?.cagr ?? null) },
+            {
+              label: "Just holding",
+              values: tested.map((r) => r.benchmark?.metrics.outOfSample?.cagr ?? null),
+            },
+          ],
+        });
+      sheet.step({ kind: "link", label: "Open Runs", href: "/runs" });
     },
   }),
 
@@ -521,6 +663,17 @@ export const TOOLS = [
       const before = sheet.facts.length;
       await runFacts(a.runId, sheet);
       if (sheet.facts.length === before) return "No backtest with that runId.";
+      const run = await getRun(getDb(), a.runId);
+      if (run?.equity?.length)
+        sheet.chart(
+          equityChart(
+            "The backtest's account value against just holding",
+            run.equity,
+            run.benchmark?.symbol ?? "the benchmark",
+            run.split.outOfSampleStart,
+          ),
+        );
+      sheet.step({ kind: "link", label: "Open the full result", href: `/runs/${a.runId}` });
     },
   }),
 
@@ -599,7 +752,20 @@ export const TOOLS = [
         `${label}: the app's verdict`,
         `${r.verdict.headline} ${r.verdict.details.join(" ")}`,
       );
-      return "Not saved. If the person wants to keep it, point them to Test a hunch.";
+      sheet.chart(
+        equityChart(
+          `${label}: account value against just holding ${b}`,
+          r.equity,
+          b,
+          r.outOfSampleStart,
+        ),
+      );
+      sheet.step({
+        kind: "save-idea",
+        label: "Save this rule and run the full backtest",
+        idea: { ...idea, summary: a.name },
+      });
+      return "Not saved yet: the person can save it with the button under the answer.";
     },
   }),
 
@@ -677,6 +843,38 @@ export const TOOLS = [
               .join(", "),
           );
       }
+      const counts = new Map<string, { buys: number; sells: number }>();
+      for (const t of trades) {
+        const k = a.symbol ? t.memberName : t.symbol;
+        if (!k) continue;
+        const e = counts.get(k) ?? { buys: 0, sells: 0 };
+        if (t.type === "buy") e.buys++;
+        else if (t.type === "sell" || t.type === "partial-sell") e.sells++;
+        counts.set(k, e);
+      }
+      const top = [...counts]
+        .sort((x, y) => y[1].buys + y[1].sells - (x[1].buys + x[1].sells))
+        .slice(0, 10);
+      if (top.length > 1)
+        sheet.chart({
+          kind: "bars",
+          title: a.symbol
+            ? `Who in Congress traded ${up(a.symbol)}`
+            : "Most traded tickers in Congress",
+          note: "Trade lines disclosed in the period, counted (amounts are ranges, so they aren't added up).",
+          unit: "number",
+          horizontal: true,
+          categories: top.map(([k]) => k),
+          series: [
+            { label: "Buys", values: top.map(([, v]) => v.buys) },
+            { label: "Sells", values: top.map(([, v]) => v.sells) },
+          ],
+        });
+      sheet.step({
+        kind: "link",
+        label: "Open Congress trades",
+        href: `/politicians${a.symbol ? `?q=${encodeURIComponent(up(a.symbol))}` : a.member ? `?q=${encodeURIComponent(a.member)}` : ""}`,
+      });
       for (const t of trades.slice(0, 12))
         sheet.add(
           `Trade disclosed ${t.disclosedDate}`,
@@ -699,6 +897,11 @@ export const TOOLS = [
         listNews(db, { symbols: [s], limit: 10 }),
       ]);
       sheet.source = "News";
+      sheet.step({
+        kind: "link",
+        label: `News on ${s}'s page`,
+        href: `/stocks/${encodeURIComponent(s)}`,
+      });
       if (!rollup && !items.length) {
         sheet.add(
           `${s}: news`,
@@ -752,6 +955,19 @@ export const TOOLS = [
         );
       }
       if (!series.size) return "No market prices stored yet.";
+      const funds = MARKET_FUNDS.filter((s) => series.has(s));
+      const st = funds.map((s) => computeStockStats(series.get(s)!));
+      sheet.chart({
+        kind: "bars",
+        title: "The market and its sectors: change over 1 month and 1 year",
+        unit: "percent",
+        horizontal: true,
+        categories: funds.map((s) => `${s} ${ETF_NAMES[s]?.split(" (")[0] ?? ""}`.trim()),
+        series: [
+          { label: "1 month", values: st.map((x) => x?.change.m1 ?? null) },
+          { label: "1 year", values: st.map((x) => x?.change.y1 ?? null) },
+        ],
+      });
     },
   }),
 
@@ -764,6 +980,7 @@ export const TOOLS = [
     async run(_a, sheet) {
       const rows = await latestDailySignals(getDb());
       sheet.source = "Today";
+      sheet.step({ kind: "link", label: "Open Today", href: "/today" });
       if (!rows.length) {
         sheet.add("Followed strategies", "none (follow one from a backtest result)");
         return;
@@ -792,6 +1009,7 @@ export const TOOLS = [
     step: () => "Reading all your stocks",
     async run(_a, sheet) {
       await overviewFacts(sheet);
+      sheet.step({ kind: "link", label: "Open My stocks", href: "/stocks" });
     },
   }),
 
@@ -824,6 +1042,16 @@ export const TOOLS = [
         `${hits.length} of ${stats.length} S&P 500 stocks match. Rule: ${preset.rule}`,
         preset.caution,
       );
+      if (sorted.length)
+        sheet.chart({
+          kind: "bars",
+          title: `“${preset.name}”: top matches, change over 1 year`,
+          unit: "percent",
+          horizontal: true,
+          categories: sorted.slice(0, 10).map((s) => s.symbol),
+          series: [{ label: "1 year", values: sorted.slice(0, 10).map((s) => s.change.y1) }],
+        });
+      sheet.step({ kind: "link", label: "Open the screener", href: "/research" });
       for (const s of sorted.slice(0, 10)) {
         const m = sp500Member(s.symbol);
         sheet.add(
@@ -898,10 +1126,17 @@ export async function runTool(name: string, rawArgs: unknown, sheet: Sheet): Pro
         .join("; ")}. Try again with corrected inputs.`,
     };
   const from = sheet.facts.length;
+  const fromCharts = sheet.datasets.length;
   try {
     const note = await t.run(parsed.data, sheet);
     const added = sheet.since(from);
-    const lines = factLines(added);
+    const charts = sheet.datasets
+      .slice(fromCharts)
+      .map(
+        (d) =>
+          `[${d.id}] Chart available: ${d.title}. To show it, put [chart ${d.id}] on its own line.`,
+      );
+    const lines = [factLines(added), ...charts].filter(Boolean).join("\n");
     return {
       ok: true,
       content: [lines, note ?? ""].filter(Boolean).join("\n") || "Nothing found.",

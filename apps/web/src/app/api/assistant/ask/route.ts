@@ -38,6 +38,8 @@ const bodySchema = z.object({
     )
     .max(400)
     .optional(),
+  /** Charts made earlier in the conversation, so new chart ids keep counting. */
+  chartCount: z.number().int().min(0).max(10_000).default(0),
 });
 
 /**
@@ -52,7 +54,7 @@ export async function POST(req: Request) {
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Bad request" }, { status: 400 });
-  const { context, question, history, priorFacts } = parsed.data;
+  const { context, question, history, priorFacts, chartCount } = parsed.data;
   if (context.kind === "stock") context.symbol = context.symbol.toUpperCase();
 
   const encoder = new TextEncoder();
@@ -60,7 +62,7 @@ export async function POST(req: Request) {
     async start(controller) {
       const send = (e: AskEvent) => controller.enqueue(encoder.encode(`${JSON.stringify(e)}\n`));
       try {
-        const sheet = new Sheet(priorFacts ?? []);
+        const sheet = new Sheet(priorFacts ?? [], chartCount);
         const [status, base] = await Promise.all([
           aiStatus(),
           priorFacts?.length ? null : factsFor(context, sheet),

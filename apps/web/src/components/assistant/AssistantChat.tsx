@@ -18,11 +18,17 @@ import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import {
   citedFacts,
   unsupportedNumbers,
+  placedCharts,
   type AskEvent,
   type AssistantContext,
+  type ChartDataset,
   type FactSheet,
+  type NextStep,
 } from "@strategy-lab/shared";
-import { useRef, useState } from "react";
+import { runIdea } from "@/app/assistant/actions";
+import { LinkButton } from "@/components/links";
+import { AnswerChart } from "./AnswerChart";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { AnswerText } from "./AnswerText";
 import { AssistantSetup, useAiStatus } from "./AssistantSetup";
 
@@ -32,6 +38,10 @@ interface Turn {
   sheet: FactSheet | null;
   /** Lookups the model made, in order ("Reading NVDA's prices and setups"). */
   steps: string[];
+  /** Charts those lookups made. */
+  datasets: ChartDataset[];
+  /** Next steps the app offers under the answer. */
+  next: NextStep[];
   model?: string;
   error?: string;
   done: boolean;
@@ -107,7 +117,54 @@ function DataUsed({ turn }: { turn: Turn }) {
   );
 }
 
-function TurnView({ turn }: { turn: Turn }) {
+/** Buttons under an answer: pages to open, or saving a rule it tested. */
+function NextSteps({ steps }: { steps: NextStep[] }) {
+  const [pending, start] = useTransition();
+  const [saved, setSaved] = useState<Record<string, string>>({});
+  if (!steps.length) return null;
+  return (
+    <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1, mt: 1 }}>
+      {steps.slice(0, 5).map((s) =>
+        s.kind === "link" ? (
+          <LinkButton key={s.href} href={s.href} size="small" variant="outlined">
+            {s.label}
+          </LinkButton>
+        ) : saved[s.label] ? (
+          <Typography
+            key={s.label}
+            variant="caption"
+            color="text.secondary"
+            sx={{ alignSelf: "center" }}
+          >
+            {saved[s.label]}
+          </Typography>
+        ) : (
+          <Button
+            key={s.label}
+            size="small"
+            variant="contained"
+            disabled={pending}
+            onClick={() =>
+              start(async () => {
+                const r = await runIdea(s.idea);
+                setSaved((m) => ({
+                  ...m,
+                  [s.label]: r.ok
+                    ? "Saved as a strategy. The full backtest is running; find it under Runs."
+                    : r.error,
+                }));
+              })
+            }
+          >
+            {s.label}
+          </Button>
+        ),
+      )}
+    </Stack>
+  );
+}
+
+function TurnView({ turn, charts }: { turn: Turn; charts: ReadonlyMap<string, ChartDataset> }) {
   const facts = turn.sheet?.facts ?? [];
   const odd = turn.done && !turn.error ? unsupportedNumbers(turn.answer, facts, turn.question) : [];
   const badCites = turn.done
@@ -123,7 +180,7 @@ function TurnView({ turn }: { turn: Turn }) {
       <Box>
         <Steps turn={turn} />
         {turn.answer ? (
-          <AnswerText text={turn.answer} facts={facts} />
+          <AnswerText text={turn.answer} facts={facts} charts={charts} />
         ) : !turn.error && !turn.done ? (
           <Box sx={{ py: 1 }}>
             <Typography variant="caption" color="text.secondary">
@@ -146,6 +203,11 @@ function TurnView({ turn }: { turn: Turn }) {
             models sometimes make numbers up; the facts below are the real ones.
           </Alert>
         )}
+        {turn.done && !turn.error && !placedCharts(turn.answer).length && turn.datasets[0] && (
+          // The model didn't place a chart: show the first one its lookups made.
+          <AnswerChart d={turn.datasets[0]} caption="A chart from what it looked up" />
+        )}
+        {turn.done && !turn.error && <NextSteps steps={turn.next} />}
         {turn.done && !turn.error && (
           <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
             {sourcesOf(turn).length > 0 && <>Sources: {sourcesOf(turn).join(" · ")}. </>}
@@ -177,6 +239,11 @@ export function AssistantChat({
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState("");
   const busy = turns.some((t) => !t.done);
+  // Every chart in the conversation, so a follow-up can show an earlier one again.
+  const charts = useMemo(
+    () => new Map(turns.flatMap((t) => t.datasets.map((d) => [d.id, d] as const))),
+    [turns],
+  );
   const abort = useRef<AbortController | null>(null);
 
   const update = (i: number, patch: Partial<Turn> | ((t: Turn) => Partial<Turn>)) =>
@@ -200,14 +267,18 @@ export function AssistantChat({
     // The facts so far go along, so the ids earlier answers cite keep their meaning.
     const lastSheet = [...turns].reverse().find((t) => t.done && !t.error && t.sheet)?.sheet;
     const priorFacts = lastSheet?.facts.slice(-400);
-    setTurns((ts) => [...ts, { question: q, answer: "", sheet: null, steps: [], done: false }]);
+    const chartCount = turns.reduce((n, t) => n + t.datasets.length, 0);
+    setTurns((ts) => [
+      ...ts,
+      { question: q, answer: "", sheet: null, steps: [], datasets: [], next: [], done: false },
+    ]);
     const ctrl = new AbortController();
     abort.current = ctrl;
     try {
       const res = await fetch("/api/assistant/ask", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ context, question: q, history, priorFacts }),
+        body: JSON.stringify({ context, question: q, history, priorFacts, chartCount }),
         signal: ctrl.signal,
       });
       if (!res.ok || !res.body) {
@@ -223,9 +294,11 @@ export function AssistantChat({
         if (e.type === "facts") update(index, { sheet: e.sheet, model: e.model });
         else if (e.type === "step") update(index, (t) => ({ steps: [...t.steps, e.text] }));
         else if (e.type === "facts-add")
-          update(index, (t) =>
-            t.sheet ? { sheet: { ...t.sheet, facts: [...t.sheet.facts, ...e.facts] } } : {},
-          );
+          update(index, (t) => ({
+            ...(t.sheet ? { sheet: { ...t.sheet, facts: [...t.sheet.facts, ...e.facts] } } : {}),
+            datasets: [...t.datasets, ...(e.datasets ?? [])],
+            next: [...t.next, ...(e.steps ?? [])],
+          }));
         else if (e.type === "retract") update(index, { answer: "" });
         else if (e.type === "text") update(index, (t) => ({ answer: t.answer + e.text }));
         else if (e.type === "error") update(index, { error: e.message, done: true });
@@ -262,7 +335,7 @@ export function AssistantChat({
   return (
     <Stack spacing={2}>
       {turns.map((t, i) => (
-        <TurnView key={i} turn={t} />
+        <TurnView key={i} turn={t} charts={charts} />
       ))}
       {turns.length === 0 && (
         <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>

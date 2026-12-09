@@ -17,6 +17,56 @@ export interface Fact {
   source?: string;
 }
 
+/** How a chart's numbers read: dollars, percents (fractions: 0.12 is 12%) or plain. */
+export type ChartUnit = "money" | "percent" | "number";
+
+/**
+ * Chart data a lookup produced. The model never sees the numbers, only a
+ * one-line description and the id; it places a chart by writing [chart D3]
+ * on its own line, and the app draws it from this.
+ */
+export type ChartDataset =
+  | {
+      id: string;
+      kind: "lines";
+      title: string;
+      /** Plain-English caption under the chart. */
+      note?: string;
+      /** Dates, YYYY-MM-DD. */
+      x: string[];
+      series: { label: string; values: (number | null)[]; muted?: boolean }[];
+      unit: ChartUnit;
+      /** Shade from this date to the end (e.g. the out-of-sample test period). */
+      shadeFrom?: string;
+      shadeLabel?: string;
+      /** Fill under the first line (drawdown charts). */
+      area?: boolean;
+      /** A horizontal reference line, e.g. 0 or the amount put in. */
+      baseline?: number;
+    }
+  | {
+      id: string;
+      kind: "bars";
+      title: string;
+      note?: string;
+      categories: string[];
+      series: { label: string; values: (number | null)[] }[];
+      unit: ChartUnit;
+      horizontal?: boolean;
+    }
+  | {
+      id: string;
+      kind: "donut";
+      title: string;
+      note?: string;
+      slices: { label: string; value: number }[];
+      unit: ChartUnit;
+    };
+
+/** A next step the app offers under an answer: a page to open, or saving a tested rule. */
+export type NextStep =
+  { kind: "link"; label: string; href: string } | { kind: "save-idea"; label: string; idea: Idea };
+
 export interface FactSheet {
   /** What the sheet is about, e.g. "AAPL" or "Golden cross v2, run of Dec 7". */
   title: string;
@@ -43,7 +93,7 @@ export type AskEvent =
   /** The model is looking something up, e.g. "Getting NVDA's price history". */
   | { type: "step"; text: string }
   /** Facts a lookup added to the sheet (ids continue from the sheet's). */
-  | { type: "facts-add"; facts: Fact[] }
+  | { type: "facts-add"; facts: Fact[]; datasets?: ChartDataset[]; steps?: NextStep[] }
   /** Throw away the answer text so far: the model went on to look more things up. */
   | { type: "retract" }
   | { type: "text"; text: string }
@@ -176,6 +226,16 @@ export function unsupportedNumbers(
     const tol = Math.max(0.5 * 10 ** -decimals, v * 0.01) + 1e-9;
     if (known.some((k) => Math.abs(k - v) <= tol)) continue;
     if (!out.includes(raw)) out.push(raw);
+  }
+  return out;
+}
+
+/** The chart ids an answer places with [chart D3], in order. */
+export function placedCharts(answer: string): string[] {
+  const out: string[] = [];
+  for (const m of answer.matchAll(/\[chart:?\s*(D\d+)\]/gi)) {
+    const id = m[1]!.toUpperCase();
+    if (!out.includes(id)) out.push(id);
   }
   return out;
 }
