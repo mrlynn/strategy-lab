@@ -1,3 +1,4 @@
+import Box from "@mui/material/Box";
 import Alert from "@mui/material/Alert";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
@@ -25,6 +26,7 @@ import { day, int, money, signedPct } from "@/lib/format";
 import { loadPortfolio } from "@/lib/holdings";
 import { loadAwards } from "@/lib/rsu";
 import { PageHeader } from "@/components/PageHeader";
+import { StockLogo } from "@/components/stocks/StockLogo";
 
 export const dynamic = "force-dynamic";
 
@@ -144,13 +146,19 @@ export default async function MyStocksPage() {
                   return (
                     <TableRow key={s.symbol} hover>
                       <TableCell sx={{ fontWeight: 700 }}>
-                        {s.status === "ready" ? (
-                          <TextLink href={`/stocks/${encodeURIComponent(s.symbol)}`}>
-                            {s.symbol}
-                          </TextLink>
-                        ) : (
-                          s.symbol
-                        )}
+                        <Box
+                          component="span"
+                          sx={{ display: "inline-flex", alignItems: "center", gap: 1.25 }}
+                        >
+                          <StockLogo symbol={s.symbol} size={28} />
+                          {s.status === "ready" ? (
+                            <TextLink href={`/stocks/${encodeURIComponent(s.symbol)}`}>
+                              {s.symbol}
+                            </TextLink>
+                          ) : (
+                            s.symbol
+                          )}
+                        </Box>
                       </TableCell>
                       <TableCell>
                         {s.name ?? "—"}

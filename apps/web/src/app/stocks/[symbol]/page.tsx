@@ -1,3 +1,4 @@
+import Box from "@mui/material/Box";
 import Alert from "@mui/material/Alert";
 import Card from "@mui/material/Card";
 import CardActions from "@mui/material/CardActions";
@@ -49,6 +50,7 @@ import { day, money, pct, signedPct } from "@/lib/format";
 import { PageHeader } from "@/components/PageHeader";
 import { JumpBar } from "@/components/JumpBar";
 import { NewsSection } from "@/components/news/NewsSection";
+import { StockLogo } from "@/components/stocks/StockLogo";
 
 export const dynamic = "force-dynamic";
 
@@ -181,7 +183,12 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
     <AppShell>
       <Stack spacing={3}>
         <PageHeader
-          title={symbol}
+          title={
+            <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 1.5 }}>
+              <StockLogo symbol={symbol} size={44} />
+              {symbol}
+            </Box>
+          }
           subtitle={
             <>
               {name ?? symbol}

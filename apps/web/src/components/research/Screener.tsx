@@ -33,6 +33,7 @@ import { useMemo, useState } from "react";
 import { Term } from "@/components/Term";
 import { money, pct, signedPct } from "@/lib/format";
 import { AddToMyStocksButton } from "./AddToMyStocksButton";
+import { StockLogo } from "../stocks/StockLogo";
 
 export interface ScreenerRow extends StockStats {
   name: string;
@@ -192,11 +193,16 @@ export function Screener({ rows, sectors }: { rows: ScreenerRow[]; sectors: read
                     sx={{ cursor: "pointer" }}
                     onClick={() => router.push(`/stocks/${encodeURIComponent(r.symbol)}`)}
                   >
-                    <TableCell sx={{ maxWidth: 240 }}>
-                      <Typography sx={{ fontWeight: 700 }}>{r.symbol}</Typography>
-                      <Typography variant="body2" color="text.secondary" noWrap>
-                        {r.name}
-                      </Typography>
+                    <TableCell sx={{ maxWidth: 280 }}>
+                      <Stack direction="row" sx={{ gap: 1.25, alignItems: "center" }}>
+                        <StockLogo symbol={r.symbol} size={32} />
+                        <Box sx={{ minWidth: 0 }}>
+                          <Typography sx={{ fontWeight: 700 }}>{r.symbol}</Typography>
+                          <Typography variant="body2" color="text.secondary" noWrap>
+                            {r.name}
+                          </Typography>
+                        </Box>
+                      </Stack>
                     </TableCell>
                     <TableCell>
                       <Typography variant="body2">{r.sector}</Typography>

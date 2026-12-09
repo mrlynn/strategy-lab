@@ -11,6 +11,7 @@ import { AutoRefresh } from "@/components/run/AutoRefresh";
 import { LookUpAgainButton } from "@/components/research/LookUpAgainButton";
 import { StockSearch } from "@/components/research/StockSearch";
 import { getDb } from "@/lib/db";
+import { StockLogo } from "@/components/stocks/StockLogo";
 
 const todayUtc = () => new Date().toISOString().slice(0, 10);
 const daysBetween = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 86_400_000;
@@ -49,7 +50,10 @@ export async function LookUpView({ symbol }: { symbol: string }) {
     <AppShell>
       <AutoRefresh active={working} />
       <Stack spacing={3} sx={{ maxWidth: 720 }}>
-        <Typography variant="h1">{symbol}</Typography>
+        <Typography variant="h1" sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+          <StockLogo symbol={symbol} size={44} />
+          {symbol}
+        </Typography>
         {profile?.notFound ? (
           <>
             <Alert severity="warning">

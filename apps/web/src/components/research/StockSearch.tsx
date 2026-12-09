@@ -9,6 +9,7 @@ import SearchIcon from "@mui/icons-material/Search";
 import type { SymbolInfo } from "@strategy-lab/shared";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { StockLogo } from "../stocks/StockLogo";
 
 const TICKER = /^\$?[A-Za-z]{1,5}([./][A-Za-z]{1,2})?$/;
 
@@ -116,7 +117,8 @@ export function StockSearch({
         const { key, ...rest } = props as typeof props & { key: string };
         return (
           <Box component="li" key={key} {...rest} sx={{ gap: 1.5 }}>
-            <Typography sx={{ fontWeight: 700, minWidth: 64 }}>{o.symbol}</Typography>
+            <StockLogo symbol={o.symbol} size={28} />
+            <Typography sx={{ fontWeight: 700, minWidth: 56 }}>{o.symbol}</Typography>
             <Box sx={{ minWidth: 0 }}>
               <Typography variant="body2" noWrap>
                 {o.name}
