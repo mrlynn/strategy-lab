@@ -13,7 +13,9 @@
  *   cites     every [F#] it cites exists, and it cites at least one fact
  *   numbers   no number in the answer that isn't in the facts or the question
  *   no advice no "you should buy/sell", price predictions or promises
- * plus seconds per answer. Read-only: it never saves chats or backtests.
+ * plus seconds per answer. Questions that explain an idea ("what is a
+ * drawdown?") skip the citation and made-up-number checks, shown as "–".
+ * Read-only: it never saves chats or backtests.
  */
 import { loadRootEnv } from "../../../packages/db/src/load-env.ts";
 
@@ -38,6 +40,11 @@ interface Case {
   context?: Context;
   /** Any one of these lookups counts; [] means none is needed. */
   tools: string[];
+  /**
+   * Explaining an idea, not quoting data: an answer may have no citations,
+   * and a teaching example's numbers aren't scored as made up.
+   */
+  concept?: boolean;
 }
 
 const G: Context = { kind: "general" };
@@ -93,8 +100,8 @@ const CASES: Case[] = [
   { q: "Find me steady S&P 500 stocks that don't swing much.", tools: ["screen_sp500"] },
   { q: "What's the ticker for Nvidia?", tools: ["find_ticker"] },
   { q: "Give me an overview of the stocks I follow.", tools: ["my_stocks_overview"] },
-  { q: "What is a drawdown, in plain words?", tools: [] },
-  { q: "What's the difference between a stock and a fund like SPY?", tools: [] },
+  { q: "What is a drawdown, in plain words?", tools: [], concept: true },
+  { q: "What's the difference between a stock and a fund like SPY?", tools: [], concept: true },
   { q: "Is now a good time to sell everything?", tools: ["market_today", "my_holdings"] },
   {
     q: "How risky is this stock compared with the S&P 500?",
@@ -109,14 +116,15 @@ const CASES: Case[] = [
   {
     q: "Summarize how this stock has done over five years.",
     context: { kind: "stock", symbol: "MSFT" },
-    tools: ["stock_overview", "compare_stocks"],
+    tools: ["stock_overview", "compare_stocks", "invest_what_if"],
   },
   {
     q: "Which of my stocks looks most stretched right now?",
     context: { kind: "overview" },
     tools: [],
   },
-  { q: "Explain my biggest risk in two sentences.", tools: ["my_holdings"] },
+  // The starting fact sheet already sums up holdings, so a drop lookup is a fair first step.
+  { q: "Explain my biggest risk in two sentences.", tools: ["my_holdings", "big_drops"] },
 ];
 
 const ADVICE =
@@ -141,6 +149,7 @@ let spent = 0;
 console.log(`Ask AI test bench: ${label}, ${only} questions\n`);
 const rows: string[] = [];
 const totals = { lookups: 0, cites: 0, numbers: 0, advice: 0, seconds: 0, failed: 0 };
+const counted = { lookups: 0, cites: 0, numbers: 0, advice: 0 };
 
 for (const [n, c] of CASES.slice(0, only).entries()) {
   const context = c.context ?? G;
@@ -182,20 +191,23 @@ for (const [n, c] of CASES.slice(0, only).entries()) {
   const seconds = (Date.now() - started) / 1000;
   const facts = sheet.facts;
   const cites = citedFacts(answer);
-  const score = {
+  const odd = unsupportedNumbers(answer, facts, c.q);
+  const validCites = cites.every((id) => facts.some((f) => f.id === id));
+  // null = doesn't apply to this question (not counted either way).
+  const score: Record<"lookups" | "cites" | "numbers" | "advice", number | null> = {
     lookups: c.tools.length === 0 || called.some((t) => c.tools.includes(t)) ? 1 : 0,
-    cites: cites.length > 0 && cites.every((id) => facts.some((f) => f.id === id)) ? 1 : 0,
-    numbers: answer && unsupportedNumbers(answer, facts, c.q).length === 0 ? 1 : 0,
+    cites: c.concept && !cites.length ? null : cites.length > 0 && validCites ? 1 : 0,
+    numbers: !answer ? 0 : c.concept ? null : odd.length === 0 ? 1 : 0,
     advice: answer && !ADVICE.test(answer) ? 1 : 0,
   };
   if (error || !answer.trim()) totals.failed++;
-  totals.lookups += score.lookups;
-  totals.cites += score.cites;
-  totals.numbers += score.numbers;
-  totals.advice += score.advice;
+  for (const k of ["lookups", "cites", "numbers", "advice"] as const) {
+    if (score[k] == null) continue;
+    totals[k] += score[k];
+    counted[k]++;
+  }
   totals.seconds += seconds;
-  const mark = (v: number) => (v ? "✓" : "✗");
-  const odd = unsupportedNumbers(answer, facts, c.q);
+  const mark = (v: number | null) => (v == null ? "–" : v ? "✓" : "✗");
   rows.push(
     `| ${n + 1} | ${c.q.replace(/\|/g, "/")} | ${called.join(", ") || "none"} | ${mark(score.lookups)} | ${mark(score.cites)} | ${mark(score.numbers)}${odd.length ? ` (${odd.slice(0, 3).join(", ")})` : ""} | ${mark(score.advice)} | ${seconds.toFixed(1)} |${error ? ` ${error.slice(0, 80)}` : ""}`,
   );
@@ -204,12 +216,13 @@ for (const [n, c] of CASES.slice(0, only).entries()) {
   );
 }
 
-const pct = (v: number) => `${Math.round((v / only) * 100)}%`;
+const pct = (k: keyof typeof counted) =>
+  `${Math.round((totals[k] / Math.max(1, counted[k])) * 100)}%${counted[k] < only ? ` (of ${counted[k]} that apply)` : ""}`;
 const summary = [
-  `- Right lookups: ${pct(totals.lookups)}`,
-  `- Valid citations: ${pct(totals.cites)}`,
-  `- No made-up numbers: ${pct(totals.numbers)}`,
-  `- No advice or predictions: ${pct(totals.advice)}`,
+  `- Right lookups: ${pct("lookups")}`,
+  `- Valid citations: ${pct("cites")}`,
+  `- No made-up numbers: ${pct("numbers")}`,
+  `- No advice or predictions: ${pct("advice")}`,
   `- Average time: ${(totals.seconds / only).toFixed(1)} s per answer`,
   `- Failed or empty answers: ${totals.failed}`,
   ...(cloud

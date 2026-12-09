@@ -176,6 +176,15 @@ const MARKET_FUNDS = [
   "XLC",
 ];
 
+/** "about 8 months" / "about 2.5 years" between two YYYY-MM-DD dates. */
+export function spanText(from: string, to: string): string {
+  const days = (Date.parse(to) - Date.parse(from)) / 86_400_000;
+  if (days < 45) return `${Math.max(1, Math.round(days))} days`;
+  const months = days / 30.44;
+  if (months < 18) return `about ${Math.round(months)} months`;
+  return `about ${(months / 12).toFixed(1)} years`;
+}
+
 export const TOOLS = [
   tool({
     name: "find_ticker",
@@ -334,8 +343,8 @@ export const TOOLS = [
           `${s}: fall from the high of ${e.peakDate}`,
           `${pct(e.drop)} to the low on ${e.troughDate}; ${
             e.recoveredDate
-              ? `back to the old high on ${e.recoveredDate} (${e.daysToRecover} days after the low)`
-              : "not back to that high yet"
+              ? `back to the old high on ${e.recoveredDate} (${spanText(e.troughDate, e.recoveredDate)} after the low, ${spanText(e.peakDate, e.recoveredDate)} from high to high)`
+              : `not back to that high yet (${spanText(e.peakDate, ser.dates.at(-1)!)} so far)`
           }`,
         );
       const c = ser.adj.c;
@@ -352,7 +361,11 @@ export const TOOLS = [
         sheet.source = "What I own";
         sheet.add(
           `${s}: what the worst fall (${pct(worst[0].drop, 0)}) would mean for your position today`,
-          `about ${money(pos.value * worst[0].drop, 0)} on ${money(pos.value, 0)}`,
+          `about ${money(pos.value * worst[0].drop, 0)} on ${money(pos.value, 0)}, leaving about ${money(pos.value * (1 - Math.abs(worst[0].drop)), 0)}${
+            pos.weight != null
+              ? `; that's ${pct(pos.weight * Math.abs(worst[0].drop), 1)} of everything you own in stocks and funds`
+              : ""
+          }`,
           "A what-if from the past, not a forecast.",
         );
       }
@@ -374,7 +387,8 @@ export const TOOLS = [
     step: (a) => `Working out ${money(a.amount, 0)} in ${up(a.symbol)} from ${a.startDate}`,
     async run(a, sheet) {
       const s = up(a.symbol);
-      const ser = (await loadAdjusted([s])).get(s);
+      const all = await loadAdjusted(s === "SPY" ? [s] : [s, "SPY"]);
+      const ser = all.get(s);
       if (!ser) return missingPrices([s]);
       const i = indexOnOrAfter(ser.dates, a.startDate);
       if (i < 0) return `${s} has no prices on or after ${a.startDate}.`;
@@ -386,6 +400,19 @@ export const TOOLS = [
         `worth ${money(r.final, 0)} (${signedPct(r.totalReturn)}${r.cagr != null ? `, ${signedPct(r.cagr)} a year` : ""}); lowest value ${money(r.lowestValue, 0)} on ${r.lowestDate}; worst fall along the way ${pct(r.worstDrop)} (${r.worstDropFrom} to ${r.worstDropTo})`,
         "Dividends counted as reinvested; no taxes or fees.",
       );
+      sheet.add(
+        `${s} what-if: gain or loss in dollars`,
+        `${r.final >= a.amount ? "a gain of" : "a loss of"} ${money(Math.abs(r.final - a.amount), 0)}, ${(r.final / a.amount).toFixed(2)} times the money put in`,
+      );
+      const spy = all.get("SPY");
+      const j = spy && s !== "SPY" ? indexOnOrAfter(spy.dates, r.startDate) : -1;
+      const b =
+        spy && j >= 0 ? lumpSum(spy.dates, spy.adj.c, j, spy.dates.length - 1, a.amount) : null;
+      if (b)
+        sheet.add(
+          `The same ${money(a.amount, 0)} in SPY (S&P 500 fund) over the same dates`,
+          `worth ${money(b.final, 0)} (${signedPct(b.totalReturn)}${b.cagr != null ? `, ${signedPct(b.cagr)} a year` : ""}); ${s} ended ${money(Math.abs(r.final - b.final), 0)} ${r.final >= b.final ? "ahead" : "behind"}`,
+        );
       sheet.chart({
         kind: "lines",
         title: `${money(a.amount, 0)} put into ${s} on ${r.startDate}`,
@@ -405,9 +432,19 @@ export const TOOLS = [
     step: (a) => `Running the “Thinking of buying?” check on ${up(a.symbol)}`,
     async run(a, sheet) {
       const s = up(a.symbol);
-      const v = await loadBuyCheck(s, a.amount);
+      const [v, series] = await Promise.all([loadBuyCheck(s, a.amount), loadAdjusted([s])]);
       if (!v) return missingPrices([s]);
       sheet.source = "Buy check";
+      const ser = series.get(s);
+      const worst = ser
+        ? dropEpisodes(ser.dates, ser.adj.c, 0.05).sort((x, y) => x.drop - y.drop)[0]
+        : undefined;
+      if (worst)
+        sheet.add(
+          `${s}: if its worst fall since ${ser!.dates[0]} (${pct(worst.drop, 0)}) happened again to ${money(a.amount, 0)}`,
+          `it would drop to about ${money(a.amount * (1 - Math.abs(worst.drop)), 0)}, a paper loss of about ${money(a.amount * Math.abs(worst.drop), 0)}`,
+          "A what-if from the past, not a forecast.",
+        );
       for (const n of v.summary)
         sheet.add(`${s}: ${n.tone === "heads-up" ? "heads-up" : "fact"}`, n.text);
       const sim = v.check.similar;
@@ -490,6 +527,30 @@ export const TOOLS = [
             .join("; "),
         );
       if (rows.length > 25) sheet.add("More holdings not listed", String(rows.length - 25));
+      const weights = rows.map(({ p }) => p.weight ?? 0);
+      if (rows.length > 1)
+        sheet.add(
+          "How concentrated it is",
+          [
+            `${rows.length} holdings`,
+            `the biggest (${rows[0]!.s}) is ${pct(weights[0]!, 1)}`,
+            rows.length > 3
+              ? `the top 3 together are ${pct(weights[0]! + weights[1]! + weights[2]!, 1)}`
+              : "",
+            `the rest after the biggest are ${pct(1 - weights[0]!, 1)}`,
+          ]
+            .filter(Boolean)
+            .join("; "),
+        );
+      const gains = rows.filter(({ p }) => p.gainPct != null && p.value != null);
+      if (gains.length > 1) {
+        const best = gains.reduce((x, y) => (y.p.gainPct! > x.p.gainPct! ? y : x));
+        const worstH = gains.reduce((x, y) => (y.p.gainPct! < x.p.gainPct! ? y : x));
+        sheet.add(
+          "Best and worst since you bought",
+          `best ${best.s} ${signedPct(best.p.gainPct!)}; worst ${worstH.s} ${signedPct(worstH.p.gainPct!)}`,
+        );
+      }
       sheet.chart({
         kind: "donut",
         title: "Where your money sits",
@@ -539,10 +600,32 @@ export const TOOLS = [
         .flatMap((g) =>
           g.summary.schedule
             .filter((e) => e.status !== "vested")
-            .map((e) => ({ ...e, symbol: g.grant.symbol })),
+            .map((e) => ({ ...e, symbol: g.grant.symbol, price: g.summary.price })),
         )
         .sort((x, y) => (x.date < y.date ? -1 : 1))
         .slice(0, 12);
+      // Totals the model would otherwise add up itself (and sometimes get wrong).
+      if (v.grants.length > 1 || v.totals.unvestedValue != null)
+        sheet.add(
+          "All your stock awards together",
+          [
+            `${v.totals.unvested} shares still to vest`,
+            v.totals.unvestedValue != null
+              ? `worth about ${money(v.totals.unvestedValue, 0)} at today's prices`
+              : "",
+            v.totals.nextYearValue != null
+              ? `about ${money(v.totals.nextYearValue, 0)} of it vests in the next 12 months`
+              : "",
+          ]
+            .filter(Boolean)
+            .join("; "),
+          "Today's prices; the price on each vest day will differ.",
+        );
+      for (const e of upcoming.slice(0, 6))
+        sheet.add(
+          `Vest on ${e.date}: ${e.symbol}`,
+          `${e.shares} shares${e.price != null ? `, about ${money(e.shares * e.price, 0)} at today's price` : ""}`,
+        );
       if (upcoming.length)
         sheet.chart({
           kind: "bars",

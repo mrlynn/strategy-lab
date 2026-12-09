@@ -3,7 +3,7 @@ import { Sheet } from "./sheet";
 
 vi.mock("server-only", () => ({}));
 
-const { TOOLS, planSchema, runTool, stepText, toolDefinitions } = await import("./tools");
+const { TOOLS, planSchema, runTool, spanText, stepText, toolDefinitions } = await import("./tools");
 
 describe("the toolbox", () => {
   it("describes every tool to Ollama with an object schema", () => {
@@ -47,5 +47,13 @@ describe("the toolbox", () => {
     expect(stepText("stock_overview", { symbol: "nvda" })).toBe("Reading NVDA's prices and setups");
     expect(stepText("compare_stocks", { symbols: ["aapl", "msft"] })).toBe("Comparing AAPL, MSFT");
     expect(stepText("nope", {})).toBe("Trying nope");
+  });
+});
+
+describe("spanText", () => {
+  it("says how long a fall took in days, months or years", () => {
+    expect(spanText("2024-01-01", "2024-01-20")).toBe("19 days");
+    expect(spanText("2022-10-25", "2023-03-29")).toBe("about 5 months");
+    expect(spanText("2017-09-13", "2019-12-10")).toBe("about 2.2 years");
   });
 });
