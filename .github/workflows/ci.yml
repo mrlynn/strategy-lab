@@ -67,7 +67,7 @@ jobs:
       - name: Let Electron's sandbox run (Ubuntu restricts it otherwise)
         if: runner.os == 'Linux'
         run: |
-          helper="apps/desktop/dist/Strategy Lab-linux-x64/chrome-sandbox"
+          helper="apps/desktop/dist/strategy-lab-linux-x64/chrome-sandbox"
           sudo chown root:root "$helper" && sudo chmod 4755 "$helper"
       - name: Launch the app (Linux)
         if: runner.os == 'Linux'

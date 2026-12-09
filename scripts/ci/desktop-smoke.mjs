@@ -17,7 +17,13 @@ import { MongoMemoryServer } from "mongodb-memory-server";
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const name = "Strategy Lab";
 const { platform, arch } = process;
-const dist = join(repo, "apps", "desktop", "dist", `${name}-${platform}-${arch}`);
+const dist = join(
+  repo,
+  "apps",
+  "desktop",
+  "dist",
+  `${platform === "linux" ? "strategy-lab" : name}-${platform}-${arch}`,
+);
 const exe =
   platform === "darwin"
     ? join(dist, `${name}.app`, "Contents", "MacOS", name)

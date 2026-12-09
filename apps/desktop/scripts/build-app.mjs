@@ -100,8 +100,9 @@ const outDir = join(desktopDir, "dist");
 const [appDir] = await packager({
   dir: desktopDir,
   out: outDir,
-  name,
-  // Linux convention: no spaces in the program's file name.
+  // Linux: no spaces in the folder or program name. Chromium's helper processes
+  // fail to start from a path with a space in it there.
+  name: isLinux ? "strategy-lab" : name,
   executableName: isLinux ? "strategy-lab" : name,
   platform,
   arch,
@@ -270,7 +271,6 @@ async function installLinux(appDir) {
       "Icon=strategy-lab",
       "Terminal=false",
       "Categories=Office;Finance;",
-      "StartupWMClass=Strategy Lab",
       "",
     ].join("\n"),
   );
