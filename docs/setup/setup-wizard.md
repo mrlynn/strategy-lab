@@ -96,7 +96,7 @@ run again after any update.
 
 Downloads daily prices since 2016 for 13 broad and sector funds (SPY, QQQ, IWM, DIA and the sector
 funds). This takes about a minute. Then it offers to build and install the
-[desktop app](mac-app.md).
+[desktop app](desktop-app.md).
 
 ## When it's done
 

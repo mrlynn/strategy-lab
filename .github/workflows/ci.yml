@@ -29,3 +29,49 @@ jobs:
       - run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
+
+  # The setup check and the desktop app on Windows and Linux: build the app,
+  # then launch it against a throwaway MongoDB and check the server and worker start.
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Cache MongoDB test binary
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Tests (Windows)
+        if: runner.os == 'Windows'
+        run: npm test
+      - name: Setup check runs (it reports problems here, since nothing is configured)
+        shell: bash
+        run: |
+          set +e
+          npm run doctor
+          code=$?
+          [ "$code" -le 1 ] || { echo "doctor crashed (exit $code)"; exit 1; }
+      - run: npm run app:build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+      - name: Let Electron's sandbox run (Ubuntu restricts it otherwise)
+        if: runner.os == 'Linux'
+        run: |
+          helper="apps/desktop/dist/Strategy Lab-linux-x64/chrome-sandbox"
+          sudo chown root:root "$helper" && sudo chmod 4755 "$helper"
+      - name: Launch the app (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a node scripts/ci/desktop-smoke.mjs
+      - name: Launch the app (Windows)
+        if: runner.os == 'Windows'
+        run: node scripts/ci/desktop-smoke.mjs

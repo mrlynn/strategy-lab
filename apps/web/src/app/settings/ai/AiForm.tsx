@@ -73,7 +73,7 @@ export function AiForm({
         <Alert severity="warning">{problem}</Alert>
       ) : (
         <Alert severity="success">
-          Ollama is running on this Mac with {installed.length} model
+          Ollama is running on this computer with {installed.length} model
           {installed.length === 1 ? "" : "s"}.{" "}
           {cloud.provider === "off"
             ? "Questions and news never leave your computer."
@@ -212,9 +212,9 @@ export function AiForm({
 
       {tooBig ? (
         <Alert severity="warning">
-          {current} is about {currentGb} GB and this Mac has {memoryGb} GB of memory, so answers
-          will be slow or fail. For this Mac, try <code>ollama pull {suggestion.name}</code>:{" "}
-          {suggestion.why}.
+          {current} is about {currentGb} GB and this computer has {memoryGb} GB of memory, so
+          answers will be slow or fail. For this computer, try{" "}
+          <code>ollama pull {suggestion.name}</code>: {suggestion.why}.
         </Alert>
       ) : (
         !installed.some((m) => m.startsWith(suggestion.name)) && (
@@ -232,8 +232,8 @@ export function AiForm({
           <>
             Off unless you turn it on. When on, Ask AI and the morning briefing send the question,
             the fact sheet and what the lookups found to Anthropic, billed to your Anthropic
-            account. Hunch tests and the news reading always stay on this Mac. Account numbers are
-            never sent. It needs <EnvName>ANTHROPIC_API_KEY</EnvName> in .env.local
+            account. Hunch tests and the news reading always stay on this computer. Account numbers
+            are never sent. It needs <EnvName>ANTHROPIC_API_KEY</EnvName> in .env.local
             {keyPresent ? " (found)" : " (not set yet: add it and restart the app)"}.
           </>
         }
@@ -244,7 +244,7 @@ export function AiForm({
           description={
             cm
               ? `${cm.label}: ${cm.hint}. Costs ${cm.perQuestion}. Answers show a "Used the cloud" badge.`
-              : "The model on this Mac. Free, and nothing leaves your computer."
+              : "The model on this computer. Free, and nothing leaves it."
           }
           control={
             <TextField
@@ -264,7 +264,7 @@ export function AiForm({
         <SettingRow
           htmlFor="ai-cap"
           label="Monthly limit"
-          description={`When this month's spend reaches it, answers go back to this Mac until the 1st. Used so far in ${usage.month}: ${dollars(usage.costUsd)} on ${usage.questions} question${usage.questions === 1 ? "" : "s"}.`}
+          description={`When this month's spend reaches it, answers go back to this computer until the 1st. Used so far in ${usage.month}: ${dollars(usage.costUsd)} on ${usage.questions} question${usage.questions === 1 ? "" : "s"}.`}
           control={
             <TextField
               id="ai-cap"

@@ -17,6 +17,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { totalmem } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -49,6 +50,7 @@ import {
   has,
   heading,
   info,
+  isWindows,
   offerPage,
   ok,
   report,
@@ -62,6 +64,7 @@ const ENV_FILE = join(ROOT, ".env.local");
 const EXAMPLE_FILE = join(ROOT, ".env.example");
 const LOCAL_MONGO = "mongodb://localhost:27017";
 const isMac = process.platform === "darwin";
+const isLinux = process.platform === "linux";
 const args = process.argv.slice(2);
 const TOTAL = 9;
 
@@ -168,9 +171,15 @@ async function stepTools() {
     info(
       isMac
         ? "Install it with: brew install node@22   (or: nvm install 22)"
-        : "Install Node 22 from https://nodejs.org or with nvm.",
+        : isWindows
+          ? "Install it with: winget install OpenJS.NodeJS.LTS   (or from https://nodejs.org)"
+          : "Install Node 22 with nvm (https://github.com/nvm-sh/nvm) or from https://nodejs.org.",
     );
-    info("Or run ./scripts/bootstrap.sh, which installs it for you on a Mac.");
+    info(
+      isWindows
+        ? "Or run scripts\\bootstrap.ps1 in PowerShell, which installs it for you."
+        : "Or run ./scripts/bootstrap.sh, which installs it for you.",
+    );
     process.exit(1);
   }
   if (has("git")) ok(`git ${capture("git", ["--version"]).replace("git version ", "")}`);
@@ -182,6 +191,14 @@ async function stepTools() {
         "Homebrew isn't installed. Without it, the wizard shows install links instead of installing for you. https://brew.sh",
       );
   }
+  if (isWindows) {
+    if (has("winget")) ok("winget (used to install MongoDB and Ollama if you want)");
+    else
+      warn(
+        "winget isn't available. Without it, the wizard shows install links instead. Get it as App Installer from the Microsoft Store.",
+      );
+  }
+  if (isLinux && has("docker")) ok("Docker (can run MongoDB for you if it isn't installed)");
   const gb = Math.round(totalmem() / 1024 ** 3);
   ok(`${gb} GB of memory`);
 }
@@ -206,14 +223,30 @@ async function stepPackages() {
   else bad("npm install failed. See the messages above, and docs/setup/troubleshooting.md.");
 }
 
-async function startLocalMongo() {
-  if (!isMac || !has("brew")) {
-    info(
-      "Install MongoDB Community Edition: https://www.mongodb.com/docs/manual/administration/install-community/",
-    );
-    info("Or use a free MongoDB Atlas cluster instead (run setup again and pick Atlas).");
-    return;
+/** Wait up to `seconds` for MongoDB to answer on localhost:27017. */
+async function waitForMongo(seconds = 15) {
+  for (let i = 0; i < seconds; i++) {
+    if (await portOpen("localhost", 27017)) return true;
+    await new Promise((r) => setTimeout(r, 1000));
   }
+  return false;
+}
+
+async function startLocalMongo() {
+  if (isMac && has("brew")) return startMongoWithBrew();
+  if (isWindows && has("winget")) return startMongoWithWinget();
+  if (has("docker")) return startMongoWithDocker();
+  info(
+    isWindows
+      ? 'Install MongoDB Community Edition (choose "Run service as Network Service user"): https://www.mongodb.com/try/download/community'
+      : isLinux
+        ? "Install MongoDB Community Edition for your Linux: https://www.mongodb.com/docs/manual/administration/install-on-linux/"
+        : "Install MongoDB Community Edition: https://www.mongodb.com/docs/manual/administration/install-community/",
+  );
+  info("Or use a free MongoDB Atlas cluster instead (run setup again and pick Atlas).");
+}
+
+async function startMongoWithBrew() {
   const installed = capture("brew", ["list", "--versions", "mongodb-community"]);
   if (!installed) {
     info(
@@ -228,10 +261,73 @@ async function startLocalMongo() {
     if (!(await confirm("Start it now (and every time the Mac starts)?", true))) return;
   }
   await run("brew", ["services", "start", "mongodb-community"]);
-  for (let i = 0; i < 15; i++) {
-    if (await portOpen("localhost", 27017)) return;
-    await new Promise((r) => setTimeout(r, 1000));
+  await waitForMongo();
+}
+
+/** Windows: MongoDB's installer sets it up as a service that starts with Windows. */
+async function startMongoWithWinget() {
+  const installed = capture("winget", ["list", "--id", "MongoDB.Server", "-e"]).includes(
+    "MongoDB.Server",
+  );
+  if (!installed) {
+    info(
+      "MongoDB isn't installed. winget can install the free Community Edition as a Windows service, so it starts with Windows.",
+    );
+    info("Windows asks for permission to install it (a User Account Control prompt).");
+    if (!(await confirm("Install MongoDB with winget now?", true))) return;
+    if ((await run("winget", ["install", "--id", "MongoDB.Server", "-e"])) !== 0)
+      return bad("winget install failed. See the messages above.");
+    if (await waitForMongo(20)) return;
+  } else {
+    info("MongoDB is installed but not answering.");
   }
+  info("Starting the MongoDB service (Windows may ask for permission).");
+  // Start-Service needs an administrator; Start-Process -Verb RunAs asks for it.
+  await run("powershell", [
+    "-NoProfile",
+    "-Command",
+    "Start-Process -Verb RunAs -Wait -WindowStyle Hidden powershell '-NoProfile -Command Set-Service MongoDB -StartupType Automatic; Start-Service MongoDB'",
+  ]);
+  if (!(await waitForMongo(15)))
+    warn("It still isn't answering. Open Services, find MongoDB Server, and press Start.");
+}
+
+/** Anywhere with Docker: run MongoDB in a container that restarts with Docker. */
+async function startMongoWithDocker() {
+  const name = "strategy-lab-mongo";
+  const exists = capture("docker", [
+    "ps",
+    "-a",
+    "--filter",
+    `name=^${name}$`,
+    "--format",
+    "{{.Names}}",
+  ]);
+  if (exists === name) {
+    info("Your MongoDB container is stopped.");
+    if (!(await confirm("Start it now?", true))) return;
+    await run("docker", ["start", name]);
+  } else {
+    info(
+      "MongoDB isn't running. Docker can run the free Community Edition in a container, with its data kept in a Docker volume.",
+    );
+    if (!(await confirm("Start MongoDB in Docker now?", true))) return;
+    const code = await run("docker", [
+      "run",
+      "-d",
+      "--name",
+      name,
+      "--restart",
+      "unless-stopped",
+      "-p",
+      "127.0.0.1:27017:27017",
+      "-v",
+      "strategy-lab-mongo:/data/db",
+      "mongo:8",
+    ]);
+    if (code !== 0) return bad("docker run failed. Is Docker running?");
+  }
+  await waitForMongo(30);
 }
 
 async function stepDatabase() {
@@ -450,25 +546,68 @@ async function stepExtras() {
   save();
 }
 
-async function startOllama() {
-  if (has("ollama")) {
-    if (isMac && existsSync("/Applications/Ollama.app")) await run("open", ["-a", "Ollama"]);
-    else if (isMac && has("brew") && capture("brew", ["list", "--versions", "ollama"]))
-      await run("brew", ["services", "start", "ollama"]);
-    else {
-      info("Start it in another Terminal window with: ollama serve");
-      await confirm("Press Enter once it's running", true);
-    }
-  } else if (isMac && has("brew")) {
-    if (!(await confirm("Install Ollama with Homebrew and start it in the background?", true)))
-      return;
-    if ((await run("brew", ["install", "ollama"])) !== 0) return bad("brew install failed.");
-    await run("brew", ["services", "start", "ollama"]);
-  } else {
-    await offerPage("Download and install Ollama, then open it", "https://ollama.com/download");
-    await confirm("Press Enter once Ollama is running", true);
+/** The ollama command; on Windows, a fresh install isn't on this window's PATH yet. */
+function ollamaCmd() {
+  if (has("ollama")) return "ollama";
+  if (isWindows && process.env.LOCALAPPDATA) {
+    const exe = join(process.env.LOCALAPPDATA, "Programs", "Ollama", "ollama.exe");
+    if (existsSync(exe)) return exe;
   }
-  for (let i = 0; i < 10; i++) {
+  return null;
+}
+
+/** Start a program in the background, detached from this window. */
+function startInBackground(cmd, args = []) {
+  try {
+    const child = spawn(cmd, args, { detached: true, stdio: "ignore", windowsHide: true });
+    child.on("error", () => {});
+    child.unref();
+  } catch {
+    // reported by the check that follows
+  }
+}
+
+async function startOllama() {
+  const cmd = ollamaCmd();
+  if (!cmd) {
+    if (isMac && has("brew")) {
+      if (!(await confirm("Install Ollama with Homebrew and start it in the background?", true)))
+        return;
+      if ((await run("brew", ["install", "ollama"])) !== 0) return bad("brew install failed.");
+      await run("brew", ["services", "start", "ollama"]);
+    } else if (isWindows && has("winget")) {
+      if (!(await confirm("Install Ollama with winget?", true))) return;
+      if ((await run("winget", ["install", "--id", "Ollama.Ollama", "-e"])) !== 0)
+        return bad("winget install failed.");
+      const app = join(process.env.LOCALAPPDATA ?? "", "Programs", "Ollama", "ollama app.exe");
+      if (existsSync(app)) startInBackground(app);
+    } else if (isLinux && has("curl")) {
+      info("Ollama's own installer sets it up as a service that starts with the computer.");
+      info("It asks for your password (sudo). The script: https://ollama.com/install.sh");
+      if (!(await confirm("Run Ollama's installer now?", true))) return;
+      if ((await run("sh", ["-c", "curl -fsSL https://ollama.com/install.sh | sh"])) !== 0)
+        return bad("The Ollama installer failed.");
+    } else {
+      await offerPage("Download and install Ollama, then open it", "https://ollama.com/download");
+      await confirm("Press Enter once Ollama is running", true);
+    }
+  } else if (isMac) {
+    if (existsSync("/Applications/Ollama.app")) await run("open", ["-a", "Ollama"]);
+    else if (has("brew") && capture("brew", ["list", "--versions", "ollama"]))
+      await run("brew", ["services", "start", "ollama"]);
+    else startInBackground(cmd, ["serve"]);
+  } else if (isWindows) {
+    const app = join(process.env.LOCALAPPDATA ?? "", "Programs", "Ollama", "ollama app.exe");
+    // The tray app starts the server and keeps it running after sign-in.
+    if (existsSync(app)) startInBackground(app);
+    else startInBackground(cmd, ["serve"]);
+  } else if (isLinux && has("systemctl") && capture("systemctl", ["cat", "ollama"])) {
+    info("Starting the ollama service (asks for your password).");
+    await run("sudo", ["systemctl", "start", "ollama"]);
+  } else {
+    startInBackground(cmd, ["serve"]);
+  }
+  for (let i = 0; i < 15; i++) {
     if ((await checkOllama(get("OLLAMA_HOST"))).ok) return;
     await new Promise((r) => setTimeout(r, 1000));
   }
@@ -497,7 +636,7 @@ async function stepAi() {
       info(`For ${Math.round(gb)} GB of memory the best fit is ${c.bold(pick.name)}: ${pick.why}.`);
       info("It's a large download (several GB; qwen4 is about 36 GB). Ollama shows progress.");
       if (await confirm(`Download ${pick.name} now?`, true)) {
-        const code = await run("ollama", ["pull", pick.name]);
+        const code = await run(ollamaCmd() ?? "ollama", ["pull", pick.name]);
         if (code === 0) ok(`${pick.name} downloaded.`);
         else bad(`Download failed. Try later with: ollama pull ${pick.name}`);
       } else info(`Later: ollama pull ${pick.name}`);
@@ -542,7 +681,7 @@ async function stepCollections() {
 }
 
 async function stepFinish(dbReady) {
-  heading(9, TOTAL, "First prices, the Mac app, and you're done");
+  heading(9, TOTAL, "First prices, the desktop app, and you're done");
   const alpacaReady =
     get("ALPACA_API_KEY_ID") && (get("ALPACA_API_SECRET_KEY") || get("ALPACA_API_SECRET"));
   if (dbReady && alpacaReady) {
@@ -556,20 +695,30 @@ async function stepFinish(dbReady) {
   } else if (!alpacaReady) warn("Skipping the price download: no Alpaca keys yet.");
 
   let appInstalled = false;
-  if (isMac && packagesInstalled()) {
+  if (packagesInstalled()) {
+    const where = isMac
+      ? "a normal Mac app in Applications"
+      : isWindows
+        ? "a normal Windows app in the Start menu"
+        : "a normal app in your applications menu";
+    const openIt = isMac
+      ? "Open Strategy Lab from Launchpad or Spotlight."
+      : isWindows
+        ? "Open Strategy Lab from the Start menu or the desktop shortcut."
+        : "Open Strategy Lab from your applications menu.";
     say("");
-    info("Strategy Lab can also be a normal Mac app in Applications: double-click and it starts");
+    info(`Strategy Lab can also be ${where}: double-click and it starts`);
     info("everything, and stops it when you quit. Building it takes a few minutes.");
-    if (await confirm("Build and install the Mac app now?", false)) {
+    if (await confirm(`Build and install the ${isMac ? "Mac" : "desktop"} app now?`, false)) {
       appInstalled = (await run("npm", ["run", "app:install"], { cwd: ROOT })) === 0;
-      if (appInstalled) ok("Installed. Open Strategy Lab from Launchpad or Spotlight.");
+      if (appInstalled) ok(`Installed. ${openIt}`);
       else bad("The build failed. Try again later with npm run app:install.");
     }
   }
 
   say("");
   say(c.bold("  All set."));
-  if (appInstalled) info("Open Strategy Lab from Applications, or run: npm run dev");
+  if (appInstalled) info("Open the Strategy Lab app, or run: npm run dev");
   else info(`Start it with: ${c.bold("npm run dev")}   then open http://localhost:3000`);
   info("Sign in with GitHub. The Start here page walks you through the rest.");
   info(`Check everything any time with: ${c.bold("npm run doctor")}`);
@@ -692,7 +841,7 @@ async function main() {
   }
   if (args.includes("--check")) return doctor();
   if (!process.stdin.isTTY) {
-    say("The setup wizard asks questions, so run it in a Terminal window: npm run setup");
+    say("The setup wizard asks questions, so run it in a terminal window: npm run setup");
     say("To only check the setup: npm run doctor");
     process.exitCode = 1;
     return;

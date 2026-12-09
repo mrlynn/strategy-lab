@@ -1,17 +1,20 @@
 # Manual setup
 
-Everything `npm run setup` does, by hand. Use this on Linux, when something in the wizard doesn't
-fit your setup, or just to understand what's going on. Commands are for a Mac with
-[Homebrew](https://brew.sh); Linux equivalents are noted.
+Everything `npm run setup` does, by hand. Use this when something in the wizard doesn't fit your
+setup, or just to understand what's going on. Commands are for a Mac with
+[Homebrew](https://brew.sh); Windows and Linux equivalents are noted. On Windows, run them in
+PowerShell.
 
 ## 1. Install the tools
 
-| Tool                | Why                                  | Mac                                                                                      | Linux                                            |
-| ------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| git                 | download the code and updates        | `xcode-select --install`                                                                 | `sudo apt install git`                           |
-| Node.js 22 or newer | runs the web app, worker and scripts | `brew install node@22` or [nvm](https://github.com/nvm-sh/nvm): `nvm install 22`         | nvm, or [nodejs.org](https://nodejs.org)         |
-| MongoDB 8           | the database                         | see step 4                                                                               | see step 4                                       |
-| Ollama (optional)   | local AI for Ask AI and news         | `brew install ollama` or the app from [ollama.com/download](https://ollama.com/download) | `curl -fsSL https://ollama.com/install.sh \| sh` |
+| Tool                | Why                                  | Mac                                                                                      | Windows                            | Linux                                            |
+| ------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------ |
+| git                 | download the code and updates        | `xcode-select --install`                                                                 | `winget install Git.Git`           | `sudo apt install git`                           |
+| Node.js 22 or newer | runs the web app, worker and scripts | `brew install node@22` or [nvm](https://github.com/nvm-sh/nvm): `nvm install 22`         | `winget install OpenJS.NodeJS.LTS` | nvm, or [nodejs.org](https://nodejs.org)         |
+| MongoDB 8           | the database                         | see step 4                                                                               | see step 4                         | see step 4                                       |
+| Ollama (optional)   | local AI for Ask AI and news         | `brew install ollama` or the app from [ollama.com/download](https://ollama.com/download) | `winget install Ollama.Ollama`     | `curl -fsSL https://ollama.com/install.sh \| sh` |
+
+On Windows, open a new PowerShell window after a `winget install`, so it sees the new program.
 
 The repo has an `.nvmrc`, so with nvm, `nvm use` in the folder picks the right Node version.
 
@@ -28,7 +31,7 @@ cd ~/code/strategy-lab
 npm install
 ```
 
-This installs every package for the web app, worker, database code and Mac app (npm workspaces:
+This installs every package for the web app, worker, database code and desktop app (npm workspaces:
 `apps/*` and `packages/*`). It downloads about 1 GB the first time.
 
 ## 4. Start MongoDB
@@ -41,8 +44,18 @@ brew install mongodb-community
 brew services start mongodb-community   # also starts it every time the Mac starts
 ```
 
-Linux: follow [MongoDB's install guide](https://www.mongodb.com/docs/manual/administration/install-community/),
-or run it in Docker: `docker run -d --name mongo -p 27017:27017 mongo:8`.
+Windows: `winget install MongoDB.Server` installs it as a Windows service that starts with
+Windows (Windows asks for permission). If it isn't running afterwards, open **Services**, find
+**MongoDB Server**, and press **Start**.
+
+Linux: follow [MongoDB's install guide](https://www.mongodb.com/docs/manual/administration/install-on-linux/)
+(then `sudo systemctl enable --now mongod`).
+
+Anywhere with Docker, this is the same MongoDB in a container (it's what the wizard runs):
+
+```sh
+docker run -d --name strategy-lab-mongo --restart unless-stopped -p 127.0.0.1:27017:27017 -v strategy-lab-mongo:/data/db mongo:8
+```
 
 Your connection string is then `mongodb://localhost:27017`.
 
@@ -57,8 +70,10 @@ Network Access, then press **Connect â€º Drivers** and copy the `mongodb+srv://â
 
 ```sh
 cp .env.example .env.local
-chmod 600 .env.local
+chmod 600 .env.local      # Mac and Linux; on Windows, files in your user folder are already private
 ```
+
+(Windows PowerShell: `Copy-Item .env.example .env.local`.)
 
 Fill it in using the sections below. Every variable is explained in the
 [settings file reference](configuration.md).
@@ -74,7 +89,8 @@ MONGODB_DB=strategy_lab
 
 The app makes you sign in with GitHub and only lets in one GitHub account.
 
-1. `AUTH_SECRET`: a random string. Make one with `openssl rand -base64 33`.
+1. `AUTH_SECRET`: a random string. Make one with `openssl rand -base64 33`, or on any computer
+   with `node -e "console.log(require('crypto').randomBytes(33).toString('base64'))"`.
 2. `ALLOWED_GITHUB_LOGIN`: your GitHub user name.
 3. Create an OAuth app at <https://github.com/settings/applications/new>:
    - Application name: `Strategy Lab (local)`
@@ -105,7 +121,8 @@ All free. Leave a line empty to skip it; the matching feature just stays off.
 
 ### Ask AI (optional)
 
-1. Install Ollama and start it (`brew services start ollama`, or open the Ollama app).
+1. Install Ollama and start it (`brew services start ollama`, or open the Ollama app; on Linux
+   its installer starts it as a service).
 2. Download a model that fits your memory:
 
    | Memory        | Model                         | Command                  |
@@ -140,7 +157,7 @@ Sign in with GitHub. **Start here** walks you through adding your stocks and a f
 pot. To check the worker, open **System** in the sidebar and press **Queue test job**: its progress
 bar should fill in about five seconds.
 
-Want a double-click app instead? See [Mac app](mac-app.md).
+Want a double-click app instead? See [Desktop app](desktop-app.md).
 
 ## 8. Check it
 
@@ -159,5 +176,5 @@ npm install               # only needed when package-lock.json changed, but alwa
 npm run db:setup          # new features sometimes add collections; safe to rerun
 ```
 
-Then restart `npm run dev`, or just reopen the Mac app (it rebuilds itself on launch).
+Then restart `npm run dev`, or just reopen the desktop app (it rebuilds itself on launch).
 `npm run doctor` tells you if `npm install` is needed.

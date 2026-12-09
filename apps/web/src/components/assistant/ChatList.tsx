@@ -62,7 +62,7 @@ export function ChatList({
       </Button>
       {chats.length === 0 ? (
         <Typography variant="caption" color="text.secondary" sx={{ px: 1 }}>
-          Your chats are saved here, on this Mac, so you can pick one up again.
+          Your chats are saved here, on this computer, so you can pick one up again.
         </Typography>
       ) : (
         <List dense disablePadding sx={{ maxHeight: 640, overflowY: "auto" }}>
@@ -153,8 +153,8 @@ export function ChatList({
         <DialogTitle>Delete this chat?</DialogTitle>
         <DialogContent>
           <Typography variant="body2">
-            “{deleting?.title}” and its answers will be removed from this Mac. This can&apos;t be
-            undone.
+            “{deleting?.title}” and its answers will be removed from this computer. This can&apos;t
+            be undone.
           </Typography>
         </DialogContent>
         <DialogActions>

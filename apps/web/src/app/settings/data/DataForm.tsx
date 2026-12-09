@@ -95,8 +95,8 @@ export function DataForm({
           description={
             <>
               New York time, on weekdays. The market closes at 4:00 PM and prices settle by 4:30.
-              Pick later if your Mac is busy then. The lab must be running (npm run dev) for it to
-              happen.
+              Pick later if your computer is busy then. The lab must be running (npm run dev) for it
+              to happen.
               {yourTime && <> That&apos;s {yourTime} where you are.</>}
             </>
           }
@@ -146,7 +146,7 @@ export function DataForm({
 
       <SettingsGroup
         title="Keys"
-        description="Market data keys live in .env.local on your Mac, never in the database. After changing one, restart the app."
+        description="Market data keys live in .env.local on your computer, never in the database. After changing one, restart the app."
       >
         <SettingRow
           label="Alpaca"

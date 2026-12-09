@@ -44,7 +44,7 @@ export function useAiStatus() {
 export function AssistantSetup({ status, onRetry }: { status: AiStatusView; onRetry: () => void }) {
   return (
     <Alert severity="info" variant="outlined">
-      <AlertTitle>The assistant runs on your Mac, and it isn&apos;t answering yet</AlertTitle>
+      <AlertTitle>The assistant runs on your computer, and it isn&apos;t answering yet</AlertTitle>
       <Typography variant="body2" sx={{ mb: 1 }}>
         {status.problem}
       </Typography>

@@ -46,15 +46,15 @@ export default async function PrivacySettingsPage() {
           label="Keys and passwords"
           description={
             <>
-              Kept only in <EnvName>.env.local</EnvName> on your Mac. They&apos;re never saved in
-              the database or sent to your browser; this page only checks whether each one is there.
-              After changing one, restart the app (npm run dev).
+              Kept only in <EnvName>.env.local</EnvName> on your computer. They&apos;re never saved
+              in the database or sent to your browser; this page only checks whether each one is
+              there. After changing one, restart the app (npm run dev).
             </>
           }
         />
         <SettingRow
           label="The AI"
-          description="Runs on your Mac through Ollama. Your questions, holdings and news never go to an AI company."
+          description="Runs on your computer through Ollama. Your questions, holdings and news never go to an AI company."
         />
         <SettingRow
           label="What goes out"

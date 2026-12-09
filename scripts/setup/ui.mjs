@@ -114,12 +114,20 @@ export async function choose(label, options, defaultIndex = 0) {
   }
 }
 
+export const isWindows = process.platform === "win32";
+
 /** Open a web page in the default browser (macOS, Linux, Windows). */
 export function openUrl(url) {
-  const cmd =
-    process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg-open";
+  const [cmd, args] =
+    process.platform === "darwin"
+      ? ["open", [url]]
+      : isWindows
+        ? ["rundll32", ["url.dll,FileProtocolHandler", url]]
+        : ["xdg-open", [url]];
   try {
-    spawn(cmd, [url], { stdio: "ignore", detached: true }).unref();
+    const child = spawn(cmd, args, { stdio: "ignore", detached: true });
+    child.on("error", () => {}); // no browser opener: the printed link is enough
+    child.unref();
   } catch {
     // Printing the link is enough.
   }
@@ -133,15 +141,26 @@ export async function offerPage(what, url) {
 
 /** Is a command on PATH? */
 export function has(cmd) {
-  const r = spawnSync(process.platform === "win32" ? "where" : "which", [cmd], { stdio: "ignore" });
+  const r = spawnSync(isWindows ? "where" : "which", [cmd], { stdio: "ignore" });
   return r.status === 0;
+}
+
+/**
+ * On Windows, npm, npx and many other tools are .cmd files, which Node can
+ * only start through the shell. Quote each argument for cmd.exe.
+ */
+function viaShell(cmd, args) {
+  if (!isWindows) return [cmd, args, {}];
+  const quote = (a) => (/^[\w\-.:/\\=@+,]+$/.test(a) ? a : `"${a.replace(/"/g, '""')}"`);
+  return [[cmd, ...args].map(quote).join(" "), [], { shell: true }];
 }
 
 /** Run a command with its output shown. Resolves to the exit code. */
 export function run(cmd, args, opts = {}) {
   say(c.dim(`  $ ${[cmd, ...args].join(" ")}`));
+  const [file, argv, extra] = viaShell(cmd, args);
   return new Promise((resolve) => {
-    const child = spawn(cmd, args, { stdio: "inherit", ...opts });
+    const child = spawn(file, argv, { stdio: "inherit", ...extra, ...opts });
     child.on("error", () => resolve(127));
     child.on("exit", (code) => resolve(code ?? 1));
   });
@@ -149,6 +168,11 @@ export function run(cmd, args, opts = {}) {
 
 /** Run a command quietly and return its trimmed output, or "" on failure. */
 export function capture(cmd, args) {
-  const r = spawnSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  const [file, argv, extra] = viaShell(cmd, args);
+  const r = spawnSync(file, argv, {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+    ...extra,
+  });
   return r.status === 0 ? r.stdout.trim() : "";
 }

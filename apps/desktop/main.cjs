@@ -1,4 +1,4 @@
-// Strategy Lab as a Mac app.
+// Strategy Lab as a desktop app (macOS, Windows and Linux).
 //
 // This file is the whole app. It does not bundle the web app: it runs the
 // Next.js server and the worker straight from your checkout of the repo, so
@@ -21,24 +21,33 @@ const util = require("node:util");
 const APP_NAME = "Strategy Lab";
 const PREFERRED_PORT = 3000;
 const HOST = "127.0.0.1";
+const IS_MAC = process.platform === "darwin";
+const IS_WINDOWS = process.platform === "win32";
+// CI: start everything, check the server answers and the worker stays up, then quit.
+const SMOKE = process.env.STRATEGY_LAB_SMOKE === "1";
 
 app.setName(APP_NAME);
+if (SMOKE && process.env.STRATEGY_LAB_SMOKE_DIR) {
+  // Keep a test run's settings and logs apart from a real install's.
+  app.setPath("userData", path.join(process.env.STRATEGY_LAB_SMOKE_DIR, "data"));
+  app.setAppLogsPath(path.join(process.env.STRATEGY_LAB_SMOKE_DIR, "logs"));
+}
 
 // ---------------------------------------------------------------- settings
 
-/** Where the repo lives. Baked in by scripts/build-app.mjs; falls back to this file's repo. */
-function repoRoot() {
-  if (process.env.STRATEGY_LAB_REPO) return process.env.STRATEGY_LAB_REPO;
-  const baked = path.join(__dirname, "app-config.json");
-  if (fs.existsSync(baked)) {
-    try {
-      const { repo } = JSON.parse(fs.readFileSync(baked, "utf8"));
-      if (repo) return repo;
-    } catch {
-      // fall through
-    }
+/** Settings baked in by scripts/build-app.mjs: where the repo is, and the Node that built it. */
+function bakedConfig() {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(__dirname, "app-config.json"), "utf8"));
+  } catch {
+    return {};
   }
-  return path.resolve(__dirname, "..", "..");
+}
+const CONFIG = bakedConfig();
+
+/** Where the repo lives. Falls back to this file's repo when running from the code. */
+function repoRoot() {
+  return process.env.STRATEGY_LAB_REPO || CONFIG.repo || path.resolve(__dirname, "..", "..");
 }
 
 const REPO = repoRoot();
@@ -49,19 +58,44 @@ const STATE_FILE = () => path.join(app.getPath("userData"), "window-state.json")
 const PID_FILE = () => path.join(app.getPath("userData"), "children.json");
 const BUILD_STAMP = path.join(WEB_DIR, ".next", "strategy-lab-app-build.txt");
 
+/** Folders to search for programs. Apps opened from Finder get a bare PATH, so add the usual ones. */
+function searchPath() {
+  const extra = IS_MAC ? ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"] : [];
+  if (!IS_MAC && !IS_WINDOWS) extra.push("/usr/local/bin", "/usr/bin", "/bin");
+  if (IS_WINDOWS && process.env.ProgramFiles)
+    extra.push(path.join(process.env.ProgramFiles, "nodejs"));
+  return [...extra, ...(process.env.PATH ?? "").split(path.delimiter)].filter(Boolean);
+}
+
+/** Full path of a program on the search path, or null. */
+function which(name) {
+  const exts = IS_WINDOWS ? [".exe", ".cmd", ""] : [""];
+  for (const dir of searchPath()) {
+    for (const ext of exts) {
+      const file = path.join(dir, name + ext);
+      try {
+        if (fs.statSync(file).isFile()) return file;
+      } catch {
+        // not here
+      }
+    }
+  }
+  return null;
+}
+
 /**
  * The Node that runs the server and worker. Prefer the one you develop with
- * (Homebrew or /usr/local) so the app behaves exactly like `npm run dev`;
- * otherwise use the Node built into this app.
+ * (Homebrew, /usr/local, or whatever is on PATH) so the app behaves exactly
+ * like `npm run dev`; otherwise use the Node built into this app.
  */
 function nodeCommand() {
-  for (const candidate of [
-    process.env.STRATEGY_LAB_NODE,
-    "/opt/homebrew/bin/node",
-    "/usr/local/bin/node",
-  ]) {
+  // The Node you installed the app with comes first: an app opened from a menu
+  // doesn't see nvm or a Terminal-only PATH.
+  for (const candidate of [process.env.STRATEGY_LAB_NODE, CONFIG.node]) {
     if (candidate && fs.existsSync(candidate)) return { cmd: candidate, env: {} };
   }
+  const found = which("node");
+  if (found && !found.endsWith(".cmd")) return { cmd: found, env: {} };
   return { cmd: process.execPath, env: { ELECTRON_RUN_AS_NODE: "1" } };
 }
 
@@ -131,13 +165,72 @@ function tail(file, lines = 40) {
   }
 }
 
+/** The checked-out commit, read straight from .git so git needn't be on PATH. */
 function gitHead() {
   try {
-    return execFileSync("/usr/bin/git", ["-C", REPO, "rev-parse", "HEAD"], {
+    const gitDir = path.join(REPO, ".git");
+    const head = fs.readFileSync(path.join(gitDir, "HEAD"), "utf8").trim();
+    const ref = /^ref: (.+)$/.exec(head)?.[1];
+    if (!ref) return head;
+    const loose = path.join(gitDir, ...ref.split("/"));
+    if (fs.existsSync(loose)) return fs.readFileSync(loose, "utf8").trim();
+    const packed = fs.readFileSync(path.join(gitDir, "packed-refs"), "utf8");
+    const line = packed.split(/\r?\n/).find((l) => l.endsWith(` ${ref}`));
+    if (line) return line.split(" ")[0];
+  } catch {
+    // a worktree (.git is a file) or something unusual: ask git
+  }
+  try {
+    return execFileSync(which("git") ?? "git", ["-C", REPO, "rev-parse", "HEAD"], {
       encoding: "utf8",
+      windowsHide: true,
     }).trim();
   } catch {
     return "unknown";
+  }
+}
+
+/**
+ * Stop a process and everything it started. Children run in their own process
+ * group on macOS and Linux; Windows has no groups, so taskkill walks the tree.
+ */
+function killTree(pid, force = false) {
+  if (IS_WINDOWS) {
+    try {
+      // taskkill can only ask console programs to stop by force.
+      execFileSync("taskkill", ["/pid", String(pid), "/T", "/F"], {
+        stdio: "ignore",
+        windowsHide: true,
+      });
+    } catch {
+      // already gone
+    }
+    return;
+  }
+  try {
+    process.kill(-pid, force ? "SIGKILL" : "SIGTERM");
+  } catch {
+    // already gone
+  }
+}
+
+/** The command line of a running process, or "" if it isn't running. */
+function commandLine(pid) {
+  try {
+    if (IS_WINDOWS) {
+      return execFileSync(
+        "powershell",
+        [
+          "-NoProfile",
+          "-Command",
+          `(Get-CimInstance Win32_Process -Filter "ProcessId=${Number(pid)}").CommandLine`,
+        ],
+        { encoding: "utf8", windowsHide: true },
+      ).trim();
+    }
+    return execFileSync("ps", ["-o", "command=", "-p", String(pid)], { encoding: "utf8" }).trim();
+  } catch {
+    return "";
   }
 }
 
@@ -165,17 +258,11 @@ function stopLeftovers() {
     return;
   }
   for (const pid of pids) {
-    try {
-      const cmd = execFileSync("/bin/ps", ["-o", "command=", "-p", String(pid)], {
-        encoding: "utf8",
-      });
-      // Only touch processes that are clearly ours (running from this repo).
-      if (cmd.includes(REPO) || /next-server|next start|src\/index\.ts/.test(cmd)) {
-        process.kill(-pid, "SIGTERM");
-        log(`stopped leftover process group ${pid}`);
-      }
-    } catch {
-      // already gone
+    const cmd = commandLine(pid);
+    // Only touch processes that are clearly ours (running from this repo).
+    if (cmd && (cmd.includes(REPO) || /next-server|next start|src[\\/]index\.ts/.test(cmd))) {
+      killTree(pid);
+      log(`stopped leftover process ${pid}`);
     }
   }
   fs.rmSync(PID_FILE(), { force: true });
@@ -195,12 +282,14 @@ function startChild(name, args, cwd, extraEnv) {
       ...process.env,
       ...node.env,
       // Finder-launched apps get a bare PATH; give child tools the usual one.
-      PATH: `/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:${process.env.PATH ?? ""}`,
+      [IS_WINDOWS ? "Path" : "PATH"]: [...new Set(searchPath())].join(path.delimiter),
       ...extraEnv,
     },
     stdio: ["ignore", out, out],
-    // Own process group, so quitting stops the process and anything it spawned.
-    detached: true,
+    // Own process group on macOS and Linux, so quitting stops the process and
+    // anything it spawned. (On Windows, detached would open a console window.)
+    detached: !IS_WINDOWS,
+    windowsHide: true,
   });
   fs.closeSync(out);
   children.set(name, child);
@@ -218,23 +307,14 @@ function stopChild(name, timeoutMs = 8000) {
   if (!child || child.exitCode !== null || child.signalCode !== null) return Promise.resolve();
   return new Promise((resolve) => {
     const timer = setTimeout(() => {
-      try {
-        process.kill(-child.pid, "SIGKILL");
-      } catch {
-        // gone
-      }
+      killTree(child.pid, true);
       resolve();
     }, timeoutMs);
     child.once("exit", () => {
       clearTimeout(timer);
       resolve();
     });
-    try {
-      process.kill(-child.pid, "SIGTERM");
-    } catch {
-      clearTimeout(timer);
-      resolve();
-    }
+    killTree(child.pid);
   });
 }
 
@@ -265,8 +345,13 @@ function status(title, detail = "") {
 }
 
 function showProblem(title, detail, logFile) {
-  if (!win || win.isDestroyed()) return;
   const logText = logFile ? tail(logFile) : "";
+  if (SMOKE) {
+    log(`smoke test failed: ${title}. ${detail}\n${logText}`);
+    process.exitCode = 1;
+    return app.quit();
+  }
+  if (!win || win.isDestroyed()) return;
   const js = `window.showProblem && window.showProblem(${JSON.stringify(title)}, ${JSON.stringify(detail)}, ${JSON.stringify(logText)})`;
   win
     .loadFile(path.join(__dirname, "loading.html"))
@@ -331,9 +416,14 @@ async function boot() {
 
   const env = readRootEnv();
   if (!(await checkMongo(env))) {
+    const howToStart = IS_MAC
+      ? "Start it in Terminal with:\n\nbrew services start mongodb-community"
+      : IS_WINDOWS
+        ? "Open Services (search for it in the Start menu), find MongoDB Server, and press Start. Or, if you run it in Docker:\n\ndocker start strategy-lab-mongo"
+        : "Start it in a terminal with:\n\nsudo systemctl start mongod\n\nor, if you run it in Docker:\n\ndocker start strategy-lab-mongo";
     return showProblem(
       "MongoDB isn't running",
-      "Strategy Lab keeps its data in MongoDB on this Mac, and it isn't answering. Start it in Terminal with:\n\nbrew services start mongodb-community\n\nthen click Try again.",
+      `Strategy Lab keeps its data in MongoDB on this computer, and it isn't answering. ${howToStart}\n\nthen click Try again.`,
     );
   }
 
@@ -411,6 +501,18 @@ async function boot() {
     );
   }
   if (win && !win.isDestroyed()) await win.loadURL(serverUrl);
+  if (SMOKE) smokeCheck();
+}
+
+/** CI only: the window loaded the app; the worker must still be running 15 s later. */
+function smokeCheck() {
+  setTimeout(() => {
+    const worker = children.get("worker");
+    const ok = Boolean(worker && worker.exitCode === null && worker.signalCode === null);
+    log(`smoke test ${ok ? "passed" : "failed: the worker stopped"}`);
+    process.exitCode = ok ? 0 : 1;
+    app.quit();
+  }, 15_000);
 }
 
 async function restart() {
@@ -519,8 +621,11 @@ function frontWindow() {
 
 function createWindow() {
   const state = loadState();
+  // macOS takes the icon from the app bundle; Linux needs it on the window.
+  const icon = path.join(__dirname, "assets", "icon.png");
   win = new BrowserWindow({
     ...state,
+    ...(!IS_MAC && fs.existsSync(icon) ? { icon } : {}),
     minWidth: 900,
     minHeight: 600,
     title: APP_NAME,
@@ -542,33 +647,44 @@ function createWindow() {
 
 function buildMenu() {
   const go = (p) => () => serverUrl && frontWindow()?.loadURL(serverUrl + p);
-  const template = [
-    {
-      label: APP_NAME,
-      submenu: [
-        { role: "about" },
-        { type: "separator" },
-        { label: "Settings…", accelerator: "Cmd+,", click: go("/settings") },
-        { type: "separator" },
-        { role: "hide" },
-        { role: "hideOthers" },
-        { role: "unhide" },
-        { type: "separator" },
-        { role: "quit" },
-      ],
-    },
-    {
-      label: "File",
-      submenu: [
+  const settings = { label: "Settings…", accelerator: "CmdOrCtrl+,", click: go("/settings") };
+  const newWindow = {
+    label: "New Window",
+    accelerator: "CmdOrCtrl+N",
+    click: () => serverUrl && openAppWindow(serverUrl + "/", frontWindow()),
+  };
+  const appMenu = IS_MAC
+    ? [
         {
-          label: "New Window",
-          accelerator: "Cmd+N",
-          click: () => serverUrl && openAppWindow(serverUrl + "/", frontWindow()),
+          label: APP_NAME,
+          submenu: [
+            { role: "about" },
+            { type: "separator" },
+            settings,
+            { type: "separator" },
+            { role: "hide" },
+            { role: "hideOthers" },
+            { role: "unhide" },
+            { type: "separator" },
+            { role: "quit" },
+          ],
         },
-        { type: "separator" },
-        { role: "close" },
-      ],
-    },
+        { label: "File", submenu: [newWindow, { type: "separator" }, { role: "close" }] },
+      ]
+    : [
+        {
+          label: "File",
+          submenu: [
+            newWindow,
+            settings,
+            { type: "separator" },
+            { role: "close" },
+            { role: "quit" },
+          ],
+        },
+      ];
+  const template = [
+    ...appMenu,
     { role: "editMenu" },
     {
       label: "View",
@@ -589,16 +705,16 @@ function buildMenu() {
       submenu: [
         {
           label: "Back",
-          accelerator: "Cmd+[",
+          accelerator: IS_MAC ? "Cmd+[" : "Alt+Left",
           click: () => frontWindow()?.webContents.navigationHistory.goBack(),
         },
         {
           label: "Forward",
-          accelerator: "Cmd+]",
+          accelerator: IS_MAC ? "Cmd+]" : "Alt+Right",
           click: () => frontWindow()?.webContents.navigationHistory.goForward(),
         },
         { type: "separator" },
-        { label: "Home", accelerator: "Cmd+Shift+H", click: go("/") },
+        { label: "Home", accelerator: "CmdOrCtrl+Shift+H", click: go("/") },
       ],
     },
     { role: "windowMenu" },
@@ -609,6 +725,7 @@ function buildMenu() {
         { label: "Show Logs", click: () => shell.openPath(LOG_DIR) },
         { type: "separator" },
         { label: "Restart Server and Worker", click: () => restart() },
+        ...(IS_MAC ? [] : [{ type: "separator" }, { role: "about" }]),
       ],
     },
   ];
@@ -647,8 +764,11 @@ if (!app.requestSingleInstanceLock()) {
     boot().catch((err) => showProblem("Something went wrong", String(err?.stack || err)));
   });
 
-  // Closing the window keeps the app running, like other Mac apps; click the Dock icon to reopen.
-  app.on("window-all-closed", () => {});
+  // On a Mac, closing the window keeps the app running, like other Mac apps;
+  // click the Dock icon to reopen. Elsewhere there's no Dock, so closing quits.
+  app.on("window-all-closed", () => {
+    if (!IS_MAC) app.quit();
+  });
   app.on("activate", () => {
     if (!win) {
       createWindow();
@@ -664,7 +784,7 @@ if (!app.requestSingleInstanceLock()) {
     log("quitting; stopping server and worker");
     stopAll().finally(() => {
       fs.rmSync(PID_FILE(), { force: true });
-      app.exit(0);
+      app.exit(process.exitCode ?? 0);
     });
   });
 

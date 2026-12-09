@@ -59,7 +59,7 @@ safe to rerun. `npm run doctor` checks the whole setup without changing anything
 | [Settings file reference](docs/setup/configuration.md)   | Every `.env.local` variable                            |
 | [Data sources](docs/setup/data-sources.md)               | Each feed: what it gives, keys, limits, terms          |
 | [Worker and nightly jobs](docs/setup/worker-and-jobs.md) | What runs in the background and when                   |
-| [Mac app](docs/setup/mac-app.md)                         | Building, installing and updating the double-click app |
+| [Desktop app](docs/setup/desktop-app.md)                 | Building, installing and updating the double-click app |
 | [Troubleshooting](docs/setup/troubleshooting.md)         | Common problems and fixes                              |
 
 After signing in, open **System** and press **Queue test job**: the worker picks it up and the

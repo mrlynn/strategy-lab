@@ -10,7 +10,7 @@ Rules:
 - Secrets live only here, never in MongoDB and never in code sent to the browser.
 - The web app and worker check the file when they start and refuse to start with a missing or
   malformed required value, naming the variable (never printing the value).
-- After editing it, restart `npm run dev` (or use the Mac app's **Help › Restart Server and
+- After editing it, restart `npm run dev` (or use the desktop app's **Help › Restart Server and
   Worker**).
 - Most everyday choices (theme, ticker, news sources, AI model, nightly download time, which years
   to download) live in the app's **Settings** page instead, stored in MongoDB. Settings shows which
@@ -56,14 +56,14 @@ Rules:
 | `AI_KEEP_ALIVE`     | How long the model stays loaded after a question, so the next one starts fast. Default `30m`.                                      |
 | `ANTHROPIC_API_KEY` | Optional, paid. Lets Ask AI and the morning briefing use Claude. Off until switched on in Settings › Ask AI, with a monthly limit. |
 
-## Worker and Mac app
+## Worker and desktop app
 
-| Variable            | What it is                                                                                                                                                   |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `WORKER_ID`         | Name the worker uses on the jobs it claims. Default `hostname:pid`.                                                                                          |
-| `WORKER_POLL_MS`    | How often the worker checks for new jobs without a change stream. Default `5000`.                                                                            |
-| `STRATEGY_LAB_REPO` | Mac app only, set in its launch environment (not `.env.local`), rarely needed: which checkout to run. The build bakes this in.                               |
-| `STRATEGY_LAB_NODE` | Mac app only, set in its launch environment (not `.env.local`), rarely needed: path to the `node` to use. Default: Homebrew's, else the app's built-in Node. |
+| Variable            | What it is                                                                                                                                                                                                    |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `WORKER_ID`         | Name the worker uses on the jobs it claims. Default `hostname:pid`.                                                                                                                                           |
+| `WORKER_POLL_MS`    | How often the worker checks for new jobs without a change stream. Default `5000`.                                                                                                                             |
+| `STRATEGY_LAB_REPO` | Desktop app only, set in its launch environment (not `.env.local`), rarely needed: which checkout to run. The build bakes this in.                                                                            |
+| `STRATEGY_LAB_NODE` | Desktop app only, set in its launch environment (not `.env.local`), rarely needed: path to the `node` to use. Default: the one that built the app, else one on the usual paths, else the app's built-in Node. |
 
 ## Tests only
 

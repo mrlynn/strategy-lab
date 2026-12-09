@@ -142,7 +142,7 @@ export function NewsForm({
 
       <SettingsGroup
         title="Sources"
-        description="Where news comes from. All three are free. A source needs its key in .env.local on your Mac; the app only shows whether each key is there."
+        description="Where news comes from. All three are free. A source needs its key in .env.local on your computer; the app only shows whether each key is there."
       >
         <SettingRow
           htmlFor="src-alpaca"
@@ -220,7 +220,7 @@ export function NewsForm({
         <SettingRow
           htmlFor="news-ai"
           label="Have the AI read each item"
-          description="Your local AI (it runs on your Mac, nothing leaves it) says whether each item leans good or bad for the stock and sums up each stock's news. Off means headlines only, and a faster check."
+          description="Your local AI (it runs on your computer, nothing leaves it) says whether each item leans good or bad for the stock and sums up each stock's news. Off means headlines only, and a faster check."
           control={
             <Switch
               id="news-ai"

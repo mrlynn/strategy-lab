@@ -1,7 +1,7 @@
 # Worker and nightly jobs
 
 The **worker** (`apps/worker`) is a background program that does Strategy Lab's slow work:
-downloading prices, news and Congress reports, and running backtests. `npm run dev` and the Mac app
+downloading prices, news and Congress reports, and running backtests. `npm run dev` and the desktop app
 start it alongside the web app. On its own: `npm run dev:worker` (with reload) or
 `npm start -w @strategy-lab/worker`.
 
