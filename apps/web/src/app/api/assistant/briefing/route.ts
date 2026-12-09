@@ -11,6 +11,7 @@ import { answerWithLookups } from "@/lib/ai/agent";
 import { factsText, generalFacts } from "@/lib/ai/facts";
 import { aiStatus, describeAiError } from "@/lib/ai/ollama";
 import { askSystemPrompt } from "@/lib/ai/prompts";
+import { answerSource, type AnswerSource } from "@/lib/ai/provider";
 import { Sheet } from "@/lib/ai/sheet";
 import { getDb } from "@/lib/db";
 
@@ -53,6 +54,7 @@ export async function POST(req: Request) {
         }
         controller.enqueue(encoder.encode(`${JSON.stringify(e)}\n`));
       };
+      let source: AnswerSource | null = null;
       try {
         const db = getDb();
         const sheet = new Sheet();
@@ -74,13 +76,19 @@ export async function POST(req: Request) {
           send({ type: "done" });
           return;
         }
-        if (!status.available || !status.model) {
-          send({ type: "error", message: status.problem ?? "The local model isn't available." });
+        source = await answerSource(db, status, () => sheet.facts);
+        if (source.problem) {
+          send({ type: "error", message: source.problem });
           return;
         }
-        send({ type: "facts", sheet: { ...base, facts: [...sheet.facts] }, model: status.model });
+        send({
+          type: "facts",
+          sheet: { ...base, facts: [...sheet.facts] },
+          model: source.label,
+          ...(source.cloud ? { cloud: true } : {}),
+        });
         await answerWithLookups({
-          model: status.model,
+          model: status.model ?? "",
           think: false,
           maxTokens: ANSWER_LENGTHS.normal.maxTokens,
           system: `${askSystemPrompt({ kind: "general" }, 150)}\n\n${factsText(base)}`,
@@ -89,6 +97,7 @@ export async function POST(req: Request) {
           sheet,
           signal: req.signal,
           send,
+          ...(source.round ? { round: source.round } : {}),
         });
         if (seen.answer.trim())
           await saveBriefing(db, {
@@ -98,12 +107,13 @@ export async function POST(req: Request) {
             facts: sheet.facts,
             datasets: seen.datasets,
             next: seen.next,
-            model: status.model,
+            model: source.label,
           });
         send({ type: "done" });
       } catch (e) {
         if (!req.signal.aborted) send({ type: "error", message: describeAiError(e) });
       } finally {
+        await source?.finish().catch(() => {});
         controller.close();
       }
     },

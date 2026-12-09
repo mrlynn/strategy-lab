@@ -27,7 +27,8 @@
     "data:check": "npm run data:check -w @strategy-lab/worker --",
     "data:sp500": "npm run data:sp500 -w @strategy-lab/worker",
     "data:photos": "npm run data:photos -w @strategy-lab/worker --",
-    "backtest": "npm run backtest -w @strategy-lab/worker --"
+    "backtest": "npm run backtest -w @strategy-lab/worker --",
+    "ai:bench": "tsx --conditions=react-server apps/web/scripts/ai-bench.mts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

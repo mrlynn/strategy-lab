@@ -49,6 +49,7 @@ describe("cleanSettings", () => {
       think: false,
       answerLength: "short",
       briefing: true,
+      cloud: { provider: "off", monthlyCap: 5, hideAmounts: true },
     });
     expect(cleanSettingsSection("ai", { model: "rm -rf /" }).model).toBeNull();
   });

@@ -89,7 +89,15 @@ export interface ChatTurn {
 
 /** One line of the streamed answer (newline-delimited JSON). */
 export type AskEvent =
-  | { type: "facts"; sheet: FactSheet; model: string }
+  | {
+      type: "facts";
+      sheet: FactSheet;
+      model: string;
+      /** True when a paid cloud model (not the Mac) writes this answer. */
+      cloud?: boolean;
+      /** Why the cloud model wasn't used, when it's switched on. */
+      notice?: string;
+    }
   /** The model is looking something up, e.g. "Getting NVDA's price history". */
   | { type: "step"; text: string }
   /** Facts a lookup added to the sheet (ids continue from the sheet's). */

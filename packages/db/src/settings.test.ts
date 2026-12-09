@@ -50,6 +50,7 @@ describe("app settings", () => {
       think: false,
       answerLength: "normal",
       briefing: true,
+      cloud: { provider: "off", monthlyCap: 5, hideAmounts: true },
     });
     expect(s.news).toEqual(DEFAULT_SETTINGS.news);
   });

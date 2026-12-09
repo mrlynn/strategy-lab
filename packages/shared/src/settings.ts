@@ -124,7 +124,49 @@ export interface AiSettings {
   answerLength: AnswerLength;
   /** Write a short morning briefing on the Today page (once per trading day). */
   briefing: boolean;
+  /** Optional paid cloud model for Ask AI and the briefing. Off unless turned on. */
+  cloud: CloudSettings;
 }
+
+export type CloudProvider = "off" | "haiku" | "sonnet";
+
+export interface CloudSettings {
+  provider: CloudProvider;
+  /** Most it may spend in a calendar month, in US dollars; then it goes back to the Mac. */
+  monthlyCap: number;
+  /** Replace dollar amounts and share counts of what you own with "(hidden)" before sending. */
+  hideAmounts: boolean;
+}
+
+/** The paid models Ask AI can use, with list prices per million tokens. */
+export const CLOUD_MODELS: Record<
+  Exclude<CloudProvider, "off">,
+  {
+    id: string;
+    label: string;
+    inputPerM: number;
+    outputPerM: number;
+    perQuestion: string;
+    hint: string;
+  }
+> = {
+  haiku: {
+    id: "claude-haiku-5-5",
+    label: "Claude Haiku 5.5",
+    inputPerM: 0.1,
+    outputPerM: 0.5,
+    perQuestion: "less than 1¢ a question",
+    hint: "Fast and cheap; a clear step up from most models that fit on a Mac",
+  },
+  sonnet: {
+    id: "claude-sonnet-5-5",
+    label: "Claude Sonnet 5.5",
+    inputPerM: 2,
+    outputPerM: 10,
+    perQuestion: "about 5¢ a question",
+    hint: "Best answers; costs about 20 times as much as Haiku",
+  },
+};
 
 export interface DataSettings {
   /** Download new prices after each market close. */
@@ -184,7 +226,13 @@ export const DEFAULT_SETTINGS: AppSettings = {
       politicians: true,
     },
   },
-  ai: { model: null, think: false, answerLength: "normal", briefing: true },
+  ai: {
+    model: null,
+    think: false,
+    answerLength: "normal",
+    briefing: true,
+    cloud: { provider: "off", monthlyCap: 5, hideAmounts: true },
+  },
   data: { nightly: true, refreshAt: 16 * 60 + 30, startYear: null },
   testing: {
     benchmark: "SPY",
@@ -225,6 +273,15 @@ export const FIRST_DATA_YEAR = 2016;
 const bool = (v: unknown, d: boolean) => (typeof v === "boolean" ? v : d);
 const obj = (v: unknown): Record<string, unknown> =>
   v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+function cleanCloud(v: unknown, d: CloudSettings): CloudSettings {
+  const r = v && typeof v === "object" ? (v as Record<string, unknown>) : {};
+  return {
+    provider: oneOf(r.provider, ["off", "haiku", "sonnet"] as CloudProvider[], d.provider),
+    monthlyCap: Math.round(num(r.monthlyCap, d.monthlyCap, 0, 100) * 100) / 100,
+    hideAmounts: bool(r.hideAmounts, d.hideAmounts),
+  };
+}
+
 const num = (v: unknown, d: number, min: number, max: number) => {
   const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v;
   return typeof n === "number" && Number.isFinite(n) && n >= min && n <= max ? n : d;
@@ -285,6 +342,7 @@ function cleanSection<K extends SettingsSection>(
           d.ai.answerLength,
         ),
         briefing: bool(r.briefing, d.ai.briefing),
+        cloud: cleanCloud(r.cloud, d.ai.cloud),
       };
       return v as AppSettings[K];
     }

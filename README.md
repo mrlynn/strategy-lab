@@ -178,8 +178,11 @@ reports what rules would have done; it doesn't recommend trades.
 
 `/assistant`, plus an "Ask AI" panel on every stock page and backtest result. It runs on a free local model through [Ollama](https://ollama.com), so nothing leaves your Mac and there's no bill.
 
-1. Install and open Ollama, then `ollama pull qwen4` (or a smaller model such as `qwen3:8b`).
-2. Optional in `.env.local`: `AI_MODEL` (defaults to the best installed model, Qwen 4 first), `OLLAMA_HOST` (default `http://localhost:11434`), `AI_THINK=true` for slower, more careful answers.
+1. Install and open Ollama, then pull a model that fits your Mac's memory: `qwen4` with 48 GB or more, `gemma4:26b` with 24 to 47 GB, `gemma4:12b` with 16 GB, `gemma4:e4b` with 8 GB. Settings > Ask AI suggests one and warns when the chosen model is too big.
+2. Optional in `.env.local`: `AI_MODEL` (defaults to the best installed model, Qwen 4 first), `OLLAMA_HOST` (default `http://localhost:11434`), `AI_THINK=true` for slower, more careful answers, `AI_CONTEXT` to change how much it reads at once (default 32K tokens, 16K under 24 GB).
+3. Optional and paid: Settings > Ask AI > Cloud model can switch Ask AI and the morning briefing to Claude Haiku 5.5 (less than 1¢ a question) or Claude Sonnet 5.5 (about 5¢). It's off by default, needs `ANTHROPIC_API_KEY` in `.env.local`, stops at a monthly limit (default $5, spend kept in `ai_usage`) and goes back to the Mac after that. Answers show a "Used the cloud" badge. Account-number-like digits are never sent, and "Hide my dollar amounts" (on by default) replaces the value and share counts of what you own with "(hidden)". Hunch tests and the news reading always stay local.
+
+**Test bench:** `npm run ai:bench` asks 30 fixed questions on your own data and scores the model on picking the right lookups, valid citations, no made-up numbers, no advice, and seconds per answer. Use `-- --model gemma4:12b` to try another local model or `-- --cloud haiku` for the paid one (it prints the cost). Reports go to `out/ai-bench/`.
 
 How it stays honest:
 

@@ -31,6 +31,7 @@ import { LinkButton } from "@/components/links";
 import { AnswerChart } from "./AnswerChart";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { AnswerText } from "./AnswerText";
+import CloudOutlined from "@mui/icons-material/CloudOutlined";
 import { AssistantSetup, useAiStatus } from "./AssistantSetup";
 
 interface Turn {
@@ -44,6 +45,10 @@ interface Turn {
   /** Next steps the app offers under the answer. */
   next: NextStep[];
   model?: string;
+  /** A paid cloud model wrote it. */
+  cloud?: boolean;
+  /** Why the cloud model wasn't used this time. */
+  notice?: string;
   error?: string;
   done: boolean;
 }
@@ -179,6 +184,15 @@ function TurnView({ turn, charts }: { turn: Turn; charts: ReadonlyMap<string, Ch
         </Paper>
       </Box>
       <Box>
+        {(turn.cloud || turn.model?.endsWith("(cloud)")) && (
+          <Chip
+            size="small"
+            variant="outlined"
+            icon={<CloudOutlined />}
+            label={`Used the cloud: ${turn.model?.replace(/ \(cloud\)$/, "") ?? "Claude"}`}
+            sx={{ mb: 0.5 }}
+          />
+        )}
         <Steps turn={turn} />
         {turn.answer ? (
           <AnswerText text={turn.answer} facts={facts} charts={charts} />
@@ -214,7 +228,16 @@ function TurnView({ turn, charts }: { turn: Turn; charts: ReadonlyMap<string, Ch
             {sourcesOf(turn).length > 0 && <>Sources: {sourcesOf(turn).join(" · ")}. </>}
             For learning, not advice. It explains the app&apos;s numbers about the past; it
             can&apos;t know what prices will do.
-            {turn.model ? ` Answered by ${turn.model} on your Mac.` : ""}
+            {turn.model
+              ? turn.cloud || turn.model.endsWith("(cloud)")
+                ? ` Answered by ${turn.model.replace(/ \(cloud\)$/, "")} in the cloud.`
+                : ` Answered by ${turn.model} on your Mac.`
+              : ""}
+          </Typography>
+        )}
+        {turn.done && turn.notice && (
+          <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
+            {turn.notice}
           </Typography>
         )}
         <DataUsed turn={turn} />
@@ -329,7 +352,13 @@ export function AssistantChat({
       const handle = (line: string) => {
         if (!line.trim()) return;
         const e = JSON.parse(line) as AskEvent;
-        if (e.type === "facts") update(index, { sheet: e.sheet, model: e.model });
+        if (e.type === "facts")
+          update(index, {
+            sheet: e.sheet,
+            model: e.model,
+            ...(e.cloud ? { cloud: true } : {}),
+            ...(e.notice ? { notice: e.notice } : {}),
+          });
         else if (e.type === "conversation") {
           if (e.id !== conversationId) {
             setConversationId(e.id);
@@ -376,7 +405,8 @@ export function AssistantChat({
         Checking for the local model…
       </Typography>
     );
-  if (!status.available) return <AssistantSetup status={status} onRetry={reload} />;
+  if (!status.available && !status.cloud)
+    return <AssistantSetup status={status} onRetry={reload} />;
 
   return (
     <Stack spacing={2}>
@@ -437,9 +467,18 @@ export function AssistantChat({
         )}
       </Stack>
       <Typography variant="caption" color="text.secondary">
-        Using {status.model} on your Mac. It looks things up in this app&apos;s own data (prices,
-        what you own, backtests, Congress trades, stored news), never the internet, and cites every
-        number.
+        {status.cloud ? (
+          <>
+            Using {status.cloud.label} in the cloud (paid: $
+            {status.cloud.spent.toFixed(status.cloud.spent > 0 && status.cloud.spent < 0.1 ? 3 : 2)}{" "}
+            of ${status.cloud.monthlyCap.toFixed(2)} used this month; change it in Settings &gt; Ask
+            AI).
+          </>
+        ) : (
+          <>Using {status.model} on your Mac.</>
+        )}{" "}
+        It looks things up in this app&apos;s own data (prices, what you own, backtests, Congress
+        trades, stored news), never the internet, and cites every number.
       </Typography>
     </Stack>
   );

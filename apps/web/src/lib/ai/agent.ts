@@ -1,6 +1,13 @@
 import "server-only";
 import type { AskEvent } from "@strategy-lab/shared";
-import { chatJson, chatRound, NoToolSupportError, type ChatMessage, type ToolCall } from "./ollama";
+import {
+  chatJson,
+  chatRound,
+  NoToolSupportError,
+  type ChatMessage,
+  type RoundFn,
+  type ToolCall,
+} from "./ollama";
 import type { Sheet } from "./sheet";
 import { planSchema, runTool, stepText, toolDefinitions } from "./tools";
 
@@ -19,6 +26,8 @@ export interface AnswerOptions {
   sheet: Sheet;
   signal?: AbortSignal;
   send: (e: AskEvent) => void;
+  /** Where replies come from: the local model unless a cloud model is switched on. */
+  round?: RoundFn;
 }
 
 /**
@@ -35,12 +44,14 @@ export async function answerWithLookups(o: AnswerOptions): Promise<void> {
   ];
   const tools = toolDefinitions();
   let used = 0;
-  for (let round = 0; round < MAX_ROUNDS; round++) {
-    const allowTools = used < MAX_LOOKUPS && round < MAX_ROUNDS - 1;
+  for (let i = 0; i < MAX_ROUNDS; i++) {
+    const allowTools = used < MAX_LOOKUPS && i < MAX_ROUNDS - 1;
     let text = "";
     let calls: ToolCall[] = [];
+    let raw: unknown;
+    const round = o.round ?? chatRound;
     try {
-      for await (const ev of chatRound({
+      for await (const ev of round({
         model: o.model,
         messages,
         ...(allowTools ? { tools } : {}),
@@ -51,28 +62,37 @@ export async function answerWithLookups(o: AnswerOptions): Promise<void> {
         if ("text" in ev) {
           text += ev.text;
           o.send({ type: "text", text: ev.text });
-        } else calls = ev.calls;
+        } else {
+          calls = ev.calls;
+          raw = ev.raw;
+        }
       }
     } catch (e) {
-      if (e instanceof NoToolSupportError && round === 0 && !text) return answerWithPlan(o);
+      if (e instanceof NoToolSupportError && !o.round && i === 0 && !text) return answerWithPlan(o);
       throw e;
     }
     if (!calls.length) return;
     // It wrote something, then decided to look more up: that text was a preamble.
     if (text) o.send({ type: "retract" });
-    messages.push({ role: "assistant", content: text, tool_calls: calls });
+    messages.push({
+      role: "assistant",
+      content: text,
+      tool_calls: calls,
+      ...(raw !== undefined ? { raw } : {}),
+    });
     for (const call of calls) {
       const name = call.function.name;
       if (used >= MAX_LOOKUPS) {
         messages.push({
           role: "tool",
           tool_name: name,
+          ...(call.id ? { tool_call_id: call.id } : {}),
           content: "Lookup limit reached for this question. Answer now with the facts you have.",
         });
         continue;
       }
       used++;
-      await lookUp(o, name, call.function.arguments, messages);
+      await lookUp(o, name, call.function.arguments, messages, call.id);
     }
     if (used >= MAX_LOOKUPS)
       messages.push({
@@ -87,6 +107,7 @@ async function lookUp(
   name: string,
   args: unknown,
   messages: ChatMessage[],
+  callId?: string,
 ): Promise<void> {
   o.send({ type: "step", text: stepText(name, args) });
   const from = o.sheet.facts.length;
@@ -103,7 +124,12 @@ async function lookUp(
       ...(datasets.length ? { datasets } : {}),
       ...(steps.length ? { steps } : {}),
     });
-  messages.push({ role: "tool", tool_name: name, content: out.content });
+  messages.push({
+    role: "tool",
+    tool_name: name,
+    ...(callId ? { tool_call_id: callId } : {}),
+    content: out.content,
+  });
 }
 
 const PLAN_PROMPT = `You plan which lookups to make before answering a question in Strategy Lab, a personal stock research app. Pick up to 4 lookups whose results would let you answer with real numbers. Pick none if the fact sheet already covers the question or it needs no data. Use exact tickers (find_ticker turns a company name into one).

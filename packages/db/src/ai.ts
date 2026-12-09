@@ -159,3 +159,55 @@ export async function saveBriefing(db: Db, b: Omit<Briefing, "createdAt">, now =
   if (old.length)
     await aiBriefingsCollection(db).deleteMany({ _id: { $in: old.map((o) => o._id) } });
 }
+
+/** What the optional cloud model cost in one calendar month (local time). */
+export interface AiUsageMonth {
+  month: string; // "2026-12"
+  costUsd: number;
+  questions: number;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+interface AiUsageDoc extends Omit<AiUsageMonth, "month"> {
+  _id: string;
+  updatedAt: Date;
+}
+
+export const aiUsageCollection = (db: Db) => db.collection<AiUsageDoc>(COLLECTIONS.aiUsage);
+
+export function usageMonth(d = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+export async function getAiUsage(db: Db, month = usageMonth()): Promise<AiUsageMonth> {
+  const d = await aiUsageCollection(db).findOne({ _id: month });
+  return {
+    month,
+    costUsd: d?.costUsd ?? 0,
+    questions: d?.questions ?? 0,
+    inputTokens: d?.inputTokens ?? 0,
+    outputTokens: d?.outputTokens ?? 0,
+  };
+}
+
+/** Adds one question's cost to its month. */
+export async function addAiUsage(
+  db: Db,
+  add: { costUsd: number; inputTokens: number; outputTokens: number },
+  month = usageMonth(),
+): Promise<void> {
+  await aiUsageCollection(db).updateOne(
+    { _id: month },
+    {
+      $inc: {
+        costUsd: add.costUsd,
+        questions: 1,
+        inputTokens: add.inputTokens,
+        outputTokens: add.outputTokens,
+      },
+      $set: { updatedAt: new Date() },
+    },
+    { upsert: true },
+  );
+}

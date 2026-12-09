@@ -12,6 +12,7 @@ import { answerWithLookups } from "@/lib/ai/agent";
 import { factsFor, factsText } from "@/lib/ai/facts";
 import { aiStatus, describeAiError } from "@/lib/ai/ollama";
 import { askSystemPrompt } from "@/lib/ai/prompts";
+import { answerSource, type AnswerSource } from "@/lib/ai/provider";
 import { Sheet } from "@/lib/ai/sheet";
 import { getDb } from "@/lib/db";
 
@@ -90,14 +91,17 @@ export async function POST(req: Request) {
         }
         controller.enqueue(encoder.encode(`${JSON.stringify(e)}\n`));
       };
+      let source: AnswerSource | null = null;
       try {
+        const db = getDb();
         const sheet = new Sheet(priorFacts ?? [], chartCount);
         const [status, base] = await Promise.all([
           aiStatus(),
           priorFacts?.length ? null : factsFor(context, sheet),
         ]);
-        if (!status.available || !status.model) {
-          send({ type: "error", message: status.problem ?? "The local model isn't available." });
+        source = await answerSource(db, status, () => sheet.facts);
+        if (source.problem) {
+          send({ type: "error", message: source.problem });
           return;
         }
         const view = {
@@ -105,7 +109,13 @@ export async function POST(req: Request) {
           asOf: base?.asOf ?? null,
           facts: sheet.facts,
         };
-        send({ type: "facts", sheet: { ...view, facts: [...view.facts] }, model: status.model });
+        send({
+          type: "facts",
+          sheet: { ...view, facts: [...view.facts] },
+          model: source.label,
+          ...(source.cloud ? { cloud: true } : {}),
+          ...(source.notice ? { notice: source.notice } : {}),
+        });
         if (!sheet.facts.length && context.kind === "stock") {
           send({
             type: "error",
@@ -113,7 +123,6 @@ export async function POST(req: Request) {
           });
           return;
         }
-        const db = getDb();
         if (!conversationId || !(await getConversation(db, conversationId)))
           conversationId = await createConversation(db, {
             title: question.length > 80 ? `${question.slice(0, 77)}…` : question,
@@ -124,7 +133,7 @@ export async function POST(req: Request) {
         send({ type: "conversation", id: conversationId });
         const length = ANSWER_LENGTHS[status.settings.answerLength];
         await answerWithLookups({
-          model: status.model,
+          model: status.model ?? "",
           think: status.settings.think,
           // Thinking uses up tokens before the answer starts.
           maxTokens: length.maxTokens * (status.settings.think ? 3 : 1),
@@ -134,6 +143,7 @@ export async function POST(req: Request) {
           sheet,
           signal: req.signal,
           send,
+          ...(source.round ? { round: source.round } : {}),
         });
         if (seen.answer.trim())
           await appendTurn(
@@ -146,7 +156,7 @@ export async function POST(req: Request) {
               datasets: seen.datasets,
               next: seen.next,
               lastFact: sheet.facts.at(-1)?.id ?? null,
-              model: status.model,
+              model: source.label,
               at: new Date().toISOString(),
             },
             sheet.facts,
@@ -156,6 +166,7 @@ export async function POST(req: Request) {
       } catch (e) {
         if (!req.signal.aborted) send({ type: "error", message: describeAiError(e) });
       } finally {
+        await source?.finish().catch(() => {});
         controller.close();
       }
     },

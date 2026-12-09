@@ -3,7 +3,9 @@ import { MongoClient, type Db } from "mongodb";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SavedTurn } from "@strategy-lab/shared";
 import {
+  addAiUsage,
   appendTurn,
+  getAiUsage,
   createConversation,
   deleteConversation,
   getBriefing,
@@ -118,5 +120,16 @@ describe("briefings", () => {
     expect((await latestBriefing(db))?.answer).toBe("Day 16");
     expect(await getBriefing(db, "2026-11-01")).toBeNull();
     expect((await getBriefing(db, "2026-11-03"))?.answer).toBe("Day 3");
+  });
+
+  it("adds up cloud spend per month", async () => {
+    expect((await getAiUsage(db, "2026-11")).costUsd).toBe(0);
+    await addAiUsage(db, { costUsd: 0.004, inputTokens: 20000, outputTokens: 900 }, "2026-11");
+    await addAiUsage(db, { costUsd: 0.006, inputTokens: 30000, outputTokens: 1100 }, "2026-11");
+    const u = await getAiUsage(db, "2026-11");
+    expect(u.costUsd).toBeCloseTo(0.01);
+    expect(u.questions).toBe(2);
+    expect(u.outputTokens).toBe(2000);
+    expect((await getAiUsage(db, "2026-10")).questions).toBe(0);
   });
 });
