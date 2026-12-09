@@ -13,7 +13,7 @@ import {
   type StrategyVersionDoc,
 } from "@strategy-lab/db";
 import { runBacktest, type BacktestInput } from "@strategy-lab/engine";
-import type { BacktestPayload, BacktestResult } from "@strategy-lab/shared";
+import { MARKET_HUB_FUNDS, type BacktestPayload, type BacktestResult } from "@strategy-lab/shared";
 import { AlpacaClient } from "./data/alpaca";
 import { ingestBars, type IngestReport } from "./data/ingest";
 import { NO_ALPACA_KEYS, type WorkerEnv } from "./env";
@@ -98,10 +98,14 @@ export async function runStoredBacktest(
 
 /** Works out the date range to download, then ingests it. */
 async function tickerSymbolsWithPrices(db: Db): Promise<string[]> {
-  const saved = await savedTickerSymbols(db);
-  if (!saved.length) return [];
-  const last = await lastBarDates(db, saved);
-  return saved.filter((s) => last[s] != null);
+  return withPrices(db, await savedTickerSymbols(db));
+}
+
+/** The symbols that already have some stored bars. */
+async function withPrices(db: Db, symbols: readonly string[]): Promise<string[]> {
+  if (!symbols.length) return [];
+  const last = await lastBarDates(db, symbols);
+  return symbols.filter((s) => last[s] != null);
 }
 
 export async function refreshUniverse(
@@ -123,9 +127,11 @@ export async function refreshUniverse(
   // Ticker-strip symbols too, once their first download (look-up-stock) has happened,
   // so one brand-new ticker doesn't send the whole refresh back to 2016.
   const ticker = opts.symbols?.length ? [] : await tickerSymbolsWithPrices(db);
+  // The market hub's funds, once refresh-market has done their first download.
+  const hub = opts.symbols?.length ? [] : await withPrices(db, MARKET_HUB_FUNDS);
   const symbols = opts.symbols?.length
     ? opts.symbols
-    : [...new Set([...env.universe, ...mine, ...watched, ...ticker])];
+    : [...new Set([...env.universe, ...mine, ...watched, ...ticker, ...hub])];
   let from = opts.from;
   if (!from) {
     const last = await lastBarDates(db, symbols);

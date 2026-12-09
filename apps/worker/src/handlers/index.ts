@@ -3,6 +3,7 @@ import { addStocksHandler } from "./add-stocks";
 import { backtest } from "./backtest";
 import { dailyUpdateHandler } from "./daily-update";
 import { echo } from "./echo";
+import { refreshMarketHandler } from "./market";
 import { refreshNewsHandler } from "./news";
 import { refreshPoliticiansHandler } from "./politicians";
 import { refreshBars } from "./refresh-bars";
@@ -20,6 +21,7 @@ export const handlers: { [T in JobType]: JobHandler<T> } = {
   "look-up-stock": lookUpStockHandler,
   "refresh-politicians": refreshPoliticiansHandler,
   "refresh-news": refreshNewsHandler,
+  "refresh-market": refreshMarketHandler,
 };
 
 export type { JobContext, JobHandler } from "./types";

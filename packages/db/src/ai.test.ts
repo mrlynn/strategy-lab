@@ -122,6 +122,29 @@ describe("briefings", () => {
     expect((await getBriefing(db, "2026-11-03"))?.answer).toBe("Day 3");
   });
 
+  it("keeps the market hub's story apart from Today's briefing", async () => {
+    const b = { steps: [], facts: [], datasets: [], next: [], model: "qwen4" };
+    await saveBriefing(
+      db,
+      { ...b, asOf: "2026-11-16", answer: "Market day 16" },
+      new Date(),
+      "market",
+    );
+    expect((await getBriefing(db, "2026-11-16"))?.answer).toBe("Day 16");
+    expect((await getBriefing(db, "2026-11-16", "market"))?.answer).toBe("Market day 16");
+    expect((await latestBriefing(db))?.answer).toBe("Day 16");
+    expect((await latestBriefing(db, "market"))?.asOf).toBe("2026-11-16");
+    // Saving market stories doesn't prune Today's.
+    for (let d = 1; d <= 15; d++)
+      await saveBriefing(
+        db,
+        { ...b, asOf: `2026-10-${String(d).padStart(2, "0")}`, answer: "m" },
+        new Date(),
+        "market",
+      );
+    expect((await getBriefing(db, "2026-11-03"))?.answer).toBe("Day 3");
+  });
+
   it("adds up cloud spend per month", async () => {
     expect((await getAiUsage(db, "2026-11")).costUsd).toBe(0);
     await addAiUsage(db, { costUsd: 0.004, inputTokens: 20000, outputTokens: 900 }, "2026-11");

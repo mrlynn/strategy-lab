@@ -131,28 +131,54 @@ export async function deleteConversation(db: Db, id: string): Promise<void> {
   if (_id) await aiConversationsCollection(db).deleteOne({ _id });
 }
 
-export async function getBriefing(db: Db, asOf: string): Promise<Briefing | null> {
-  const d = await aiBriefingsCollection(db).findOne({ _id: asOf });
+/**
+ * "today" is the Today page's personal briefing; "market" is the market hub's
+ * "Today's story". One of each per trading day.
+ */
+export type BriefingKind = "today" | "market";
+
+const briefingId = (asOf: string, kind: BriefingKind) =>
+  kind === "market" ? `market:${asOf}` : asOf;
+const KIND_IDS: Record<BriefingKind, RegExp> = { today: /^\d/, market: /^market:/ };
+
+export async function getBriefing(
+  db: Db,
+  asOf: string,
+  kind: BriefingKind = "today",
+): Promise<Briefing | null> {
+  const d = await aiBriefingsCollection(db).findOne({ _id: briefingId(asOf, kind) });
   if (!d) return null;
   const { _id, createdAt, ...rest } = d;
   void _id;
   return { ...rest, createdAt: createdAt.toISOString() };
 }
 
-export async function latestBriefing(db: Db): Promise<Briefing | null> {
-  const d = await aiBriefingsCollection(db).find().sort({ _id: -1 }).limit(1).next();
-  return d ? getBriefing(db, d._id) : null;
+export async function latestBriefing(
+  db: Db,
+  kind: BriefingKind = "today",
+): Promise<Briefing | null> {
+  const d = await aiBriefingsCollection(db)
+    .find({ _id: KIND_IDS[kind] })
+    .sort({ _id: -1 })
+    .limit(1)
+    .next();
+  return d ? getBriefing(db, d.asOf, kind) : null;
 }
 
-export async function saveBriefing(db: Db, b: Omit<Briefing, "createdAt">, now = new Date()) {
+export async function saveBriefing(
+  db: Db,
+  b: Omit<Briefing, "createdAt">,
+  now = new Date(),
+  kind: BriefingKind = "today",
+) {
   await aiBriefingsCollection(db).replaceOne(
-    { _id: b.asOf },
+    { _id: briefingId(b.asOf, kind) },
     { ...b, createdAt: now },
     { upsert: true },
   );
-  // Keep a couple of weeks.
+  // Keep a couple of weeks of each kind.
   const old = await aiBriefingsCollection(db)
-    .find({}, { projection: { _id: 1 } })
+    .find({ _id: KIND_IDS[kind] }, { projection: { _id: 1 } })
     .sort({ _id: -1 })
     .skip(14)
     .toArray();

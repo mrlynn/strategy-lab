@@ -4,8 +4,8 @@ import { getDb } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-/** Home: the guided Start here page until it's finished, then the daily Today page. */
+/** Home: the guided Start here page until it's finished, then the market hub. */
 export default async function HomePage() {
   const { progress } = await loadOnboarding(getDb());
-  redirect(progress.finished ? "/today" : "/start");
+  redirect(progress.finished ? "/market" : "/start");
 }

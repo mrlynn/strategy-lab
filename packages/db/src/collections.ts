@@ -53,6 +53,8 @@ export const COLLECTIONS = {
   aiConversations: "ai_conversations",
   aiBriefings: "ai_briefings",
   aiUsage: "ai_usage",
+  marketSeries: "market_series",
+  marketCalendar: "market_calendar",
 } as const;
 
 /** A daily bar. Prices are raw (unadjusted); adjustments are applied on read. */
