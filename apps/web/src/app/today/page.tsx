@@ -27,7 +27,9 @@ import { PageExplainer } from "@/components/PageExplainer";
 import { Term } from "@/components/Term";
 import { FollowPicker } from "@/components/today/FollowPicker";
 import { SignalChip, TRUST_LOOK } from "@/components/today/SignalChip";
+import { BriefingCard } from "@/components/assistant/BriefingCard";
 import { getDb } from "@/lib/db";
+import { loadSettings } from "@/lib/settings";
 import { day, money, pct, signedPct } from "@/lib/format";
 import { unfollowRule, updateNow } from "./actions";
 import { dismissAlerts } from "@/app/stocks/watch-actions";
@@ -39,7 +41,7 @@ const ORDER = { sell: 0, buy: 1, hold: 2, wait: 3 } as const;
 
 export default async function TodayPage() {
   const db = getDb();
-  const [readings, strategies, pots, busy, fired, pf] = await Promise.all([
+  const [readings, strategies, pots, busy, fired, pf, settings] = await Promise.all([
     latestDailySignals(db),
     listStrategies(db),
     listPots(db),
@@ -49,6 +51,7 @@ export default async function TodayPage() {
     }),
     unseenTriggeredAlerts(db),
     loadPortfolio(),
+    loadSettings(),
   ]);
   const followedIds = new Set(readings.map((r) => r.follow.strategyId.toHexString()));
   const pickable = strategies
@@ -125,6 +128,8 @@ export default async function TodayPage() {
           each evening the lab checks the rules you follow against the newest prices and writes down
           what each one would do tomorrow. Glance at it; you don&apos;t have to act on any of it.
         </PageExplainer>
+
+        {settings.ai.briefing && <BriefingCard />}
 
         {pf.rows.length > 0 ? (
           <Card>

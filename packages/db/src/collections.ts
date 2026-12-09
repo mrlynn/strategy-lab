@@ -49,6 +49,8 @@ export const COLLECTIONS = {
   newsRollups: "news_rollups",
   newsSymbols: "news_symbols",
   secCompanies: "sec_companies",
+  aiConversations: "ai_conversations",
+  aiBriefings: "ai_briefings",
 } as const;
 
 /** A daily bar. Prices are raw (unadjusted); adjustments are applied on read. */

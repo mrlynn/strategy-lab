@@ -76,6 +76,8 @@ const INDEXES: Record<string, IndexDef[]> = {
   [COLLECTIONS.newsRollups]: [],
   [COLLECTIONS.newsSymbols]: [],
   [COLLECTIONS.secCompanies]: [{ key: { cik: 1 } }],
+  [COLLECTIONS.aiConversations]: [{ key: { updatedAt: -1 } }],
+  [COLLECTIONS.aiBriefings]: [],
 };
 
 export interface SetupReport {

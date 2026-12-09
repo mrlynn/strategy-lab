@@ -48,6 +48,7 @@ describe("cleanSettings", () => {
       model: "qwen4:latest",
       think: false,
       answerLength: "short",
+      briefing: true,
     });
     expect(cleanSettingsSection("ai", { model: "rm -rf /" }).model).toBeNull();
   });

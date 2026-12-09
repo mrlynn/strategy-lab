@@ -45,7 +45,12 @@ describe("app settings", () => {
     await saveSettingsSection(db, "testing", { ...DEFAULT_SETTINGS.testing, benchmark: "qqq" });
     const s = await saveSettingsSection(db, "ai", { model: "qwen4:latest", think: "yes" });
     expect(s.testing.benchmark).toBe("QQQ");
-    expect(s.ai).toEqual({ model: "qwen4:latest", think: false, answerLength: "normal" });
+    expect(s.ai).toEqual({
+      model: "qwen4:latest",
+      think: false,
+      answerLength: "normal",
+      briefing: true,
+    });
     expect(s.news).toEqual(DEFAULT_SETTINGS.news);
   });
 

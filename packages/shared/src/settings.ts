@@ -122,6 +122,8 @@ export interface AiSettings {
   /** Let a thinking model reason before answering (better, slower). */
   think: boolean;
   answerLength: AnswerLength;
+  /** Write a short morning briefing on the Today page (once per trading day). */
+  briefing: boolean;
 }
 
 export interface DataSettings {
@@ -182,7 +184,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
       politicians: true,
     },
   },
-  ai: { model: null, think: false, answerLength: "normal" },
+  ai: { model: null, think: false, answerLength: "normal", briefing: true },
   data: { nightly: true, refreshAt: 16 * 60 + 30, startYear: null },
   testing: {
     benchmark: "SPY",
@@ -282,6 +284,7 @@ function cleanSection<K extends SettingsSection>(
           Object.keys(ANSWER_LENGTHS) as AnswerLength[],
           d.ai.answerLength,
         ),
+        briefing: bool(r.briefing, d.ai.briefing),
       };
       return v as AppSettings[K];
     }

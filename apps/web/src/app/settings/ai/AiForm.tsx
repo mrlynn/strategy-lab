@@ -101,6 +101,18 @@ export function AiForm({
           }
         />
         <SettingRow
+          htmlFor="ai-briefing"
+          label="Morning briefing on Today"
+          description="Once per trading day, Ask AI writes a short briefing on Today: big moves in what you own, rule signals, Congress trades in your stocks and the news leaning. It's written the first time you open Today after new prices arrive."
+          control={
+            <Switch
+              id="ai-briefing"
+              checked={value.briefing}
+              onChange={(e) => update({ briefing: e.target.checked })}
+            />
+          }
+        />
+        <SettingRow
           label="Answer length"
           description={`How much Ask AI writes: ${ANSWER_LENGTHS[value.answerLength].hint.toLowerCase()} (about ${ANSWER_LENGTHS[value.answerLength].words} words). You can always ask it for more.`}
           control={
