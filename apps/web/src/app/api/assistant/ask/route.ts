@@ -1,4 +1,10 @@
-import { ANSWER_LENGTHS, type AskEvent } from "@strategy-lab/shared";
+import { appendTurn, createConversation, getConversation } from "@strategy-lab/db";
+import {
+  ANSWER_LENGTHS,
+  type AskEvent,
+  type ChartDataset,
+  type NextStep,
+} from "@strategy-lab/shared";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/auth";
@@ -6,7 +12,9 @@ import { answerWithLookups } from "@/lib/ai/agent";
 import { factsFor, factsText } from "@/lib/ai/facts";
 import { aiStatus, describeAiError } from "@/lib/ai/ollama";
 import { askSystemPrompt } from "@/lib/ai/prompts";
+import { answerSource, type AnswerSource } from "@/lib/ai/provider";
 import { Sheet } from "@/lib/ai/sheet";
+import { getDb } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +48,11 @@ const bodySchema = z.object({
     .optional(),
   /** Charts made earlier in the conversation, so new chart ids keep counting. */
   chartCount: z.number().int().min(0).max(10_000).default(0),
+  /** The saved conversation to add this turn to; a new one is made when missing. */
+  conversationId: z
+    .string()
+    .regex(/^[a-f0-9]{24}$/)
+    .optional(),
 });
 
 /**
@@ -55,20 +68,40 @@ export async function POST(req: Request) {
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Bad request" }, { status: 400 });
   const { context, question, history, priorFacts, chartCount } = parsed.data;
+  let conversationId = parsed.data.conversationId;
   if (context.kind === "stock") context.symbol = context.symbol.toUpperCase();
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
-      const send = (e: AskEvent) => controller.enqueue(encoder.encode(`${JSON.stringify(e)}\n`));
+      // What the person saw, kept to save the turn at the end.
+      const seen = {
+        answer: "",
+        steps: [] as string[],
+        datasets: [] as ChartDataset[],
+        next: [] as NextStep[],
+      };
+      const send = (e: AskEvent) => {
+        if (e.type === "text") seen.answer += e.text;
+        else if (e.type === "retract") seen.answer = "";
+        else if (e.type === "step") seen.steps.push(e.text);
+        else if (e.type === "facts-add") {
+          seen.datasets.push(...(e.datasets ?? []));
+          seen.next.push(...(e.steps ?? []));
+        }
+        controller.enqueue(encoder.encode(`${JSON.stringify(e)}\n`));
+      };
+      let source: AnswerSource | null = null;
       try {
+        const db = getDb();
         const sheet = new Sheet(priorFacts ?? [], chartCount);
         const [status, base] = await Promise.all([
           aiStatus(),
           priorFacts?.length ? null : factsFor(context, sheet),
         ]);
-        if (!status.available || !status.model) {
-          send({ type: "error", message: status.problem ?? "The local model isn't available." });
+        source = await answerSource(db, status, () => sheet.facts);
+        if (source.problem) {
+          send({ type: "error", message: source.problem });
           return;
         }
         const view = {
@@ -76,7 +109,13 @@ export async function POST(req: Request) {
           asOf: base?.asOf ?? null,
           facts: sheet.facts,
         };
-        send({ type: "facts", sheet: { ...view, facts: [...view.facts] }, model: status.model });
+        send({
+          type: "facts",
+          sheet: { ...view, facts: [...view.facts] },
+          model: source.label,
+          ...(source.cloud ? { cloud: true } : {}),
+          ...(source.notice ? { notice: source.notice } : {}),
+        });
         if (!sheet.facts.length && context.kind === "stock") {
           send({
             type: "error",
@@ -84,9 +123,17 @@ export async function POST(req: Request) {
           });
           return;
         }
+        if (!conversationId || !(await getConversation(db, conversationId)))
+          conversationId = await createConversation(db, {
+            title: question.length > 80 ? `${question.slice(0, 77)}…` : question,
+            context,
+            sheetTitle: view.title,
+            asOf: view.asOf,
+          });
+        send({ type: "conversation", id: conversationId });
         const length = ANSWER_LENGTHS[status.settings.answerLength];
         await answerWithLookups({
-          model: status.model,
+          model: status.model ?? "",
           think: status.settings.think,
           // Thinking uses up tokens before the answer starts.
           maxTokens: length.maxTokens * (status.settings.think ? 3 : 1),
@@ -96,11 +143,30 @@ export async function POST(req: Request) {
           sheet,
           signal: req.signal,
           send,
+          ...(source.round ? { round: source.round } : {}),
         });
+        if (seen.answer.trim())
+          await appendTurn(
+            db,
+            conversationId,
+            {
+              question,
+              answer: seen.answer,
+              steps: seen.steps,
+              datasets: seen.datasets,
+              next: seen.next,
+              lastFact: sheet.facts.at(-1)?.id ?? null,
+              model: source.label,
+              at: new Date().toISOString(),
+            },
+            sheet.facts,
+            view.asOf,
+          );
         send({ type: "done" });
       } catch (e) {
         if (!req.signal.aborted) send({ type: "error", message: describeAiError(e) });
       } finally {
+        await source?.finish().catch(() => {});
         controller.close();
       }
     },

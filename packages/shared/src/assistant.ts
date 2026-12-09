@@ -89,16 +89,77 @@ export interface ChatTurn {
 
 /** One line of the streamed answer (newline-delimited JSON). */
 export type AskEvent =
-  | { type: "facts"; sheet: FactSheet; model: string }
+  | {
+      type: "facts";
+      sheet: FactSheet;
+      model: string;
+      /** True when a paid cloud model (not the Mac) writes this answer. */
+      cloud?: boolean;
+      /** Why the cloud model wasn't used, when it's switched on. */
+      notice?: string;
+    }
   /** The model is looking something up, e.g. "Getting NVDA's price history". */
   | { type: "step"; text: string }
   /** Facts a lookup added to the sheet (ids continue from the sheet's). */
   | { type: "facts-add"; facts: Fact[]; datasets?: ChartDataset[]; steps?: NextStep[] }
+  /** The saved conversation this answer belongs to (sent first). */
+  | { type: "conversation"; id: string }
   /** Throw away the answer text so far: the model went on to look more things up. */
   | { type: "retract" }
   | { type: "text"; text: string }
   | { type: "done" }
   | { type: "error"; message: string };
+
+// ---------- Saved conversations ----------
+
+/** One question and its answer, as saved. */
+export interface SavedTurn {
+  question: string;
+  answer: string;
+  /** Lookups it made, as shown ("Reading NVDA's prices and setups"). */
+  steps: string[];
+  datasets: ChartDataset[];
+  next: NextStep[];
+  /** Highest fact id this turn could cite ("F42"): its sheet is the conversation's facts up to here. */
+  lastFact: string | null;
+  model: string;
+  at: string;
+}
+
+/** A conversation with the assistant, kept in the local database. */
+export interface Conversation {
+  id: string;
+  title: string;
+  context: AssistantContext;
+  /** Every fact any turn looked up, in id order. */
+  facts: Fact[];
+  sheetTitle: string;
+  asOf: string | null;
+  turns: SavedTurn[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ConversationSummary {
+  id: string;
+  title: string;
+  context: AssistantContext;
+  turns: number;
+  updatedAt: string;
+}
+
+/** The morning briefing on Today, made once per trading day. */
+export interface Briefing {
+  /** Last stored trading day it covers. */
+  asOf: string;
+  answer: string;
+  steps: string[];
+  facts: Fact[];
+  datasets: ChartDataset[];
+  next: NextStep[];
+  model: string;
+  createdAt: string;
+}
 
 // ---------- Hunch → rules ----------
 

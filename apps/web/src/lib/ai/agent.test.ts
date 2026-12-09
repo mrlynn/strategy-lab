@@ -28,7 +28,9 @@ const { answerWithLookups } = await import("./agent");
 /** A fake Ollama: each call to /api/chat gets the next scripted reply. */
 function fakeOllama(replies: (string | { status: number; body: string })[]) {
   const bodies: Record<string, unknown>[] = [];
-  const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+  const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
+    // The model's context limit lookup: this fake doesn't know it.
+    if (url.endsWith("/api/show")) return new Response("{}", { status: 404 });
     bodies.push(JSON.parse(String(init.body)) as Record<string, unknown>);
     const r = replies.shift();
     if (r == null) throw new Error("no more replies");

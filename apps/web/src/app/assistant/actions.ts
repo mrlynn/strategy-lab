@@ -1,6 +1,12 @@
 "use server";
 
-import { dataCoverage, enqueueJob, saveStrategyVersion } from "@strategy-lab/db";
+import {
+  dataCoverage,
+  deleteConversation,
+  enqueueJob,
+  renameConversation,
+  saveStrategyVersion,
+} from "@strategy-lab/db";
 import { compileIdea } from "@strategy-lab/engine";
 import { withTestingDefaults } from "@strategy-lab/shared";
 import { revalidatePath } from "next/cache";
@@ -59,4 +65,20 @@ export async function runIdea(input: unknown): Promise<IdeaRunOutcome> {
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
+}
+
+/** Renames a saved Ask AI conversation. */
+export async function renameChat(id: string, title: string): Promise<void> {
+  await requireSession();
+  if (!/^[a-f0-9]{24}$/.test(id)) return;
+  await renameConversation(getDb(), id, String(title).slice(0, 120));
+  revalidatePath("/assistant");
+}
+
+/** Deletes a saved Ask AI conversation for good. */
+export async function deleteChat(id: string): Promise<void> {
+  await requireSession();
+  if (!/^[a-f0-9]{24}$/.test(id)) return;
+  await deleteConversation(getDb(), id);
+  revalidatePath("/assistant");
 }

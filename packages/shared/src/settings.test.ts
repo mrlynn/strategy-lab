@@ -48,6 +48,8 @@ describe("cleanSettings", () => {
       model: "qwen4:latest",
       think: false,
       answerLength: "short",
+      briefing: true,
+      cloud: { provider: "off", monthlyCap: 5, hideAmounts: true },
     });
     expect(cleanSettingsSection("ai", { model: "rm -rf /" }).model).toBeNull();
   });

@@ -9,7 +9,10 @@ import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
+import type { Conversation, ConversationSummary } from "@strategy-lab/shared";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { ChatList } from "./ChatList";
 import { AssistantChat } from "./AssistantChat";
 import { HunchTester } from "./HunchTester";
 
@@ -28,18 +31,30 @@ const OVERVIEW_QUESTIONS = [
   "How spread out is my money? Is a lot of it in one stock?",
 ];
 
-const ANYTHING_QUESTIONS = [
-  "How's the market doing, and which sectors are leading?",
-  "How spread out is my money, and how bad could a crash get for me?",
-  "What have members of Congress been buying lately?",
-  "Test this: buy SPY after it drops 10% in a month, sell after a 15% gain",
-  "If I'd put $10,000 into NVDA at the start of 2020, what would it be worth now?",
-  "Which S&P 500 stocks are steady climbers right now?",
-];
-
 /** The /assistant page: ask anything, all my stocks, one stock, or testing a hunch. */
-export function AssistantWorkspace({ mySymbols }: { mySymbols: string[] }) {
+export function AssistantWorkspace({
+  mySymbols,
+  starters,
+  chats,
+  conversation,
+}: {
+  mySymbols: string[];
+  /** Starter questions, some built from your data. */
+  starters: string[];
+  chats: ConversationSummary[];
+  /** The saved chat opened with ?c=, if any. */
+  conversation: Conversation | null;
+}) {
+  const router = useRouter();
   const [tab, setTab] = useState(0);
+  // The chat being typed in right now. Its id arrives with the first answer; the
+  // page then reloads its list, and this keeps the open chat from restarting.
+  const [liveId, setLiveId] = useState<string | null>(null);
+  const [epoch, setEpoch] = useState(0);
+  const shownId = conversation?.id ?? null;
+  const live = !conversation || conversation.id === liveId;
+  const chatKey = live ? `live-${epoch}` : conversation.id;
+  const activeId = live ? liveId : shownId;
   const [ticker, setTicker] = useState(mySymbols[0] ?? "SPY");
   const [symbol, setSymbol] = useState(mySymbols[0] ?? "SPY");
   return (
@@ -52,17 +67,38 @@ export function AssistantWorkspace({ mySymbols }: { mySymbols: string[] }) {
       </Tabs>
       <CardContent>
         {tab === 0 && (
-          <Stack spacing={2}>
-            <Typography variant="body2" color="text.secondary">
-              Ask about any stock, the market, your own money, your backtests and pots, Congress
-              trades or the news. It looks up what it needs in the app, shows each step, and cites
-              every number.
-            </Typography>
-            <AssistantChat
-              context={{ kind: "general" }}
-              suggestions={ANYTHING_QUESTIONS}
-              placeholder="Ask anything about markets, your stocks or your ideas"
-            />
+          <Stack direction={{ xs: "column", md: "row" }} spacing={3}>
+            <Box sx={{ width: { md: 250 }, flexShrink: 0 }}>
+              <ChatList
+                chats={chats}
+                activeId={activeId}
+                onNew={() => {
+                  setLiveId(null);
+                  setEpoch((e) => e + 1);
+                  router.push("/assistant", { scroll: false });
+                }}
+                onOpen={(id) => router.push(`/assistant?c=${id}`, { scroll: false })}
+              />
+            </Box>
+            <Stack spacing={2} sx={{ flexGrow: 1, minWidth: 0 }}>
+              <Typography variant="body2" color="text.secondary">
+                Ask about any stock, the market, your own money, your backtests and pots, Congress
+                trades or the news. It looks up what it needs in the app, shows each step, draws
+                charts from your data and cites every number.
+              </Typography>
+              <AssistantChat
+                key={chatKey}
+                context={live ? { kind: "general" } : conversation.context}
+                conversation={live ? null : conversation}
+                suggestions={starters}
+                placeholder="Ask anything about markets, your stocks or your ideas"
+                onSaved={(id) => {
+                  setLiveId(id);
+                  window.history.replaceState(null, "", `/assistant?c=${id}`);
+                }}
+                onAnswered={() => router.refresh()}
+              />
+            </Stack>
           </Stack>
         )}
         {tab === 1 && (

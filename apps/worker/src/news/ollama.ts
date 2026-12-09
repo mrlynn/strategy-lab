@@ -10,8 +10,12 @@ const HOST = () => (process.env.OLLAMA_HOST || "http://localhost:11434").replace
 // Best first, when AI_MODEL isn't set (same order as Ask AI).
 const PREFERRED = [
   /^qwen4/,
-  /^qwen3\.5:35b/,
   /^qwen3\.8/,
+  /^gemma4:31b/,
+  /^gemma4:26b/,
+  /^qwen3\.5:35b/,
+  /^gemma4:12b/,
+  /^gemma4/,
   /^gemma3:27b/,
   /^qwen3\.5/,
   /^qwen3/,

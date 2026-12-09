@@ -22,6 +22,7 @@ import {
   type AskEvent,
   type AssistantContext,
   type ChartDataset,
+  type Conversation,
   type FactSheet,
   type NextStep,
 } from "@strategy-lab/shared";
@@ -30,6 +31,7 @@ import { LinkButton } from "@/components/links";
 import { AnswerChart } from "./AnswerChart";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { AnswerText } from "./AnswerText";
+import CloudOutlined from "@mui/icons-material/CloudOutlined";
 import { AssistantSetup, useAiStatus } from "./AssistantSetup";
 
 interface Turn {
@@ -43,12 +45,16 @@ interface Turn {
   /** Next steps the app offers under the answer. */
   next: NextStep[];
   model?: string;
+  /** A paid cloud model wrote it. */
+  cloud?: boolean;
+  /** Why the cloud model wasn't used this time. */
+  notice?: string;
   error?: string;
   done: boolean;
 }
 
 /** What the model looked up, ticked off as it goes. */
-function Steps({ turn }: { turn: Turn }) {
+export function Steps({ turn }: { turn: Pick<Turn, "steps" | "done" | "answer"> }) {
   if (!turn.steps.length) return null;
   const working = !turn.done && !turn.answer;
   return (
@@ -118,7 +124,7 @@ function DataUsed({ turn }: { turn: Turn }) {
 }
 
 /** Buttons under an answer: pages to open, or saving a rule it tested. */
-function NextSteps({ steps }: { steps: NextStep[] }) {
+export function NextSteps({ steps }: { steps: NextStep[] }) {
   const [pending, start] = useTransition();
   const [saved, setSaved] = useState<Record<string, string>>({});
   if (!steps.length) return null;
@@ -178,6 +184,15 @@ function TurnView({ turn, charts }: { turn: Turn; charts: ReadonlyMap<string, Ch
         </Paper>
       </Box>
       <Box>
+        {(turn.cloud || turn.model?.endsWith("(cloud)")) && (
+          <Chip
+            size="small"
+            variant="outlined"
+            icon={<CloudOutlined />}
+            label={`Used the cloud: ${turn.model?.replace(/ \(cloud\)$/, "") ?? "Claude"}`}
+            sx={{ mb: 0.5 }}
+          />
+        )}
         <Steps turn={turn} />
         {turn.answer ? (
           <AnswerText text={turn.answer} facts={facts} charts={charts} />
@@ -213,7 +228,16 @@ function TurnView({ turn, charts }: { turn: Turn; charts: ReadonlyMap<string, Ch
             {sourcesOf(turn).length > 0 && <>Sources: {sourcesOf(turn).join(" · ")}. </>}
             For learning, not advice. It explains the app&apos;s numbers about the past; it
             can&apos;t know what prices will do.
-            {turn.model ? ` Answered by ${turn.model} on your Mac.` : ""}
+            {turn.model
+              ? turn.cloud || turn.model.endsWith("(cloud)")
+                ? ` Answered by ${turn.model.replace(/ \(cloud\)$/, "")} in the cloud.`
+                : ` Answered by ${turn.model} on your Mac.`
+              : ""}
+          </Typography>
+        )}
+        {turn.done && turn.notice && (
+          <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
+            {turn.notice}
           </Typography>
         )}
         <DataUsed turn={turn} />
@@ -226,17 +250,47 @@ function TurnView({ turn, charts }: { turn: Turn; charts: ReadonlyMap<string, Ch
  * Ask the local model about a stock, a backtest, or all your stocks. It only
  * sees numbers the app computed, and cites them.
  */
+/** A saved conversation's turns, as the chat shows them. */
+function savedTurns(c: Conversation): Turn[] {
+  const n = (id: string) => Number(id.slice(1));
+  return c.turns.map((t) => ({
+    question: t.question,
+    answer: t.answer,
+    sheet: {
+      title: c.sheetTitle,
+      asOf: c.asOf,
+      facts: t.lastFact ? c.facts.filter((f) => n(f.id) <= n(t.lastFact!)) : [],
+    },
+    steps: t.steps,
+    datasets: t.datasets,
+    next: t.next,
+    model: t.model,
+    done: true,
+  }));
+}
+
 export function AssistantChat({
   context,
   suggestions,
   placeholder = "Ask a question in your own words",
+  conversation,
+  onSaved,
+  onAnswered,
 }: {
   context: AssistantContext;
   suggestions: string[];
   placeholder?: string;
+  /** A saved conversation to carry on. */
+  conversation?: Conversation | null;
+  /** Called with the saved conversation's id once the first answer starts. */
+  onSaved?: (id: string) => void;
+  /** Called after each answer is finished (and saved). */
+  onAnswered?: () => void;
 }) {
   const { status, reload } = useAiStatus();
-  const [turns, setTurns] = useState<Turn[]>([]);
+  const [turns, setTurns] = useState<Turn[]>(() => (conversation ? savedTurns(conversation) : []));
+  const [conversationId, setConversationId] = useState<string | null>(conversation?.id ?? null);
+  const savedCount = conversation?.turns.length ?? 0;
   const [input, setInput] = useState("");
   const busy = turns.some((t) => !t.done);
   // Every chart in the conversation, so a follow-up can show an earlier one again.
@@ -278,7 +332,14 @@ export function AssistantChat({
       const res = await fetch("/api/assistant/ask", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ context, question: q, history, priorFacts, chartCount }),
+        body: JSON.stringify({
+          context,
+          question: q,
+          history,
+          priorFacts,
+          chartCount,
+          ...(conversationId ? { conversationId } : {}),
+        }),
         signal: ctrl.signal,
       });
       if (!res.ok || !res.body) {
@@ -291,8 +352,19 @@ export function AssistantChat({
       const handle = (line: string) => {
         if (!line.trim()) return;
         const e = JSON.parse(line) as AskEvent;
-        if (e.type === "facts") update(index, { sheet: e.sheet, model: e.model });
-        else if (e.type === "step") update(index, (t) => ({ steps: [...t.steps, e.text] }));
+        if (e.type === "facts")
+          update(index, {
+            sheet: e.sheet,
+            model: e.model,
+            ...(e.cloud ? { cloud: true } : {}),
+            ...(e.notice ? { notice: e.notice } : {}),
+          });
+        else if (e.type === "conversation") {
+          if (e.id !== conversationId) {
+            setConversationId(e.id);
+            onSaved?.(e.id);
+          }
+        } else if (e.type === "step") update(index, (t) => ({ steps: [...t.steps, e.text] }));
         else if (e.type === "facts-add")
           update(index, (t) => ({
             ...(t.sheet ? { sheet: { ...t.sheet, facts: [...t.sheet.facts, ...e.facts] } } : {}),
@@ -302,7 +374,10 @@ export function AssistantChat({
         else if (e.type === "retract") update(index, { answer: "" });
         else if (e.type === "text") update(index, (t) => ({ answer: t.answer + e.text }));
         else if (e.type === "error") update(index, { error: e.message, done: true });
-        else update(index, { done: true });
+        else {
+          update(index, { done: true });
+          onAnswered?.();
+        }
       };
       for (;;) {
         const { done, value } = await reader.read();
@@ -330,13 +405,32 @@ export function AssistantChat({
         Checking for the local model…
       </Typography>
     );
-  if (!status.available) return <AssistantSetup status={status} onRetry={reload} />;
+  if (!status.available && !status.cloud)
+    return <AssistantSetup status={status} onRetry={reload} />;
 
   return (
     <Stack spacing={2}>
       {turns.map((t, i) => (
         <TurnView key={i} turn={t} charts={charts} />
       ))}
+      {savedCount > 0 && turns.length === savedCount && !busy && (
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+          <Chip
+            color="primary"
+            variant="outlined"
+            clickable
+            label={`What's changed since ${conversation!.updatedAt.slice(0, 10)}?`}
+            onClick={() =>
+              void ask(
+                `What has changed since ${conversation!.updatedAt.slice(0, 10)} in what we talked about? Look the same things up again and compare with the earlier facts.`,
+              )
+            }
+          />
+          <Typography variant="caption" color="text.secondary">
+            Looks the same things up again and says what moved.
+          </Typography>
+        </Stack>
+      )}
       {turns.length === 0 && (
         <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
           {suggestions.map((s) => (
@@ -373,9 +467,18 @@ export function AssistantChat({
         )}
       </Stack>
       <Typography variant="caption" color="text.secondary">
-        Using {status.model} on your Mac. It looks things up in this app&apos;s own data (prices,
-        what you own, backtests, Congress trades, stored news), never the internet, and cites every
-        number.
+        {status.cloud ? (
+          <>
+            Using {status.cloud.label} in the cloud (paid: $
+            {status.cloud.spent.toFixed(status.cloud.spent > 0 && status.cloud.spent < 0.1 ? 3 : 2)}{" "}
+            of ${status.cloud.monthlyCap.toFixed(2)} used this month; change it in Settings &gt; Ask
+            AI).
+          </>
+        ) : (
+          <>Using {status.model} on your Mac.</>
+        )}{" "}
+        It looks things up in this app&apos;s own data (prices, what you own, backtests, Congress
+        trades, stored news), never the internet, and cites every number.
       </Typography>
     </Stack>
   );

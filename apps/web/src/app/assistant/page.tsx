@@ -1,16 +1,28 @@
 import Stack from "@mui/material/Stack";
-import { readyMyStockSymbols } from "@strategy-lab/db";
+import { getConversation, listConversations, readyMyStockSymbols } from "@strategy-lab/db";
 import { AppShell } from "@/components/AppShell";
 import { AssistantWorkspace } from "@/components/assistant/AssistantWorkspace";
 import { PageExplainer } from "@/components/PageExplainer";
 import { Term } from "@/components/Term";
+import { starterQuestions } from "@/lib/ai/starters";
 import { getDb } from "@/lib/db";
 import { PageHeader } from "@/components/PageHeader";
 
 export const dynamic = "force-dynamic";
 
-export default async function AssistantPage() {
-  const mine = await readyMyStockSymbols(getDb());
+export default async function AssistantPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ c?: string }>;
+}) {
+  const db = getDb();
+  const { c } = await searchParams;
+  const [mine, chats, conversation, starters] = await Promise.all([
+    readyMyStockSymbols(db),
+    listConversations(db),
+    c && /^[a-f0-9]{24}$/.test(c) ? getConversation(db, c) : null,
+    starterQuestions(),
+  ]);
   return (
     <AppShell>
       <Stack spacing={3}>
@@ -26,7 +38,12 @@ export default async function AssistantPage() {
           what to buy. Give it a hunch and it runs a quick <Term k="backtest">backtest</Term> to
           show whether it would actually have worked.
         </PageExplainer>
-        <AssistantWorkspace mySymbols={mine} />
+        <AssistantWorkspace
+          mySymbols={mine}
+          starters={starters}
+          chats={chats}
+          conversation={conversation}
+        />
       </Stack>
     </AppShell>
   );

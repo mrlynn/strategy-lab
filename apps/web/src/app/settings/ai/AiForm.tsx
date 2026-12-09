@@ -8,31 +8,60 @@ import TextField from "@mui/material/TextField";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
-import { ANSWER_LENGTHS, type AiSettings, type AnswerLength } from "@strategy-lab/shared";
+import type { AiUsageMonth } from "@strategy-lab/db";
+import {
+  ANSWER_LENGTHS,
+  CLOUD_MODELS,
+  type AiSettings,
+  type AnswerLength,
+  type CloudProvider,
+} from "@strategy-lab/shared";
 import { SaveStatus } from "@/components/settings/SaveStatus";
 import { EnvName, SettingRow, SettingsGroup } from "@/components/settings/SettingsBlocks";
 import { useSettingsSection } from "@/components/settings/useSettingsSection";
 
 const AUTO = "__auto__";
 
+const gb = (bytes: number) => Math.round(bytes / 1024 ** 3);
+/** Small spends need a third decimal to show up at all ($0.004). */
+const dollars = (v: number) => `$${v.toFixed(v > 0 && v < 0.1 ? 3 : 2)}`;
+
 export function AiForm({
   initial,
   installed,
+  sizes,
+  memoryGb,
+  suggestion,
   automatic,
   reachable,
   problem,
   host,
   envModel,
+  keyPresent,
+  usage,
 }: {
   initial: AiSettings;
   installed: string[];
+  sizes: Record<string, number>;
+  memoryGb: number;
+  suggestion: { name: string; why: string };
   automatic: string | null;
   reachable: boolean;
   problem: string | null;
   host: string;
   envModel: string | null;
+  keyPresent: boolean;
+  usage: AiUsageMonth;
 }) {
   const { value, update, reset, state, error } = useSettingsSection("ai", initial);
+  const current = value.model ?? automatic;
+  const currentGb = current && sizes[current] ? gb(sizes[current]) : null;
+  // A model needs its size in memory plus room for the context and the Mac itself.
+  const tooBig = currentGb != null && currentGb > memoryGb * 0.75;
+  const cloud = value.cloud;
+  const setCloud = (patch: Partial<AiSettings["cloud"]>) =>
+    update({ cloud: { ...cloud, ...patch } });
+  const cm = cloud.provider === "off" ? null : CLOUD_MODELS[cloud.provider];
   const options = [...new Set([...installed, ...(value.model ? [value.model] : [])])].sort();
 
   return (
@@ -42,7 +71,10 @@ export function AiForm({
       ) : (
         <Alert severity="success">
           Ollama is running on this Mac with {installed.length} model
-          {installed.length === 1 ? "" : "s"}. Questions and news never leave your computer.
+          {installed.length === 1 ? "" : "s"}.{" "}
+          {cloud.provider === "off"
+            ? "Questions and news never leave your computer."
+            : "News and hunch tests stay on your computer; Ask AI uses the cloud model below."}
         </Alert>
       )}
 
@@ -82,6 +114,7 @@ export function AiForm({
               {options.map((m) => (
                 <MenuItem key={m} value={m}>
                   {m}
+                  {sizes[m] ? ` · ${gb(sizes[m])} GB` : ""}
                   {!installed.includes(m) ? " (not installed)" : ""}
                 </MenuItem>
               ))}
@@ -97,6 +130,18 @@ export function AiForm({
               id="ai-think"
               checked={value.think}
               onChange={(e) => update({ think: e.target.checked })}
+            />
+          }
+        />
+        <SettingRow
+          htmlFor="ai-briefing"
+          label="Morning briefing on Today"
+          description="Once per trading day, Ask AI writes a short briefing on Today: big moves in what you own, rule signals, Congress trades in your stocks and the news leaning. It's written the first time you open Today after new prices arrive."
+          control={
+            <Switch
+              id="ai-briefing"
+              checked={value.briefing}
+              onChange={(e) => update({ briefing: e.target.checked })}
             />
           }
         />
@@ -117,6 +162,90 @@ export function AiForm({
                 </ToggleButton>
               ))}
             </ToggleButtonGroup>
+          }
+        />
+      </SettingsGroup>
+
+      {tooBig ? (
+        <Alert severity="warning">
+          {current} is about {currentGb} GB and this Mac has {memoryGb} GB of memory, so answers
+          will be slow or fail. For this Mac, try <code>ollama pull {suggestion.name}</code>:{" "}
+          {suggestion.why}.
+        </Alert>
+      ) : (
+        !installed.some((m) => m.startsWith(suggestion.name)) && (
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
+            For a Mac with {memoryGb} GB of memory, the suggested model is{" "}
+            <code>{suggestion.name}</code> ({suggestion.why}). Install it with{" "}
+            <code>ollama pull {suggestion.name}</code>.
+          </Typography>
+        )
+      )}
+
+      <SettingsGroup
+        title="Cloud model (optional, paid)"
+        footer={
+          <>
+            Off unless you turn it on. When on, Ask AI and the morning briefing send the question,
+            the fact sheet and what the lookups found to Anthropic, billed to your Anthropic
+            account. Hunch tests and the news reading always stay on this Mac. Account numbers are
+            never sent. It needs <EnvName>ANTHROPIC_API_KEY</EnvName> in .env.local
+            {keyPresent ? " (found)" : " (not set yet: add it and restart the app)"}.
+          </>
+        }
+      >
+        <SettingRow
+          htmlFor="ai-cloud"
+          label="Answer with"
+          description={
+            cm
+              ? `${cm.label}: ${cm.hint}. Costs ${cm.perQuestion}. Answers show a "Used the cloud" badge.`
+              : "The model on this Mac. Free, and nothing leaves your computer."
+          }
+          control={
+            <TextField
+              id="ai-cloud"
+              select
+              size="small"
+              value={cloud.provider}
+              onChange={(e) => setCloud({ provider: e.target.value as CloudProvider })}
+              sx={{ minWidth: 220 }}
+            >
+              <MenuItem value="off">This Mac (free)</MenuItem>
+              <MenuItem value="haiku">{CLOUD_MODELS.haiku.label} (paid)</MenuItem>
+              <MenuItem value="sonnet">{CLOUD_MODELS.sonnet.label} (paid)</MenuItem>
+            </TextField>
+          }
+        />
+        <SettingRow
+          htmlFor="ai-cap"
+          label="Monthly limit"
+          description={`When this month's spend reaches it, answers go back to this Mac until the 1st. Used so far in ${usage.month}: ${dollars(usage.costUsd)} on ${usage.questions} question${usage.questions === 1 ? "" : "s"}.`}
+          control={
+            <TextField
+              id="ai-cap"
+              type="number"
+              size="small"
+              value={cloud.monthlyCap}
+              onChange={(e) => setCloud({ monthlyCap: Number(e.target.value) })}
+              slotProps={{
+                htmlInput: { min: 0, max: 100, step: 1 },
+                input: { startAdornment: "$" },
+              }}
+              sx={{ width: 120 }}
+            />
+          }
+        />
+        <SettingRow
+          htmlFor="ai-hide"
+          label="Hide my dollar amounts"
+          description="Before sending, replaces how much you own (dollar values and share counts of your holdings and stock awards) with “(hidden)”. The cloud model still sees percentages, gains and stock prices."
+          control={
+            <Switch
+              id="ai-hide"
+              checked={cloud.hideAmounts}
+              onChange={(e) => setCloud({ hideAmounts: e.target.checked })}
+            />
           }
         />
       </SettingsGroup>

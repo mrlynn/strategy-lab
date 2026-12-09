@@ -1,4 +1,6 @@
 import "server-only";
+import os from "node:os";
+import Anthropic from "@anthropic-ai/sdk";
 import { ANSWER_LENGTHS, type AiSettings } from "@strategy-lab/shared";
 import { loadSettings } from "../settings";
 
@@ -13,11 +15,16 @@ import { loadSettings } from "../settings";
 
 export const OLLAMA_HOST = (process.env.OLLAMA_HOST || "http://localhost:11434").replace(/\/$/, "");
 
-// Best first, when AI_MODEL isn't set. Same order the name generator uses.
-const PREFERRED = [
+// Best first, when AI_MODEL isn't set. Qwen 4 needs a Mac with about 48 GB of
+// memory; Gemma 4 comes in sizes that fit smaller Macs and also uses tools.
+export const PREFERRED = [
   /^qwen4/,
-  /^qwen3\.5:35b/,
   /^qwen3\.8/,
+  /^gemma4:31b/,
+  /^gemma4:26b/,
+  /^qwen3\.5:35b/,
+  /^gemma4:12b/,
+  /^gemma4/,
   /^gemma3:27b/,
   /^qwen3\.5/,
   /^qwen3/,
@@ -25,12 +32,66 @@ const PREFERRED = [
   /^llama/,
 ];
 
+/** What to pull for a Mac with this much memory, biggest that fits comfortably. */
+export function suggestedModel(memoryGb: number): { name: string; why: string } {
+  if (memoryGb >= 48)
+    return { name: "qwen4", why: "the best local model for Ask AI; it needs about 40 GB free" };
+  if (memoryGb >= 24)
+    return { name: "gemma4:26b", why: "a strong mid-size model that fits in 24 to 47 GB" };
+  if (memoryGb >= 16) return { name: "gemma4:12b", why: "the best fit for a 16 GB Mac" };
+  return { name: "gemma4:e4b", why: "small enough for an 8 GB Mac; answers are simpler" };
+}
+
+/**
+ * Context window for answers: how much the model can read at once (the fact
+ * sheet, lookups and the conversation). 32K by default; 16K on Macs with less
+ * than 24 GB, where a long window eats the memory the model needs. AI_CONTEXT
+ * in .env.local overrides it.
+ */
+export function answerContext(memoryGb = os.totalmem() / 1024 ** 3): number {
+  const env = Number(process.env.AI_CONTEXT);
+  if (Number.isFinite(env) && env >= 4096) return Math.min(Math.round(env), 262_144);
+  return memoryGb < 24 ? 16_384 : ANSWER_CONTEXT;
+}
+
+/** Context window for answers that may include lookups, on a Mac with room for it. */
+export const ANSWER_CONTEXT = 32768;
+
+const contextLimits = new Map<string, number | null>();
+
+/** The model's own longest context, from Ollama (cached), so we never ask for more. */
+async function modelContextLimit(model: string): Promise<number | null> {
+  if (contextLimits.has(model)) return contextLimits.get(model)!;
+  let limit: number | null = null;
+  try {
+    const res = await fetch(`${OLLAMA_HOST}/api/show`, {
+      method: "POST",
+      body: JSON.stringify({ model }),
+      signal: AbortSignal.timeout(1500),
+    });
+    if (res.ok) {
+      const info =
+        ((await res.json()) as { model_info?: Record<string, unknown> }).model_info ?? {};
+      const key = Object.keys(info).find((k) => k.endsWith(".context_length"));
+      if (key && typeof info[key] === "number") limit = info[key];
+    }
+  } catch {
+    limit = null;
+  }
+  contextLimits.set(model, limit);
+  return limit;
+}
+
 export interface AiStatus {
   available: boolean;
   host: string;
   /** The model that will answer, if any. */
   model: string | null;
   installed: string[];
+  /** Download size of each installed model, in bytes (about what it needs in memory). */
+  sizes: Record<string, number>;
+  /** This Mac's memory, in GB. */
+  memoryGb: number;
   /** What's wrong and how to fix it, when not available. */
   problem?: string;
   /** Settings > Ask AI, with AI_THINK applied when never saved. */
@@ -45,26 +106,34 @@ export async function aiSettings(): Promise<AiSettings> {
   return s.think || process.env.AI_THINK !== "true" ? s : { ...s, think: true };
 }
 
-async function installedModels(): Promise<string[] | null> {
+async function installedModels(): Promise<{ name: string; size: number }[] | null> {
   try {
     const res = await fetch(`${OLLAMA_HOST}/api/tags`, {
       signal: AbortSignal.timeout(1500),
       cache: "no-store",
     });
     if (!res.ok) return null;
-    const { models } = (await res.json()) as { models: { name: string; remote_host?: string }[] };
+    const { models } = (await res.json()) as {
+      models: { name: string; size?: number; remote_host?: string }[];
+    };
     return models
       .filter((m) => !m.remote_host && !m.name.endsWith(":cloud")) // local only: cloud models aren't free
-      .map((m) => m.name)
-      .filter((n) => !/embed|tts|llava/i.test(n));
+      .filter((m) => !/embed|tts|llava/i.test(m.name))
+      .map((m) => ({ name: m.name, size: m.size ?? 0 }));
   } catch {
     return null;
   }
 }
 
 export async function aiStatus(): Promise<AiStatus> {
-  const [installed, settings] = await Promise.all([installedModels(), aiSettings()]);
-  const base = { host: OLLAMA_HOST, settings };
+  const [models, settings] = await Promise.all([installedModels(), aiSettings()]);
+  const base = {
+    host: OLLAMA_HOST,
+    settings,
+    sizes: Object.fromEntries((models ?? []).map((m) => [m.name, m.size])),
+    memoryGb: Math.round(os.totalmem() / 1024 ** 3),
+  };
+  const installed = models?.map((m) => m.name) ?? null;
   if (installed == null)
     return {
       ...base,
@@ -120,6 +189,8 @@ export async function aiStatus(): Promise<AiStatus> {
 }
 
 export interface ToolCall {
+  /** Set by models that number their calls (Claude); results quote it back. */
+  id?: string;
   function: { name: string; arguments: Record<string, unknown> };
 }
 
@@ -130,6 +201,25 @@ export interface ChatMessage {
   tool_calls?: ToolCall[];
   /** On a tool message: which lookup this is the result of. */
   tool_name?: string;
+  tool_call_id?: string;
+  /** On an assistant message from a cloud model: its reply exactly as sent, to send back. */
+  raw?: unknown;
+}
+
+/** One model reply: streamed text, then any lookups it asked for. */
+export type RoundFn = (opts: RoundOptions) => AsyncGenerator<RoundEvent>;
+
+/** Text as it's written, or the lookups asked for (with the reply as sent, for cloud models). */
+export type RoundEvent = { text: string } | { calls: ToolCall[]; raw?: unknown };
+
+export interface RoundOptions {
+  model: string;
+  messages: ChatMessage[];
+  tools?: ToolDefinition[];
+  temperature?: number;
+  signal?: AbortSignal;
+  think?: boolean;
+  maxTokens?: number;
 }
 
 /** A tool as Ollama wants it described. */
@@ -141,22 +231,13 @@ export interface ToolDefinition {
 /** The model can't use tools (Ollama says so): the caller falls back to a JSON plan. */
 export class NoToolSupportError extends Error {}
 
-/** Context window for answers that may include lookups. */
-export const ANSWER_CONTEXT = 32768;
-
 /**
  * One reply from the model, streamed: text as it's written, then any lookups
  * it asked for. Thinking (when on) is dropped.
  */
-export async function* chatRound(opts: {
-  model: string;
-  messages: ChatMessage[];
-  tools?: ToolDefinition[];
-  temperature?: number;
-  signal?: AbortSignal;
-  think?: boolean;
-  maxTokens?: number;
-}): AsyncGenerator<{ text: string } | { calls: ToolCall[] }> {
+export async function* chatRound(opts: RoundOptions): AsyncGenerator<RoundEvent> {
+  const limit = await modelContextLimit(opts.model);
+  const numCtx = Math.min(answerContext(), limit ?? Infinity);
   const res = await fetch(`${OLLAMA_HOST}/api/chat`, {
     method: "POST",
     signal: opts.signal,
@@ -167,10 +248,10 @@ export async function* chatRound(opts: {
       keep_alive: "15m",
       options: {
         temperature: opts.temperature ?? 0.3,
-        num_ctx: ANSWER_CONTEXT,
+        num_ctx: numCtx,
         num_predict: opts.maxTokens ?? ANSWER_LENGTHS.normal.maxTokens,
       },
-      messages: opts.messages,
+      messages: opts.messages.map(({ raw: _raw, tool_call_id: _id, ...m }) => m),
       ...(opts.tools?.length ? { tools: opts.tools } : {}),
     }),
   });
@@ -254,6 +335,17 @@ export async function chatJson(opts: {
 
 /** Turns a failed call into a sentence that says what to do. */
 export function describeAiError(err: unknown): string {
+  if (
+    err instanceof Anthropic.AuthenticationError ||
+    err instanceof Anthropic.PermissionDeniedError
+  )
+    return "Anthropic refused the API key. Check ANTHROPIC_API_KEY in .env.local, or switch the cloud model off in Settings > Ask AI.";
+  if (err instanceof Anthropic.RateLimitError)
+    return "The cloud model is busy (rate limited). Wait a minute and try again.";
+  if (err instanceof Anthropic.APIConnectionError)
+    return "Couldn't reach Anthropic's API. Check the internet connection, or switch the cloud model off in Settings > Ask AI.";
+  if (err instanceof Anthropic.APIError)
+    return `The cloud model had a problem (${err.status ?? "no status"}): ${err.message.slice(0, 200)}`;
   if (
     err instanceof TypeError ||
     (err instanceof Error && /fetch failed|ECONNREFUSED/.test(err.message))

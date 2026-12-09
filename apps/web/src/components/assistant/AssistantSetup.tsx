@@ -13,6 +13,8 @@ export interface AiStatusView {
   model: string | null;
   installed: string[];
   problem?: string;
+  /** Set when a paid cloud model answers Ask AI (switched on, with a key). */
+  cloud?: { label: string; monthlyCap: number; spent: number } | null;
 }
 
 /** Fetches whether the local model is reachable. `null` while loading. */
