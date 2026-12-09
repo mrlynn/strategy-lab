@@ -123,6 +123,19 @@ from `/api/logos/{TICKER}` after that. White logos are drawn on a dark tile so t
 mode. Tickers with no logo, which includes most funds such as SPY, get a coloured letter badge
 instead and are looked up again after two weeks.
 
+## Market hub (home page)
+
+`/market` is the home page once Start here is finished. In order: what the market did, what it means for you, and what's coming up.
+
+- **Market pulse:** S&P 500, Nasdaq, Dow, small companies, 10-year yield, VIX, oil, gold, the dollar and Bitcoin, each with the day's move, a month's line and where the number came from.
+- **Today's story:** the local AI explains the move from the market headlines (written once a day; switch off in Settings › Ask AI). **Learn one thing** picks the idea that matters most today.
+- **Sectors:** heatmap of the 11 sector funds, latest day or 1 month. **Coming up:** Fed, inflation (CPI) and jobs dates, plus earnings for your stocks.
+- **What it means for you:** holdings vs the S&P 500, next stock award vest, rule signals, price alerts, play-money pots, biggest movers on your lists and Congress trades in your stocks.
+
+Data, all free: index levels, Treasury yields, VIX, oil and the dollar from FRED (`fredgraph.csv`, no key); funds (SPY, QQQ, DIA, IWM, IEF, USO, GLD, UUP and the 11 sector SPDRs) from Alpaca daily bars; Bitcoin from Alpaca crypto bars; market headlines from Alpaca news. FRED publishes the morning after, so until then (and for gold and small caps, which have no free index) a fund stands in and the tile says so. Fed, CPI and jobs dates are built in from federalreserve.gov and bls.gov through 2027 (`packages/shared/src/market.ts`). Earnings dates need the optional free `FINNHUB_API_KEY`.
+
+The worker job `refresh-market` runs after each nightly price refresh and from **Update now**. The first run also downloads history for the hub funds the lab didn't have. Run `npm run db:setup` once for the new collections (`market_series`, `market_calendar`).
+
 ## Start here
 
 The app opens on **Start here** until its four steps are done: add the stocks you own (and mark

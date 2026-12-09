@@ -35,6 +35,9 @@ import {
   sp500Member,
   sp500Members,
   withTestingDefaults,
+  sectorStory,
+  upcomingCalendar,
+  VIX_MOOD,
   type RunMetrics,
 } from "@strategy-lab/shared";
 import { z } from "zod";
@@ -44,6 +47,7 @@ import { ETF_NAMES, fixed, money, pct, signedPct } from "../format";
 import { loadPortfolio } from "../holdings";
 import { loadAdjusted } from "../prices";
 import { searchSymbols } from "../research";
+import { loadMarketPulse } from "../market-hub";
 import { loadAwards } from "../rsu";
 import { loadSettings } from "../settings";
 import { dropEpisodes, indexOnOrAfter, lumpSum } from "../whatif";
@@ -1051,6 +1055,55 @@ export const TOOLS = [
           { label: "1 year", values: st.map((x) => x?.change.y1 ?? null) },
         ],
       });
+    },
+  }),
+
+  tool({
+    name: "market_pulse",
+    description:
+      "The big picture for the latest day: S&P 500, Nasdaq, Dow and small companies; the 10-year Treasury yield; the VIX fear gauge; oil, gold, the dollar and Bitcoin, each with the day's and month's change; which sectors led and lagged; upcoming Fed, inflation and jobs dates; and the latest market-wide headlines. Use it for 'why did the market move', rates, oil, gold, crypto, fear and 'what's coming up' questions.",
+    schema: z.object({}),
+    step: () => "Checking the market pulse and headlines",
+    async run(_a, sheet) {
+      const p = await loadMarketPulse();
+      sheet.source = "Market hub";
+      let any = false;
+      for (const t of p.tiles) {
+        if (t.value == null) continue;
+        any = true;
+        const value =
+          t.unit === "yield"
+            ? `${t.value.toFixed(2)}%`
+            : t.unit === "level"
+              ? t.value.toFixed(1)
+              : t.unit === "usd"
+                ? money(t.value)
+                : t.value.toLocaleString("en-US", { maximumFractionDigits: 0 });
+        const day =
+          t.changePts != null
+            ? `${t.changePts >= 0 ? "+" : ""}${t.changePts.toFixed(2)} percentage points on the day`
+            : `${signedPct(t.change, 2)} on the day`;
+        const month =
+          t.changePts != null
+            ? `${(t.monthChange ?? 0) >= 0 ? "+" : ""}${(t.monthChange ?? 0).toFixed(2)} points over a month`
+            : `${signedPct(t.monthChange)} over a month`;
+        sheet.add(
+          `${t.label} as of ${t.asOf}`,
+          `${value}; ${day}; ${month}${t.mood ? `; mood: ${VIX_MOOD[t.mood].label.toLowerCase()}` : ""}${t.standIn ? ` (${t.source})` : ""}`,
+        );
+      }
+      const story = sectorStory(p.sectors);
+      if (story) sheet.add("Sectors on the latest day", story);
+      const { items } = upcomingCalendar(p.today, [], 7);
+      for (const e of items)
+        if (e.type === "econ") sheet.add(`Coming up ${e.date} ${e.time} New York time`, e.title);
+      for (const h of p.headlines)
+        sheet.add(
+          `Market headline (${h.outlet ?? "news"}, ${h.publishedAt.toISOString().slice(0, 10)})`,
+          h.headline,
+        );
+      if (!p.headlines.length) sheet.add("Market headlines", "None stored for the last few days.");
+      if (!any) return "The market hub has no index, yield or commodity numbers yet.";
     },
   }),
 

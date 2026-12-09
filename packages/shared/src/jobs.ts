@@ -15,6 +15,7 @@ export const JOB_TYPES = [
   "look-up-stock",
   "refresh-politicians",
   "refresh-news",
+  "refresh-market",
 ] as const;
 export type JobType = (typeof JOB_TYPES)[number];
 
@@ -75,6 +76,12 @@ export interface LookUpStockPayload {
   symbol: string;
 }
 
+/** Index levels, yields, oil, Bitcoin, market headlines and earnings dates for the market hub. */
+export interface RefreshMarketPayload {
+  /** Trading date (America/New_York) it was queued for, when scheduled. */
+  tradingDate?: string;
+}
+
 export interface JobPayloads {
   echo: EchoPayload;
   backtest: BacktestPayload;
@@ -86,6 +93,7 @@ export interface JobPayloads {
   "look-up-stock": LookUpStockPayload;
   "refresh-politicians": RefreshPoliticiansPayload;
   "refresh-news": RefreshNewsPayload;
+  "refresh-market": RefreshMarketPayload;
 }
 
 export interface Job<T extends JobType = JobType> {

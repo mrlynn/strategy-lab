@@ -5,6 +5,7 @@
  */
 export type NavIcon =
   | "start"
+  | "market"
   | "today"
   | "news"
   | "pots"
@@ -42,6 +43,12 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     title: "Every day",
     items: [
+      {
+        href: "/market",
+        label: "Market hub",
+        icon: "market",
+        hint: "What the market did, what it means for you, and what's coming up",
+      },
       {
         href: "/today",
         label: "Today",

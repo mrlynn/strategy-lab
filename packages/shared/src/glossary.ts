@@ -686,8 +686,96 @@ export const NEWS_GLOSSARY = {
   },
 } as const satisfies Record<string, GlossaryEntry>;
 
+export const MARKET_GLOSSARY = {
+  nasdaq: {
+    term: "Nasdaq Composite",
+    short:
+      "An index of about 3,000 companies listed on the Nasdaq stock exchange, heavy in technology.",
+    long: "Because Apple, Microsoft, Nvidia, Amazon and Google make up a big slice of it, it usually swings more than the S&P 500 on tech news. QQQ is a fund that holds the 100 biggest Nasdaq companies, so it moves very nearly the same way.",
+  },
+  dow: {
+    term: "Dow Jones Industrial Average (the Dow)",
+    short: "An index of 30 famous large US companies, around since 1896.",
+    long: "It's weighted by share price rather than company size, which is old-fashioned, so a $500 stock matters more than a $50 one. People still quote it on the news; the S&P 500 is the better yardstick. DIA is a fund that holds the 30 Dow stocks.",
+  },
+  smallCaps: {
+    term: "Small caps (small companies)",
+    short:
+      "Smaller public companies, usually worth a few hundred million to a few billion dollars.",
+    long: "The Russell 2000 index tracks 2,000 of them, and IWM is a fund that holds it. They borrow more and sell mostly at home, so they're more sensitive to interest rates and the US economy than giants like Apple.",
+  },
+  tenYearYield: {
+    term: "10-year Treasury yield",
+    short: "The yearly interest the US government pays to borrow money for 10 years.",
+    long: "It's set every day by people buying and selling government bonds. Mortgage rates follow it, and companies borrow at a bit above it. When it climbs, safe bonds compete harder with stocks for investors' money, so stock prices (especially fast-growing companies) often slip. Moves are quoted in percentage points: 4.10% to 4.20% is a rise of 0.10 points, which counts as a big day.",
+    goodBad:
+      "A move of 0.10 points or more in a day is large. Between about 3.5% and 4.5% has been normal for the last few years.",
+  },
+  vix: {
+    term: "VIX (the fear gauge)",
+    short:
+      "How much traders expect the S&P 500 to swing over the next month, as a yearly percentage.",
+    long: "It's worked out from the prices of options, which are like insurance contracts on the market. When people rush to buy protection against a drop, the VIX jumps. A VIX of 16 means traders expect the S&P 500 to move about 1% on a typical day (divide by 16).",
+    goodBad:
+      "Under 15 calm; 15 to 20 normal; 20 to 30 nervous; over 30 fearful. It spiked above 80 in March 2020.",
+  },
+  oil: {
+    term: "Oil (WTI crude)",
+    short: "The price of a barrel of US crude oil, the benchmark for American oil.",
+    long: "Oil feeds into gas, shipping, plastics and airline tickets, so it moves inflation and company costs. Energy stocks usually rise with it; airlines and retailers usually suffer. USO is a fund that follows oil futures, so it tracks the daily direction, though not the exact price.",
+  },
+  gold: {
+    term: "Gold",
+    short: "The metal people buy as a safe store of value when they're worried.",
+    long: "It often rises when fear is high, when the dollar weakens or when interest rates fall. GLD is a fund that holds real gold bars in a vault; one GLD share is worth about a tenth of an ounce of gold, so its price moves the same way as gold's.",
+  },
+  dollarIndex: {
+    term: "US dollar index",
+    short:
+      "The dollar's value against a basket of other currencies such as the euro, yen and pound.",
+    long: "A stronger dollar makes imports cheaper for Americans but shrinks the overseas profits of big US companies once they're converted back. The Federal Reserve publishes a broad index; UUP is a fund that rises when the dollar strengthens.",
+  },
+  bitcoin: {
+    term: "Bitcoin",
+    short: "The largest cryptocurrency: digital money with no central bank behind it.",
+    long: "It trades 24 hours a day, 7 days a week, so it reacts to news before the stock market opens. It's far bumpier than stocks (a 5% day is ordinary) and tends to rise and fall with investors' appetite for risk.",
+  },
+  fomc: {
+    term: "Fed meeting (FOMC)",
+    short: "The eight-times-a-year meeting where the Federal Reserve sets its key interest rate.",
+    long: "The Federal Open Market Committee decides the rate banks charge each other overnight. It ripples into mortgages, car loans, savings accounts and the price of stocks and bonds. The decision is published at 2:00 PM New York time on the meeting's last day, then the Fed chair holds a press conference.",
+  },
+  cpi: {
+    term: "CPI (consumer price index)",
+    short: "The government's monthly measure of how fast everyday prices are rising: inflation.",
+    long: "The Bureau of Labor Statistics prices a basket of goods and services every month. The Fed aims for about 2% inflation a year. When CPI comes in hotter than economists expected, traders assume rates will stay high and stocks usually fall; cooler than expected usually helps.",
+  },
+  jobsReport: {
+    term: "Jobs report",
+    short:
+      "The monthly count of jobs the US added and the unemployment rate, usually out on the first Friday.",
+    long: "Officially the Employment Situation report from the Bureau of Labor Statistics. Markets react to the surprise against economists' forecasts. Very weak numbers raise recession fears; very strong ones can mean the Fed keeps rates high.",
+  },
+  earnings: {
+    term: "Earnings report",
+    short: "A company's results for the last three months: sales, profit, and often a forecast.",
+    long: "Companies report four times a year, either before the market opens or after it closes. The stock reacts to the surprise against what analysts expected, so a big profit can still mean a falling price. Moves of 5 to 10% the next day are common.",
+  },
+  heatmap: {
+    term: "Sector heatmap",
+    short: "A grid of the market's 11 sectors, coloured green for gains and red for losses.",
+    long: "The stronger the colour, the bigger the move. It shows at a glance where money went: if utilities and groceries are green while tech is red, investors are playing it safe. Each square is a sector fund (XLK for technology and so on), all the same size.",
+  },
+  standIn: {
+    term: "Stand-in fund",
+    short: "A fund shown in place of a number the lab can't get for free, or that isn't out yet.",
+    long: "Official index levels and the Treasury yield come from the St. Louis Fed's free FRED site the morning after. Until then, or when there's no free source at all (gold's price, the small-company index), the hub shows a fund that tracks the same thing. Its daily % move is very close; its price is not the index level.",
+  },
+} as const satisfies Record<string, GlossaryEntry>;
+
 export const GLOSSARY_SECTIONS = [
   { title: "The basics", entries: BASICS_GLOSSARY },
+  { title: "The markets", entries: MARKET_GLOSSARY },
   { title: "Testing honestly", entries: CONCEPT_GLOSSARY },
   { title: "Indicators", entries: INDICATOR_GLOSSARY },
   { title: "Rules and sizing", entries: RULES_GLOSSARY },

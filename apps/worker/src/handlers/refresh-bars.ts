@@ -40,6 +40,13 @@ export const refreshBars: JobHandler<"refresh-bars"> = async (job, ctx) => {
         {},
         { dedupeKey: `refresh-politicians:${job.payload.tradingDate}`, maxAttempts: 2 },
       );
+    // The market hub: index levels, yields, oil, Bitcoin, market headlines, earnings dates.
+    await enqueueJob(
+      ctx.db,
+      "refresh-market",
+      { tradingDate: job.payload.tradingDate },
+      { dedupeKey: `refresh-market:${job.payload.tradingDate}`, maxAttempts: 2 },
+    );
     // News and filings for everything you follow, read by the local AI.
     if (settings.news.nightly)
       await enqueueJob(

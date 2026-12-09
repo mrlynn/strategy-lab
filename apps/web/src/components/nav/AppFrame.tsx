@@ -7,6 +7,7 @@ import CompareArrows from "@mui/icons-material/CompareArrowsRounded";
 import DarkMode from "@mui/icons-material/DarkModeOutlined";
 import Dns from "@mui/icons-material/DnsOutlined";
 import Explore from "@mui/icons-material/ExploreOutlined";
+import Insights from "@mui/icons-material/InsightsRounded";
 import FactCheck from "@mui/icons-material/FactCheckOutlined";
 import History from "@mui/icons-material/HistoryRounded";
 import LightMode from "@mui/icons-material/LightModeOutlined";
@@ -53,6 +54,7 @@ import {
 
 const ICONS: Record<NavIcon, React.ElementType> = {
   start: Explore,
+  market: Insights,
   today: Today,
   news: Newspaper,
   pots: Savings,

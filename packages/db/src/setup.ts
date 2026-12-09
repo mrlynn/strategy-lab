@@ -79,6 +79,8 @@ const INDEXES: Record<string, IndexDef[]> = {
   [COLLECTIONS.aiConversations]: [{ key: { updatedAt: -1 } }],
   [COLLECTIONS.aiBriefings]: [],
   [COLLECTIONS.aiUsage]: [],
+  [COLLECTIONS.marketSeries]: [],
+  [COLLECTIONS.marketCalendar]: [],
 };
 
 export interface SetupReport {
