@@ -11,7 +11,7 @@ for (const name of [".env.local", ".env"]) {
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@strategy-lab/db", "@strategy-lab/shared", "@strategy-lab/engine"],
-  serverExternalPackages: ["mongodb"],
+  serverExternalPackages: ["mongodb", "unpdf"],
   poweredByHeader: false,
 };
 

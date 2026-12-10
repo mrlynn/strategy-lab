@@ -57,6 +57,10 @@ const INDEXES: Record<string, IndexDef[]> = {
   [COLLECTIONS.brokerAccounts]: [{ key: { name: 1 }, options: { unique: true } }],
   [COLLECTIONS.holdingImports]: [{ key: { importedAt: -1 } }],
   [COLLECTIONS.rsuGrants]: [{ key: { symbol: 1 } }],
+  [COLLECTIONS.retirementAccounts]: [{ key: { name: 1 } }],
+  [COLLECTIONS.retirementStatements]: [
+    { key: { accountId: 1, asOf: 1 }, options: { unique: true } },
+  ],
   [COLLECTIONS.politicianFilings]: [
     { key: { chamber: 1 } },
     { key: { memberKey: 1, disclosedDate: -1 } },

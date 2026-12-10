@@ -923,6 +923,95 @@
   ]
  },
  {
+  "title": "Retirement accounts",
+  "entries": [
+   {
+    "key": "retirementAccount",
+    "term": "Retirement account",
+    "short": "A savings account with tax breaks, meant to be left alone until about age 59½.",
+    "long": "IRAs, 401(k)s and similar accounts hold stocks, funds or annuities like any other account, but the tax rules are different: you either skip tax on the money going in (traditional) or on the money coming out (Roth). Taking money out early usually costs a 10% penalty on top of any tax."
+   },
+   {
+    "key": "traditionalIra",
+    "term": "Traditional IRA",
+    "short": "A retirement account where tax is paid when you take money out, not when you put it in.",
+    "long": "Money goes in before tax (or you get a deduction), grows untaxed, and every dollar you later take out is taxed as income. So a $100,000 traditional IRA is worth less than $100,000 to spend: maybe $75,000 to $80,000 after tax, depending on your tax bracket then. From age 73 or 75, depending on the year you were born, you must take some out each year (required minimum distributions)."
+   },
+   {
+    "key": "rothIra",
+    "term": "Roth IRA",
+    "short": "A retirement account where tax is paid before money goes in, so it comes out tax-free.",
+    "long": "You put in money you've already paid tax on. It grows untaxed, and after age 59½ (and 5 years) withdrawals are tax-free, including all the growth. $100,000 in a Roth is $100,000 to spend."
+   },
+   {
+    "key": "k401",
+    "term": "401(k)",
+    "short": "Your employer's retirement plan, usually funded straight from your paycheck.",
+    "long": "Like a traditional IRA, contributions usually go in before tax and are taxed when taken out. Many employers add a 'match' (for example 50 cents per dollar you put in, up to 6% of pay), which is free money. The choice of funds is limited to the plan's menu."
+   },
+   {
+    "key": "annuity",
+    "term": "Annuity",
+    "short": "A contract with an insurance company: you give it money and it promises certain results.",
+    "long": "Some annuities pay a fixed income for life. Others, like 'structured' or 'buffered' annuities, follow a stock index but limit both the gains (a cap) and the losses (a buffer). Money is usually tied up for years: taking out more than about 10% a year early costs a surrender charge."
+   },
+   {
+    "key": "segment",
+    "term": "Segment",
+    "short": "One slice of a structured annuity, tied to one index for a set number of years.",
+    "long": "A segment named 'S&P 500 Standard 6 Year -10% Buffer July 01, 2032' follows the S&P 500, lasts 6 years, protects you from the first 10% of any fall, and ends on July 1, 2032. On that day the insurer measures how far the index moved since the start and credits your result. Nothing is settled in between."
+   },
+   {
+    "key": "buffer",
+    "term": "Buffer",
+    "short": "How much of an index's fall the insurer absorbs before you lose anything.",
+    "long": "With a -10% buffer, if the index is down 8% at the end you lose nothing; if it's down 25% you lose 15% (the part beyond 10%). It only protects money held until the segment ends. A buffer is not a floor: big crashes still cost you."
+   },
+   {
+    "key": "capRate",
+    "term": "Cap (performance cap rate)",
+    "short": "The most a segment can earn over its whole life, however much the index rises.",
+    "long": "With a 10% cap on a 1-year segment, if the index rises 30% you get 10%. On a 6-year segment the cap is for all 6 years together, so a 100% cap there is about 12% a year at most. The cap is the price of the buffer's protection. Index returns also leave out dividends, which add roughly 1 to 2% a year to owning the stocks directly."
+   },
+   {
+    "key": "stepUp",
+    "term": "Step Up segment",
+    "short": "Pays a fixed rate if the index ends flat or up by any amount.",
+    "long": "If the step-up rate is 9% and the index rises 2%, you get 9%. If it rises 40%, you still get 9%. If it falls, the buffer works as usual. It suits a market you expect to drift sideways or up a little."
+   },
+   {
+    "key": "dualDirection",
+    "term": "Dual Direction segment",
+    "short": "Turns a small loss into a gain of the same size.",
+    "long": "With a -10% buffer, an index down 7% credits you +7%. Gains are paid up to the cap. A fall bigger than the buffer still loses the part beyond it."
+   },
+   {
+    "key": "dualStepUp",
+    "term": "Dual Step Up segment",
+    "short": "Pays a fixed rate if the index ends up, flat, or down by no more than the buffer.",
+    "long": "With an 8% rate and a -10% buffer, an index up 25%, flat, or down 9% all pay 8%. Down 15% loses 5% (the part beyond the buffer)."
+   },
+   {
+    "key": "interimValue",
+    "term": "Segment interim value",
+    "short": "What a segment is worth today if you took the money out before it ends.",
+    "long": "Before maturity the insurer values a segment with a formula (based on option prices) that can be below what you'd get by waiting, even when the index is up. It moves with the market, but more slowly. It's the number your statement uses for the account's value, but the buffer and cap only apply on the maturity date."
+   },
+   {
+    "key": "cashValue",
+    "term": "Cash value (surrender value)",
+    "short": "What you'd actually receive if you closed the account that day.",
+    "long": "It's the account value minus surrender charges, which many annuities apply for the first several years. A $100,000 annuity with a 7% surrender charge has a cash value of about $93,000. The charge usually shrinks each year until it disappears."
+   },
+   {
+    "key": "indexStandIn",
+    "term": "Index stand-in",
+    "short": "A fund that tracks the same index, used to estimate how a segment is doing between statements.",
+    "long": "Insurers only report once a quarter. The lab uses a fund that follows the same index, such as SPY for the S&P 500, to show roughly how far the index has moved since the segment started. It's an estimate: the fund includes dividends and fees slightly differently from the index itself."
+   }
+  ]
+ },
+ {
   "title": "Politicians' trades",
   "entries": [
    {

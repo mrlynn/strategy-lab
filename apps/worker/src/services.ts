@@ -4,6 +4,7 @@ import {
   lastBarDates,
   activeAlertSymbols,
   readyMyStockSymbols,
+  retirementSymbols,
   savedTickerSymbols,
   syncMyStockCoverage,
   updateMyStock,
@@ -129,9 +130,12 @@ export async function refreshUniverse(
   const ticker = opts.symbols?.length ? [] : await tickerSymbolsWithPrices(db);
   // The market hub's funds, once refresh-market has done their first download.
   const hub = opts.symbols?.length ? [] : await withPrices(db, MARKET_HUB_FUNDS);
+  // Funds inside retirement accounts and each annuity segment's index stand-in,
+  // after their first download (the save queues a look-up for each).
+  const retirement = opts.symbols?.length ? [] : await withPrices(db, await retirementSymbols(db));
   const symbols = opts.symbols?.length
     ? opts.symbols
-    : [...new Set([...env.universe, ...mine, ...watched, ...ticker, ...hub])];
+    : [...new Set([...env.universe, ...mine, ...watched, ...ticker, ...hub, ...retirement])];
   let from = opts.from;
   if (!from) {
     const last = await lastBarDates(db, symbols);
