@@ -23,15 +23,15 @@ back to the same document, which the page shows as a progress bar.
 Every weekday after the close (4:30 PM New York time by default; Settings › Market data can change
 the time or switch it off), the worker queues `refresh-bars`. When that finishes, it queues the rest:
 
-| Job                   | Does                                                                                                                     | Needs                                                        |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
-| `refresh-bars`        | New daily prices, splits and dividends for the default funds, your stocks, holdings, awards, alerts and the ticker strip | Alpaca                                                       |
-| `daily-update`        | Today page signals and play-money pots                                                                                   | prices                                                       |
-| `refresh-screener`    | Screener numbers (and S&P 500 prices, once the screener is set up)                                                       | Alpaca                                                       |
-| `refresh-politicians` | New Congress trade reports and their tickers' prices (if on in Settings)                                                 | none                                                         |
-| `refresh-market`      | Market page: indexes, yields, oil, Bitcoin, headlines, earnings dates, the AI's story                                    | Alpaca; Finnhub for earnings; Ollama for the story           |
-| `refresh-news`        | News and SEC filings for everything you follow, read by the local AI (if on in Settings)                                 | Alpaca; `SEC_CONTACT_EMAIL` for filings; Ollama for readings |
-| `refresh-symbols`     | Weekly list of every US ticker, for search                                                                               | Alpaca                                                       |
+| Job                   | Does                                                                                                                                                                                                       | Needs                                                        |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `refresh-bars`        | New daily prices, splits and dividends for the default funds, your stocks, holdings, awards, retirement-account funds (and the funds that track each annuity segment's index), alerts and the ticker strip | Alpaca                                                       |
+| `daily-update`        | Today page signals and play-money pots                                                                                                                                                                     | prices                                                       |
+| `refresh-screener`    | Screener numbers (and S&P 500 prices, once the screener is set up)                                                                                                                                         | Alpaca                                                       |
+| `refresh-politicians` | New Congress trade reports and their tickers' prices (if on in Settings)                                                                                                                                   | none                                                         |
+| `refresh-market`      | Market page: indexes, yields, oil, Bitcoin, headlines, earnings dates, the AI's story                                                                                                                      | Alpaca; Finnhub for earnings; Ollama for the story           |
+| `refresh-news`        | News and SEC filings for everything you follow, read by the local AI (if on in Settings)                                                                                                                   | Alpaca; `SEC_CONTACT_EMAIL` for filings; Ollama for readings |
+| `refresh-symbols`     | Weekly list of every US ticker, for search                                                                                                                                                                 | Alpaca                                                       |
 
 Missing keys don't break anything: a job without what it needs skips that part and says so.
 

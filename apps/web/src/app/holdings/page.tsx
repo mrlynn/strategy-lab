@@ -23,13 +23,19 @@ import { Term } from "@/components/Term";
 import { day, money, pct, signedPct } from "@/lib/format";
 import { loadPortfolio } from "@/lib/holdings";
 import { loadAwards } from "@/lib/rsu";
+import { loadRetirement } from "@/lib/retirement";
+import { Stat } from "@/components/Stat";
+import Grid from "@mui/material/Grid";
+import { RETIREMENT_ACCOUNT_TYPES } from "@strategy-lab/shared";
 import { PageHeader } from "@/components/PageHeader";
 import { StockLogo } from "@/components/stocks/StockLogo";
 
 export const dynamic = "force-dynamic";
 
 export default async function HoldingsPage() {
-  const [pf, awards] = await Promise.all([loadPortfolio(), loadAwards()]);
+  const [pf, awards, rt] = await Promise.all([loadPortfolio(), loadAwards(), loadRetirement()]);
+  const stocksTotal = pf.totals.value + (pf.totals.cash ?? 0);
+  const hasRetirement = rt.accounts.length > 0;
   const accounts = [...new Set(pf.rows.map((r) => r.holding.account))];
   const multi = accounts.length > 1;
   const empty = pf.rows.length === 0;
@@ -52,6 +58,49 @@ export default async function HoldingsPage() {
           to show what each one is worth and how much it has gained, and to make the what-ifs and
           Ask AI answers about your actual money. It only reads; it can never trade.
         </PageExplainer>
+
+        {hasRetirement && (
+          <Card>
+            <CardContent>
+              <Typography variant="h2" gutterBottom>
+                Everything together
+              </Typography>
+              <Grid container spacing={2}>
+                <Grid size={{ xs: 12, md: 3 }}>
+                  <Stat label="Total" size="large" sub="Stocks, funds, cash and retirement">
+                    {money(stocksTotal + rt.total, 0)}
+                  </Stat>
+                </Grid>
+                <Grid size={{ xs: 6, md: 3 }}>
+                  <Stat
+                    label="Stocks, funds and cash"
+                    sub={pf.asOf ? `At the ${day(pf.asOf)} close` : undefined}
+                  >
+                    {money(stocksTotal, 0)}
+                  </Stat>
+                </Grid>
+                <Grid size={{ xs: 6, md: 3 }}>
+                  <Stat
+                    label={<Term k="retirementAccount">Retirement accounts</Term>}
+                    sub="Latest statements"
+                  >
+                    {money(rt.total, 0)}
+                  </Stat>
+                </Grid>
+                {awards.totals.unvestedValue != null && awards.totals.unvestedValue > 0 && (
+                  <Grid size={{ xs: 6, md: 3 }}>
+                    <Stat
+                      label={<Term k="unvested">Awards still to vest</Term>}
+                      sub="Not counted in the total: not yours yet"
+                    >
+                      {money(awards.totals.unvestedValue, 0)}
+                    </Stat>
+                  </Grid>
+                )}
+              </Grid>
+            </CardContent>
+          </Card>
+        )}
 
         {empty ? (
           <Card>
@@ -199,6 +248,31 @@ export default async function HoldingsPage() {
             </Typography>
           </>
         )}
+
+        <Card>
+          <CardContent>
+            <Stack direction="row" sx={{ alignItems: "center", gap: 2, flexWrap: "wrap" }}>
+              <Box sx={{ flexGrow: 1, minWidth: 260 }}>
+                <Typography variant="h2" gutterBottom>
+                  <Term k="retirementAccount">Retirement accounts</Term>
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {hasRetirement
+                    ? rt.accounts
+                        .map(
+                          (v) =>
+                            `${v.account.name}${v.account.name.includes(RETIREMENT_ACCOUNT_TYPES[v.account.accountType].label) ? "" : ` (${RETIREMENT_ACCOUNT_TYPES[v.account.accountType].label})`}: ${money(v.valueNow, 0)}${v.latest ? ` on ${day(v.valueDate ?? v.latest.asOf)}` : ""}`,
+                        )
+                        .join(". ") + "."
+                    : "IRAs, 401(k)s and annuities. Drop in a statement PDF and the lab reads it, keeps a history of its value, and explains how it's invested."}
+                </Typography>
+              </Box>
+              <LinkButton variant="outlined" href="/holdings/retirement">
+                {hasRetirement ? "See retirement accounts" : "Add a retirement account"}
+              </LinkButton>
+            </Stack>
+          </CardContent>
+        </Card>
 
         <Card>
           <CardContent>

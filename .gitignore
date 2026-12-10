@@ -21,6 +21,10 @@ apps/web/AGENTS.md
 *.xls
 !apps/web/src/lib/fixtures/*.xlsx
 
+# Statements (retirement accounts etc.) hold real names and balances
+*.pdf
+!apps/worker/src/politicians/fixtures/*.pdf
+
 # Mac app build output (npm run app:build)
 apps/desktop/dist/
 apps/desktop/build/

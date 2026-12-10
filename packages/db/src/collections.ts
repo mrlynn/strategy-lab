@@ -40,6 +40,8 @@ export const COLLECTIONS = {
   brokerAccounts: "broker_accounts",
   holdingImports: "holding_imports",
   rsuGrants: "rsu_grants",
+  retirementAccounts: "retirement_accounts",
+  retirementStatements: "retirement_statements",
   politicianFilings: "politician_filings",
   politicianTrades: "politician_trades",
   followedPoliticians: "followed_politicians",
