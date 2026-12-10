@@ -6,6 +6,28 @@ export interface TickerSettings {
   /** Tickers in the order they scroll past. */
   symbols: string[];
   speed: TickerSpeed;
+  /** Live prices while the market trades (free IEX feed through Alpaca, Finnhub as backup). */
+  live: boolean;
+  /** Briefly light a price up green or red when it changes. */
+  flash: boolean;
+  /** A tiny chart of the day next to each price. */
+  chart: boolean;
+}
+
+/** Defaults for the switches added after the ticker first shipped. */
+export const TICKER_SWITCH_DEFAULTS = { live: true, flash: true, chart: true } as const;
+
+/** Fills in anything missing from older saved settings and drops junk. */
+export function normalizeTickerSettings(input: Partial<TickerSettings>): TickerSettings {
+  const bool = (v: unknown, d: boolean) => (typeof v === "boolean" ? v : d);
+  return {
+    enabled: bool(input.enabled, true),
+    symbols: cleanTickerList(Array.isArray(input.symbols) ? input.symbols : []),
+    speed: isTickerSpeed(input.speed) ? input.speed : "normal",
+    live: bool(input.live, TICKER_SWITCH_DEFAULTS.live),
+    flash: bool(input.flash, TICKER_SWITCH_DEFAULTS.flash),
+    chart: bool(input.chart, TICKER_SWITCH_DEFAULTS.chart),
+  };
 }
 
 /** The big three market funds everyone glances at: S&P 500, Nasdaq 100, Dow. */
@@ -47,6 +69,7 @@ export function defaultTickerSettings(ownSymbols: readonly string[]): TickerSett
     enabled: true,
     symbols: cleanTickerList([...TICKER_STARTERS, ...ownSymbols]),
     speed: "normal",
+    ...TICKER_SWITCH_DEFAULTS,
   };
 }
 

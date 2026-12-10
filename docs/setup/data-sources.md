@@ -31,6 +31,14 @@ is a one-person tool, and several of these sources don't allow republishing thei
   data; it never places orders on any account.
 - **Limits:** 200 requests a minute on the free plan. Free-plan daily bars come from the full
   consolidated feed, so they match what you'd see elsewhere. History starts in 2016.
+- **Live ticker prices:** while the market trades (4 AM to 8 PM New York time on market days), the
+  web server opens Alpaca's free real-time stream (`wss://stream.data.alpaca.markets/v2/iex`) for
+  the ticker's symbols and passes prices to the browser. Keys stay on the server. The free feed is
+  IEX, one exchange, so a price can be a few cents off the consolidated price; the official close
+  from the nightly download replaces it. Free limits: 30 live symbols and **one connection per
+  account**, so running two copies of the app (say `npm run dev` and the desktop app) leaves the
+  second one refreshing every 15 seconds instead. A snapshot every minute and 5-minute bars (for
+  the ticker's mini charts) keep it honest; nothing streams when nobody has the app open.
 - **Terms:** market data on the free plan is for your own use; don't republish it.
 - **How it's stored:** `bars` keeps raw prices exactly as traded; splits and dividends go in
   `corporate_actions` and are applied when a test runs. See "How prices are stored" in the main
@@ -61,8 +69,10 @@ is a one-person tool, and several of these sources don't allow republishing thei
 <https://finnhub.io> · key: `FINNHUB_API_KEY` · optional
 
 - **What:** about a year of company headlines from more outlets, and upcoming earnings dates for
-  your stocks on the Market page.
-- **Limits (free):** 60 requests a minute.
+  your stocks on the Market page. Also a backup live-price stream for the ticker: tickers past
+  Alpaca's 30, or all of them if Alpaca's live feed is unavailable (or the only live source, if
+  there are no Alpaca keys).
+- **Limits (free):** 60 requests a minute; 50 live symbols.
 - **Terms:** the free plan is for personal use.
 
 ## Congress trade reports

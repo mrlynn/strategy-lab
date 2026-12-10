@@ -40,7 +40,7 @@ export function keyStatuses(env: NodeJS.ProcessEnv = process.env): KeyStatus[] {
         has(env.ALPACA_API_KEY_ID) &&
         (has(env.ALPACA_API_SECRET_KEY) || has(env.ALPACA_API_SECRET)),
       needed: "required",
-      usedFor: "Daily prices, the stock search list and news headlines",
+      usedFor: "Daily prices, live ticker prices, the stock search list and news headlines",
     },
     {
       name: "sec",
@@ -56,7 +56,7 @@ export function keyStatuses(env: NodeJS.ProcessEnv = process.env): KeyStatus[] {
       vars: ["FINNHUB_API_KEY"],
       set: has(env.FINNHUB_API_KEY),
       needed: "optional",
-      usedFor: "About a year of extra headlines per stock",
+      usedFor: "About a year of extra headlines per stock, and a backup for live ticker prices",
     },
     {
       name: "tiingo",
