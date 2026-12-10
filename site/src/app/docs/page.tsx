@@ -27,9 +27,9 @@ export default function DocsHome() {
   const docs = allDocs();
   return (
     <div className="docs-grid" style={{ gridTemplateColumns: undefined }}>
-      <DocsSide docs={docs} />
+      <DocsSide sections={SECTIONS} docs={docs} />
       <div style={{ gridColumn: "span 2" }}>
-        <DocsMobileNav docs={docs} />
+        <DocsMobileNav sections={SECTIONS} docs={docs} />
         <Typography variant="overline" color="primary" component="p">
           Docs
         </Typography>
@@ -47,8 +47,8 @@ export default function DocsHome() {
             In a hurry?
           </Typography>
           <Typography color="text.secondary" sx={{ mb: 2 }}>
-            Four lines on a Mac or Linux. The <Link href="/docs/quick-start/">quick start</Link>{" "}
-            has the Windows version and what to expect at each step.
+            Four lines on a Mac or Linux. The <Link href="/docs/quick-start/">quick start</Link> has
+            the Windows version and what to expect at each step.
           </Typography>
           <Box
             component="pre"

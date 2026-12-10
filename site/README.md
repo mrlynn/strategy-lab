@@ -16,7 +16,10 @@ npm run build      # static site in site/out
 | Path | What |
 | --- | --- |
 | `src/app/page.tsx` | Home page |
-| `content/docs/*.md` | The guides. Front matter sets title, description, section and order. |
+| `src/app/start/`, `src/lib/path.ts` | "Find your path": the five questions and how answers become a plan |
+| `content/docs/*.md` | The install guides (`/docs/…`). Front matter sets title, description, section and order. |
+| `content/learn/*.md` | The lessons (`/learn/…`). Front matter also sets `level` and `minutes`; tracks are in `src/lib/learn.ts`. |
+| `content/glossary.json` | Copied from the app's `packages/shared/src/glossary.ts` by `npm run sync:glossary`. Rerun it when the app's glossary changes. |
 | `src/lib/docs.ts` | Turns the guides into pages. Sections are listed in `SECTIONS`. |
 | `public/shots/` | Screenshots (demo data only, names masked), WebP, 1600 px wide |
 | `public/media/` | The 87-second tour video and its poster (copies of `docs/media`) |
@@ -36,10 +39,15 @@ Linux steps
 :::note Optional title
 A callout. Also :::tip and :::warning.
 :::
+
+:::check A question for the reader?
+The answer, hidden until they click.
+:::
 ```
 
 `@docker` and `@atlas` also work as tabs. The tabs start on the reader's own system and stay in step
-across the page. Links to other guides are written as `quick-start.md` and become `/docs/quick-start/`.
+across the page. Links within a folder are written as `quick-start.md`; across folders as
+`docs:quick-start.md` or `learn:overfitting.md`.
 
 ## Keeping the guides in step with the app
 

@@ -477,3 +477,44 @@ img {
   text-align: right;
   grid-column: 2;
 }
+
+/* Self-check questions in lessons */
+.check {
+  margin: 0 0 1em;
+  border: 1px solid var(--sl-border);
+  border-radius: 12px;
+  background: var(--sl-paper);
+}
+.check summary {
+  cursor: pointer;
+  padding: 12px 16px;
+  font-weight: 600;
+  list-style: none;
+}
+.check summary::before {
+  content: "?";
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 10px;
+  border-radius: 50%;
+  font-size: 0.8rem;
+  background: color-mix(in srgb, var(--sl-accent) 15%, transparent);
+  color: var(--sl-accent);
+}
+.check[open] summary {
+  border-bottom: 1px solid var(--sl-border);
+}
+.check-body {
+  padding: 12px 16px 4px;
+}
+
+/* Personal plan links */
+.plan a {
+  color: var(--sl-accent);
+  text-decoration: none;
+}
+.plan a:hover {
+  text-decoration: underline;
+}
