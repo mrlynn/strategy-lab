@@ -133,7 +133,7 @@ export function tradingDayOn(
   return fallbackTradingDay(date);
 }
 
-function stepTradingDay(
+export function stepTradingDay(
   from: string,
   dir: 1 | -1,
   calendar: readonly TradingDay[] | null,
