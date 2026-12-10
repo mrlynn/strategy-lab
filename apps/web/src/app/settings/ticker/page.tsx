@@ -12,6 +12,8 @@ import { TICKER_STARTERS } from "@strategy-lab/shared";
 import { PageExplainer } from "@/components/PageExplainer";
 import { AutoRefresh } from "@/components/run/AutoRefresh";
 import { getDb } from "@/lib/db";
+import { alpacaKeys } from "@/lib/live/alpaca";
+import { finnhubKey } from "@/lib/live/finnhub";
 import { ETF_NAMES } from "@/lib/format";
 import { TickerSettingsForm, type SymbolStatus } from "./TickerSettingsForm";
 import { SectionHeader } from "@/components/settings/SectionHeader";
@@ -75,15 +77,17 @@ export default async function TickerSettingsPage() {
       <Stack spacing={3}>
         <SectionHeader id="ticker" />
         <PageExplainer>
-          the strip of prices scrolling across the top of every page is a quick glance at how the
-          market and your stocks did on the last trading day. Pick which tickers it shows, in what
-          order, and how fast it moves. Click any price in the strip to open that stock&apos;s page.
+          the strip of prices scrolling across the top of every page is a quick glance at the market
+          and your stocks: live while the market is open, the last closing price when it isn&apos;t.
+          Pick which tickers it shows, in what order, and how fast it moves. Click any price in the
+          strip to open that stock&apos;s page.
         </PageExplainer>
         <TickerSettingsForm
           initial={settings}
           status={status}
           own={own}
           starters={[...TICKER_STARTERS]}
+          liveSources={{ alpaca: alpacaKeys() != null, finnhub: finnhubKey() != null }}
         />
       </Stack>
     </>

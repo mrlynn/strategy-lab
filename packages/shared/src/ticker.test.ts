@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { TICKER_MAX_SYMBOLS, cleanTicker, cleanTickerList, defaultTickerSettings } from "./ticker";
+import {
+  TICKER_MAX_SYMBOLS,
+  cleanTicker,
+  cleanTickerList,
+  defaultTickerSettings,
+  normalizeTickerSettings,
+} from "./ticker";
 
 describe("ticker settings", () => {
   it("cleans typed tickers", () => {
@@ -24,6 +30,20 @@ describe("ticker settings", () => {
       enabled: true,
       symbols: ["SPY", "QQQ", "DIA", "ACME", "AAPL"],
       speed: "normal",
+      live: true,
+      flash: true,
+      chart: true,
+    });
+  });
+
+  it("fills in switches missing from settings saved before live prices", () => {
+    expect(normalizeTickerSettings({ enabled: false, symbols: ["spy"], speed: "fast" })).toEqual({
+      enabled: false,
+      symbols: ["SPY"],
+      speed: "fast",
+      live: true,
+      flash: true,
+      chart: true,
     });
   });
 });

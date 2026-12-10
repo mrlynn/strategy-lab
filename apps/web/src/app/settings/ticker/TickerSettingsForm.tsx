@@ -64,16 +64,23 @@ export function TickerSettingsForm({
   status,
   own,
   starters,
+  liveSources,
 }: {
   initial: TickerSettings;
   status: Record<string, SymbolStatus>;
   own: string[];
   starters: string[];
+  /** Which free live-price keys are in .env.local. */
+  liveSources: { alpaca: boolean; finnhub: boolean };
 }) {
   const router = useRouter();
   const [enabled, setEnabled] = useState(initial.enabled);
   const [speed, setSpeed] = useState<TickerSpeed>(initial.speed);
   const [symbols, setSymbols] = useState<string[]>(initial.symbols);
+  const [live, setLive] = useState(initial.live);
+  const [flash, setFlash] = useState(initial.flash);
+  const [chart, setChart] = useState(initial.chart);
+  const canLive = liveSources.alpaca || liveSources.finnhub;
   const [savedSymbols, setSavedSymbols] = useState(() => new Set(initial.symbols));
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
@@ -84,8 +91,11 @@ export function TickerSettingsForm({
     () =>
       enabled !== initial.enabled ||
       speed !== initial.speed ||
+      live !== initial.live ||
+      flash !== initial.flash ||
+      chart !== initial.chart ||
       symbols.join(",") !== initial.symbols.join(","),
-    [enabled, speed, symbols, initial],
+    [enabled, speed, symbols, live, flash, chart, initial],
   );
   const full = symbols.length >= TICKER_MAX_SYMBOLS;
 
@@ -119,7 +129,7 @@ export function TickerSettingsForm({
   const save = () =>
     start(async () => {
       try {
-        const { downloading } = await saveTicker({ enabled, speed, symbols });
+        const { downloading } = await saveTicker({ enabled, speed, symbols, live, flash, chart });
         setSavedSymbols(new Set(symbols));
         setMessage({
           ok: true,
@@ -145,9 +155,10 @@ export function TickerSettingsForm({
               Price ticker
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              Prices are each stock&apos;s closing price from the last trading day, not live prices.
-              They update every evening after the market closes (4 PM New York time). Green with ▲
-              means it ended the day higher than the day before; red with ▼ means lower.
+              While the stock market is open (9:30 AM to 4 PM New York time, weekdays), prices
+              change as trades happen. Outside those hours each stock shows its last closing price,
+              with a small PRE or AH tag for trading before the open or after the close. Green with
+              ▲ means higher than the day before; red with ▼ means lower.
             </Typography>
           </Box>
 
@@ -155,6 +166,68 @@ export function TickerSettingsForm({
             control={<Switch checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />}
             label="Show the scrolling ticker at the top of every page"
           />
+
+          <Box sx={{ opacity: enabled ? 1 : 0.5 }}>
+            <Typography variant="subtitle2" gutterBottom>
+              Live prices
+            </Typography>
+            <Stack spacing={0.5}>
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={live && canLive}
+                    disabled={!enabled || !canLive}
+                    onChange={(e) => setLive(e.target.checked)}
+                  />
+                }
+                label="Update prices live while the market is open"
+              />
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={flash}
+                    disabled={!enabled}
+                    onChange={(e) => setFlash(e.target.checked)}
+                  />
+                }
+                label="Flash a price green or red when it changes"
+              />
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={chart}
+                    disabled={!enabled}
+                    onChange={(e) => setChart(e.target.checked)}
+                  />
+                }
+                label="Show a tiny chart of the day next to each price"
+              />
+            </Stack>
+            {canLive ? (
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{ display: "block", mt: 0.5 }}
+              >
+                Free, using{" "}
+                {liveSources.alpaca
+                  ? `your Alpaca keys${liveSources.finnhub ? " (with Finnhub as a backup)" : ""}`
+                  : "your Finnhub key"}
+                . Live prices come from IEX, one of the US stock exchanges, so a price can be a few
+                cents off the official one; the official close replaces it each evening.
+                {liveSources.alpaca &&
+                  " Alpaca's free plan streams up to 30 tickers; any beyond that update every minute" +
+                    (liveSources.finnhub ? " (or live through Finnhub)." : ".")}
+              </Typography>
+            ) : (
+              <Alert severity="info" sx={{ mt: 1 }}>
+                Live prices need a free key in <code>.env.local</code>: your Alpaca paper-trading
+                keys (<code>ALPACA_API_KEY_ID</code> and <code>ALPACA_API_SECRET_KEY</code>), or a
+                Finnhub key (<code>FINNHUB_API_KEY</code>). Until then the ticker shows last closing
+                prices.
+              </Alert>
+            )}
+          </Box>
 
           <Box sx={{ opacity: enabled ? 1 : 0.5 }}>
             <Typography variant="subtitle2" gutterBottom>
@@ -175,8 +248,9 @@ export function TickerSettingsForm({
               ))}
             </ToggleButtonGroup>
             <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
-              It also pauses while your mouse is over it, and has a pause button. If your computer
-              is set to reduce motion, it stays still and you can scroll it sideways instead.
+              It glides to a stop while your mouse is over it, and has a pause button. The table
+              button next to it lists every price at once. If your computer is set to reduce motion,
+              the strip stays still (scroll it sideways) and prices don&apos;t flash.
             </Typography>
           </Box>
 
@@ -307,6 +381,9 @@ export function TickerSettingsForm({
                 setEnabled(initial.enabled);
                 setSpeed(initial.speed);
                 setSymbols(initial.symbols);
+                setLive(initial.live);
+                setFlash(initial.flash);
+                setChart(initial.chart);
                 setMessage(null);
               }}
             >
