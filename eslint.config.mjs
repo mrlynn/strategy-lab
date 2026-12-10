@@ -5,7 +5,10 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["**/node_modules/**", "**/.next/**", "**/dist/**", "**/next-env.d.ts"] },
+  {
+    // site/ is the separate marketing site (strategy-lab.mlynn.dev) with its own package.json.
+    ignores: ["**/node_modules/**", "**/.next/**", "**/dist/**", "**/next-env.d.ts", "site/**"],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
