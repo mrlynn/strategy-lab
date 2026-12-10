@@ -455,7 +455,7 @@ export function TradingChart({
     const main = mainRef.current;
     if (!main) return;
     const lines = (alerts ?? [])
-      .filter((a) => a.status === "active")
+      .filter((a) => a.status === "active" && (a.kind ?? "price") === "price" && a.price > 0)
       .map((a) =>
         main.createPriceLine({
           price: a.price,

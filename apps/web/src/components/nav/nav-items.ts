@@ -10,6 +10,8 @@ export type NavIcon =
   | "news"
   | "pots"
   | "watchlist"
+  | "desk"
+  | "scanner"
   | "holdings"
   | "awards"
   | "stocks"
@@ -72,6 +74,23 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Watchlist",
         icon: "watchlist",
         hint: "Your price alerts and chart notes",
+      },
+    ],
+  },
+  {
+    title: "Day trading",
+    items: [
+      {
+        href: "/desk",
+        label: "Trading desk",
+        icon: "desk",
+        hint: "Linked minute charts, position sizing and a daily loss limit",
+      },
+      {
+        href: "/scanner",
+        label: "Scanner",
+        icon: "scanner",
+        hint: "Stocks gapping, moving, making new highs or trading unusual volume right now",
       },
     ],
   },

@@ -9,12 +9,19 @@ import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
-import { listAlerts, loadBars, stockNotesCollection } from "@strategy-lab/db";
+import {
+  describeAlert,
+  listAlerts,
+  loadBars,
+  recentAlertEvents,
+  stockNotesCollection,
+} from "@strategy-lab/db";
 import { ActionButton } from "@/components/ActionButton";
 import { AppShell } from "@/components/AppShell";
 import { PageExplainer } from "@/components/PageExplainer";
 import { TextLink } from "@/components/links";
-import { checkAlertsNow, removeAlert } from "@/app/stocks/watch-actions";
+import { checkAlertsNow, rearmAlertAction, removeAlert } from "@/app/stocks/watch-actions";
+import { firedText, alertView } from "@/lib/alerts";
 import { getDb } from "@/lib/db";
 import { day, money, signedPct } from "@/lib/format";
 import { PageHeader } from "@/components/PageHeader";
@@ -23,9 +30,10 @@ export const dynamic = "force-dynamic";
 
 export default async function WatchlistPage() {
   const db = getDb();
-  const [alerts, notes] = await Promise.all([
+  const [alerts, notes, events] = await Promise.all([
     listAlerts(db),
     stockNotesCollection(db).find({}).sort({ createdAt: -1 }).limit(30).toArray(),
+    recentAlertEvents(db, 15),
   ]);
   const symbols = [...new Set(alerts.map((a) => a.symbol))];
   const now = new Date();
@@ -50,10 +58,12 @@ export default async function WatchlistPage() {
           }
         />
         <PageExplainer>
-          set an alert on any stock&apos;s page (“Alerts and notes”). Each evening, after new prices
-          download, the lab checks every waiting alert against that day&apos;s closing price. When
-          one is hit it shows at the top of the Today page. Stocks with an alert get their prices
-          refreshed every evening even if they aren&apos;t on My stocks.
+          set an alert on any stock&apos;s page (“Alerts and notes”) or from the Scanner and Trading
+          desk. <b>Live</b> alerts are checked about every 30 seconds while the market is open and
+          pop up in the app the moment they go off (and as a system notification if you allow it).
+          <b>At the close</b> alerts are checked each evening against the closing price. Either kind
+          shows at the top of the Today page. Live checks run in the background worker, so the app
+          has to be running; a live price alert the day missed still fires on the close.
         </PageExplainer>
 
         <Card>
@@ -71,7 +81,8 @@ export default async function WatchlistPage() {
                 <TableHead>
                   <TableRow>
                     <TableCell>Stock</TableCell>
-                    <TableCell>Alert when it closes</TableCell>
+                    <TableCell>Alert when</TableCell>
+                    <TableCell>Checked</TableCell>
                     <TableCell align="right">Last close</TableCell>
                     <TableCell align="right">Still to go</TableCell>
                     <TableCell>Why</TableCell>
@@ -86,14 +97,22 @@ export default async function WatchlistPage() {
                         <TableCell>
                           <TextLink href={`/stocks/${a.symbol}`}>{a.symbol}</TextLink>
                         </TableCell>
+                        <TableCell>{describeAlert(a).replace(/^\S+ /, "")}</TableCell>
                         <TableCell>
-                          {a.direction} {money(a.price)}
+                          <Chip
+                            size="small"
+                            variant="outlined"
+                            color={a.when === "live" ? "success" : "default"}
+                            label={a.when === "live" ? "Live" : "At the close"}
+                          />
                         </TableCell>
                         <TableCell align="right">
                           {b ? `${money(b.c)} (${day(b.date)})` : "—"}
                         </TableCell>
                         <TableCell align="right">
-                          {b ? signedPct(a.price / b.c - 1) : "—"}
+                          {b && (a.kind ?? "price") === "price"
+                            ? signedPct(a.price / b.c - 1)
+                            : "—"}
                         </TableCell>
                         <TableCell>{a.note ?? ""}</TableCell>
                         <TableCell align="right">
@@ -125,8 +144,7 @@ export default async function WatchlistPage() {
                   <TableRow>
                     <TableCell>Stock</TableCell>
                     <TableCell>Alert</TableCell>
-                    <TableCell>Hit on</TableCell>
-                    <TableCell align="right">Close that day</TableCell>
+                    <TableCell>Went off</TableCell>
                     <TableCell>Why</TableCell>
                     <TableCell />
                   </TableRow>
@@ -137,16 +155,20 @@ export default async function WatchlistPage() {
                       <TableCell>
                         <TextLink href={`/stocks/${a.symbol}`}>{a.symbol}</TextLink>
                       </TableCell>
+                      <TableCell>{describeAlert(a).replace(/^\S+ /, "")}</TableCell>
                       <TableCell>
-                        closes {a.direction} {money(a.price)}
-                      </TableCell>
-                      <TableCell>
-                        {day(a.triggeredDate)}{" "}
+                        {firedText(alertView(a))}{" "}
                         {!a.seenAt && <Chip size="small" color="warning" label="New" />}
                       </TableCell>
-                      <TableCell align="right">{money(a.triggeredClose)}</TableCell>
                       <TableCell>{a.note ?? ""}</TableCell>
-                      <TableCell align="right">
+                      <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                        <ActionButton
+                          size="small"
+                          action={rearmAlertAction.bind(null, a._id.toHexString())}
+                          doneLabel="On again"
+                        >
+                          Turn back on
+                        </ActionButton>
                         <ActionButton
                           size="small"
                           color="error"
@@ -154,6 +176,42 @@ export default async function WatchlistPage() {
                         >
                           Delete
                         </ActionButton>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        )}
+
+        {events.length > 0 && (
+          <Card>
+            <CardContent>
+              <Typography variant="h2" gutterBottom>
+                Recent pop-ups
+              </Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                Everything that popped up lately: alerts, rule heads-ups and the daily loss limit.
+              </Typography>
+              <Table size="small">
+                <TableBody>
+                  {events.map((e) => (
+                    <TableRow key={e._id.toHexString()}>
+                      <TableCell sx={{ width: 150, whiteSpace: "nowrap" }}>
+                        {e.at.toLocaleString("en-US", {
+                          timeZone: "America/New_York",
+                          month: "short",
+                          day: "numeric",
+                          hour: "numeric",
+                          minute: "2-digit",
+                        })}
+                      </TableCell>
+                      <TableCell>
+                        <b>{e.title}</b>
+                        <Typography variant="body2" color="text.secondary">
+                          {e.body}
+                        </Typography>
                       </TableCell>
                     </TableRow>
                   ))}

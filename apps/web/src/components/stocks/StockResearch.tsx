@@ -5,6 +5,8 @@ import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Grid from "@mui/material/Grid";
 import Stack from "@mui/material/Stack";
+import ToggleButton from "@mui/material/ToggleButton";
+import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
 import { useCallback, useMemo, useState } from "react";
 import {
@@ -13,6 +15,7 @@ import {
   windowIndexes,
   type DateWindow,
 } from "@/components/chart/TradingChart";
+import { IntradayChart } from "@/components/chart/IntradayChart";
 import { Term } from "@/components/Term";
 import { WhatIfPanel, type OwnedPosition } from "@/components/whatif/WhatIfPanel";
 import type { AlertView, ChartData, NoteView } from "@/lib/chart-types";
@@ -99,25 +102,48 @@ export function StockResearch({
 }) {
   const [shown, setShown] = useState<DateWindow>(() => quickWindow(data.dates, "1y"));
   const [focus, setFocus] = useState<(DateWindow & { key: number }) | null>(null);
-  const onShow = useCallback((w: DateWindow) => setFocus({ ...w, key: Date.now() }), []);
+  const [view, setView] = useState<"daily" | "intraday">("daily");
+  const onShow = useCallback(
+    (w: DateWindow) => {
+      setView("daily");
+      setFocus({ ...w, key: Date.now() });
+    },
+    [setView],
+  );
 
   return (
     <Stack spacing={3}>
       <Card>
         <CardContent>
-          <Typography variant="h2" gutterBottom>
-            Chart
-          </Typography>
-          <Stack spacing={2}>
-            <TradingChart
-              data={data}
-              focus={focus}
-              onWindowChange={setShown}
-              notes={notes}
-              alerts={alerts}
-            />
-            <OnScreen data={data} w={shown} />
+          <Stack direction="row" sx={{ gap: 2, alignItems: "center", flexWrap: "wrap", mb: 1.5 }}>
+            <Typography variant="h2">Chart</Typography>
+            <ToggleButtonGroup
+              size="small"
+              exclusive
+              value={view}
+              onChange={(_, v: "daily" | "intraday" | null) => v && setView(v)}
+              aria-label="Chart view"
+            >
+              <ToggleButton value="daily">Daily · years</ToggleButton>
+              <ToggleButton value="intraday">
+                <Term k="intraday">Minutes · today</Term>
+              </ToggleButton>
+            </ToggleButtonGroup>
           </Stack>
+          {view === "daily" ? (
+            <Stack spacing={2}>
+              <TradingChart
+                data={data}
+                focus={focus}
+                onWindowChange={setShown}
+                notes={notes}
+                alerts={alerts}
+              />
+              <OnScreen data={data} w={shown} />
+            </Stack>
+          ) : (
+            <IntradayChart symbol={data.symbol} alerts={alerts} />
+          )}
         </CardContent>
       </Card>
       <Card>

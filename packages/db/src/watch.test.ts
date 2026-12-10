@@ -5,7 +5,13 @@ import { ensureCollections } from "./setup";
 import { insertMissingBars } from "./market-data";
 import {
   activeAlertSymbols,
+  activeLiveAlerts,
   addAlert,
+  addAlertEvent,
+  alertEventsSince,
+  describeAlert,
+  fireLiveAlert,
+  rearmAlert,
   addNote,
   alertHit,
   checkAlerts,
@@ -94,5 +100,49 @@ describe("price alerts and notes", () => {
     await addNote(db, { symbol: "ABC", date: "2026-03-04", text: "Earnings beat" });
     await addNote(db, { symbol: "ABC", date: "2026-03-02", text: "Bought 10" });
     expect((await listNotes(db, "ABC")).map((n) => n.text)).toEqual(["Bought 10", "Earnings beat"]);
+  });
+});
+
+describe("live alerts and the pop-up feed", () => {
+  it("fires a live alert once, adds one pop-up, and can be turned back on", async () => {
+    const id = await addAlert(db, {
+      symbol: "LIVE",
+      kind: "move",
+      direction: "below",
+      price: 999,
+      pct: 0.03,
+      afterDate: "2026-12-09",
+    });
+    const before = new Date(Date.now() - 1000);
+    const [a] = (await activeLiveAlerts(db)).filter((x) => x._id.equals(id));
+    expect(a).toMatchObject({ kind: "move", when: "live", price: 0, pct: 0.03 });
+    expect(describeAlert(a!)).toBe("LIVE is down 3.0% or more on the day");
+    expect(await fireLiveAlert(db, a!, 96.5, "It was $96.50.")).toBe(true);
+    expect(await fireLiveAlert(db, a!, 96.4, "again")).toBe(false);
+    const events = (await alertEventsSince(db, before)).filter((e) => e.symbol === "LIVE");
+    expect(events).toHaveLength(1);
+    expect(events[0]!.body).toBe("It was $96.50.");
+
+    await rearmAlert(db, id, "2026-12-10");
+    const again = (await activeLiveAlerts(db)).find((x) => x._id.equals(id));
+    expect(again?.triggeredAt).toBeUndefined();
+  });
+
+  it("nightly checks leave day-only alerts alone", async () => {
+    await addAlert(db, {
+      symbol: "VWAPX",
+      kind: "vwap",
+      direction: "above",
+      price: 0,
+      afterDate: "2026-01-01",
+    });
+    const fired = await checkAlerts(db);
+    expect(fired.some((f) => f.symbol === "VWAPX")).toBe(false);
+  });
+
+  it("drops duplicate pop-ups by key", async () => {
+    const e = { kind: "loss-limit" as const, title: "t", body: "b", dedupeKey: "loss:hit:x" };
+    expect(await addAlertEvent(db, e)).toBe(true);
+    expect(await addAlertEvent(db, e)).toBe(false);
   });
 });

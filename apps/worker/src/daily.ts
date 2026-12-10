@@ -26,7 +26,7 @@ import { nyClock } from "./schedule";
 
 const POT_BENCHMARK = "SPY";
 
-async function loadFor(db: Db, spec: StrategySpec, now: Date, extra: string[] = []) {
+export async function loadFor(db: Db, spec: StrategySpec, now: Date, extra: string[] = []) {
   if (spec.universe.type !== "symbols")
     throw new Error("Only symbol-list universes are supported.");
   const symbols = [...new Set([...spec.universe.symbols, spec.benchmark, ...extra])];

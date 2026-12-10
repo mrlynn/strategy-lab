@@ -7,6 +7,7 @@ import {
   deleteAlert,
   deleteNote,
   markAlertsSeen,
+  rearmAlert,
 } from "@strategy-lab/db";
 import { parseTickers } from "@strategy-lab/shared";
 import { ObjectId } from "mongodb";
@@ -42,28 +43,75 @@ export async function removeNote(symbol: string, id: string): Promise<void> {
   revalidatePath(`/stocks/${symbol}`);
 }
 
+export interface AlertInput {
+  symbol: string;
+  kind?: "price" | "move" | "vwap" | "volume";
+  direction: "above" | "below";
+  /** kind "price". */
+  price?: number;
+  /** kind "move": percent, e.g. 3 for 3%. */
+  pct?: number;
+  /** kind "volume": times normal. */
+  ratio?: number;
+  /** Price alerts: check during the day ("live", default) or at the close. */
+  when?: "live" | "close";
+  afterDate: string;
+  note?: string;
+}
+
+/** Old call shape kept for existing callers: a price alert. */
 export async function saveAlert(
   symbol: string,
   direction: "above" | "below",
   price: number,
   afterDate: string,
   note: string,
+  when: "live" | "close" = "close",
 ): Promise<Outcome> {
+  return saveAnyAlert({ symbol, kind: "price", direction, price, afterDate, note, when });
+}
+
+export async function saveAnyAlert(input: AlertInput): Promise<Outcome> {
   await requireSession();
-  const sym = oneSymbol(symbol);
+  const sym = oneSymbol(input.symbol);
   if (!sym) return { ok: false, error: "Unknown ticker." };
+  const kind = input.kind ?? "price";
+  if (!["price", "move", "vwap", "volume"].includes(kind))
+    return { ok: false, error: "Unknown alert type." };
+  const direction = input.direction;
   if (direction !== "above" && direction !== "below")
     return { ok: false, error: "Pick above or below." };
-  if (!(price > 0) || price > 1e7) return { ok: false, error: "Type a price, like 150." };
-  if (!isDay(afterDate)) return { ok: false, error: "Missing the last price date." };
+  const price = Number(input.price);
+  const pct = Number(input.pct);
+  const ratio = Number(input.ratio);
+  if (kind === "price" && (!(price > 0) || price > 1e7))
+    return { ok: false, error: "Type a price, like 150." };
+  if (kind === "move" && (!(pct > 0) || pct > 100))
+    return { ok: false, error: "Type a move between 0.1% and 100%." };
+  if (kind === "volume" && (!(ratio >= 1.2) || ratio > 50))
+    return { ok: false, error: "Type how many times normal volume, between 1.2 and 50." };
+  if (!isDay(input.afterDate)) return { ok: false, error: "Missing the last price date." };
   await addAlert(getDb(), {
     symbol: sym,
+    kind,
     direction,
-    price: Math.round(price * 100) / 100,
-    afterDate,
-    note: note.trim().slice(0, 500),
+    price: kind === "price" ? Math.round(price * 100) / 100 : 0,
+    ...(kind === "move" ? { pct: pct / 100 } : {}),
+    ...(kind === "volume" ? { ratio } : {}),
+    when: kind === "price" ? (input.when === "close" ? "close" : "live") : "live",
+    afterDate: input.afterDate,
+    note: (input.note ?? "").trim().slice(0, 500),
   });
   revalidatePath(`/stocks/${sym}`);
+  revalidatePath("/watchlist");
+  return { ok: true };
+}
+
+/** Turns a triggered alert back on, counting from today. */
+export async function rearmAlertAction(id: string): Promise<Outcome> {
+  await requireSession();
+  if (!ObjectId.isValid(id)) return { ok: false, error: "Unknown alert." };
+  await rearmAlert(getDb(), new ObjectId(id), new Date().toISOString().slice(0, 10));
   revalidatePath("/watchlist");
   return { ok: true };
 }

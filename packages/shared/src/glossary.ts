@@ -773,6 +773,114 @@ export const MARKET_GLOSSARY = {
   },
 } as const satisfies Record<string, GlossaryEntry>;
 
+export const DAY_TRADING_GLOSSARY = {
+  dayTrading: {
+    term: "Day trading",
+    short:
+      "Buying and selling the same stock within one day, to profit from moves of minutes or hours.",
+    long: "Day traders end most days with no positions, so nothing can surprise them overnight. It's hard: studies of real accounts find most day traders lose money after costs. The tools on the Trading desk help you watch and practice; the app never places orders.",
+    goodBad:
+      "If you try it, start with play money or tiny amounts, set a daily loss limit, and keep a record of every trade.",
+  },
+  intraday: {
+    term: "Intraday chart",
+    short: "A chart of one day's trading, where each candle covers minutes instead of a whole day.",
+    long: "A 5-minute chart of a full session has 78 candles (6½ hours × 12). Shorter candles show every wiggle; longer ones show the shape of the day. The candles here come from the free IEX feed, so their volume is IEX's share of trading only.",
+  },
+  timeframe: {
+    term: "Timeframe (1, 5, 15 minutes)",
+    short: "How much time each candle on the chart covers.",
+    long: "On a 1-minute chart each candle is one minute of trading; on a 15-minute chart it's fifteen. Many day traders watch a 5-minute chart to decide and a 1-minute chart to time the entry.",
+  },
+  vwap: {
+    term: "VWAP (volume-weighted average price)",
+    short: "The average price paid for every share traded so far today.",
+    long: "Every trade counts by how many shares changed hands, so busy moments count more. It restarts at each day's opening bell. Big funds judge their own buying against it, which is why day traders watch it: above VWAP, today's buyers are on average making money; below it, they're losing.",
+    goodBad:
+      "Price holding above a rising VWAP is a sign of strength; repeatedly failing to get back above it is a sign of weakness. It's a guide, not a rule.",
+  },
+  ema9: {
+    term: "9-period EMA",
+    short: "A fast average of the last 9 candles, with recent ones counting more.",
+    long: "On a 5-minute chart that's the last 45 minutes. Day traders use it to see the short-term direction: candles riding above it mean the stock is moving up now.",
+  },
+  extendedHours: {
+    term: "Pre-market and after-hours",
+    short:
+      "Trading before the 9:30 AM open (from 4 AM) and after the 4 PM close (until 8 PM), New York time.",
+    long: "Fewer people trade then, so prices jump around more and the gap between buy and sell prices is wider. News like earnings often comes out in these hours. The intraday chart draws these candles faded.",
+  },
+  prevClose: {
+    term: "Previous close",
+    short: "Yesterday's final price, which today's change is measured from.",
+    long: "The dashed line on the intraday chart. A stock that's above it is up on the day.",
+  },
+  gap: {
+    term: "Gap",
+    short: "When a stock opens well above or below where it closed the day before.",
+    long: "If it closed at $100 and opens at $105, it 'gapped up' 5%. Gaps usually come from overnight news: earnings, an upgrade, a deal. Day traders watch whether a gap keeps going ('gap and go') or slides back toward yesterday's close ('gap fill').",
+  },
+  dayChange: {
+    term: "Change on the day",
+    short: "How far the price has moved since yesterday's close.",
+    long: "A stock at $103 that closed yesterday at $100 is up 3% on the day.",
+  },
+  relativeVolume: {
+    term: "Relative volume",
+    short: "How busy a stock is compared with normal for this time of day.",
+    long: "1× is a normal day; 3× means three times more shares have traded than usually have by now. The comparison allows for the fact that trading is heaviest right after the open and before the close. A stock trading far more than usual is usually reacting to news.",
+    goodBad: "Over 2× is unusual, over 5× is a big event. Here both sides come from the IEX feed.",
+  },
+  scanner: {
+    term: "Scanner",
+    short: "A list that finds stocks matching a condition right now, like 'opened 3% higher'.",
+    long: "Day traders scan a few hundred stocks every morning for the handful that are moving or busy, then study those on a chart. The Scanner page checks the S&P 500 or your own stocks about every 30 seconds while the market is open.",
+  },
+  liveAlert: {
+    term: "Live alert",
+    short:
+      "An alert checked about every 30 seconds while the market is open, not just at the close.",
+    long: "It pops up in the app (and as a system notification if you allow it) the moment the condition is met: a price, a big move on the day, a cross of VWAP, or unusual volume. It fires once; turn it back on from the Watchlist if you want it again.",
+  },
+  positionSize: {
+    term: "Position size",
+    short: "How many shares to buy, worked out from how much you're willing to lose.",
+    long: "Decide your stop (where you're wrong) and the most you'll lose (say 1% of $10,000 = $100). If you buy at $50 with a stop at $48, each share can lose $2, so you buy 50 shares. Size comes from the risk, not from a hunch.",
+    goodBad: "Most professionals risk 0.5% to 2% of their account on one trade.",
+  },
+  riskPerTrade: {
+    term: "Risk per trade",
+    short: "The most you'll lose on one trade if your stop is hit, as a share of your account.",
+    long: "Risking 1% means ten losing trades in a row cost you about 10%, which you can recover from. Risking 10% means the same streak takes two-thirds of the account.",
+  },
+  rMultiple: {
+    term: "R (reward-to-risk)",
+    short: "Profit measured in units of what you risked: 2R means you made twice what you risked.",
+    long: "If you risked $100 and made $200, that's +2R; a stopped-out loss is −1R. With winners of 2R, you only need to be right more than a third of the time to come out ahead.",
+  },
+  dailyLossLimit: {
+    term: "Daily loss limit",
+    short: "A dollar amount where you stop trading for the day, no matter what.",
+    long: "Bad days lead to revenge trades: bigger, faster bets to win the money back. A loss limit set in a calm moment protects you from yourself. The desk counts the trades you type in (and optionally what you own) and warns you at 75% and at the limit.",
+  },
+  patternDayTrader: {
+    term: "Pattern day trader rule",
+    short:
+      "A US broker rule: 4 or more day trades in 5 business days in a margin account needs at least $25,000 in it.",
+    long: "A day trade is buying and selling (or selling short and buying back) the same stock on the same day. Under $25,000, brokers limit you to 3 in any 5 days or restrict the account. Cash accounts avoid the rule but must wait for money from a sale to settle (one business day) before reusing it.",
+  },
+  linkedCharts: {
+    term: "Linked charts",
+    short: "Charts that all switch to the same stock when you pick one.",
+    long: "On the Trading desk, charts with the link turned on follow whatever you click in the watchlist, so you can see one stock on a 1-minute and a 5-minute chart at once while other charts keep showing the market.",
+  },
+  iexFeed: {
+    term: "IEX feed (free live data)",
+    short: "Live prices from one US stock exchange, IEX, which Alpaca gives away free.",
+    long: "IEX sees roughly 2 to 3% of US stock trading. Its prices track the whole market within cents, but its volume is only IEX's share, so this app compares it with IEX's own averages. The full feed of every exchange (SIP) costs money; the paid deep order-book data (Level 2) isn't used.",
+  },
+} as const satisfies Record<string, GlossaryEntry>;
+
 export const GLOSSARY_SECTIONS = [
   { title: "The basics", entries: BASICS_GLOSSARY },
   { title: "The markets", entries: MARKET_GLOSSARY },
@@ -783,6 +891,7 @@ export const GLOSSARY_SECTIONS = [
   { title: "Results", entries: METRIC_GLOSSARY },
   { title: "Researching stocks", entries: RESEARCH_GLOSSARY },
   { title: "Reading a chart", entries: CHART_GLOSSARY },
+  { title: "Day trading", entries: DAY_TRADING_GLOSSARY },
   { title: "What-ifs", entries: WHATIF_GLOSSARY },
   { title: "Politicians' trades", entries: POLITICIAN_GLOSSARY },
   { title: "News and filings", entries: NEWS_GLOSSARY },

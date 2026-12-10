@@ -23,3 +23,4 @@ export * from "./logos";
 export * from "./news";
 export * from "./ai";
 export * from "./market";
+export * from "./desk";

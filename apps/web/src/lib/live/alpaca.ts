@@ -84,6 +84,73 @@ export async function fetchFiveMinuteBars(
   return out;
 }
 
+/** A full candle as Alpaca sends it; `vw` is that candle's own volume-weighted price. */
+export interface AlpacaBar {
+  t: string;
+  o: number;
+  h: number;
+  l: number;
+  c: number;
+  v: number;
+  vw?: number;
+}
+
+/** A snapshot with every part filled in (the ticker only reads some of it). */
+export interface FullSnapshot {
+  latestTrade?: { t: string; p: number } | null;
+  minuteBar?: AlpacaBar | null;
+  dailyBar?: AlpacaBar | null;
+  prevDailyBar?: AlpacaBar | null;
+}
+
+export async function fetchFullSnapshots(
+  keys: AlpacaKeys,
+  symbols: readonly string[],
+): Promise<Record<string, FullSnapshot>> {
+  const out: Record<string, FullSnapshot> = {};
+  for (let i = 0; i < symbols.length; i += 100) {
+    const part = symbols.slice(i, i + 100);
+    Object.assign(out, (await fetchSnapshots(keys, part)) as Record<string, FullSnapshot>);
+  }
+  return out;
+}
+
+/**
+ * Candles of any size ("1Min", "5Min", "15Min", "1Day") for several symbols,
+ * from the free IEX feed, following pages.
+ */
+export async function fetchBars(
+  keys: AlpacaKeys,
+  symbols: readonly string[],
+  timeframe: string,
+  start: Date,
+  end?: Date,
+): Promise<Record<string, AlpacaBar[]>> {
+  const out: Record<string, AlpacaBar[]> = {};
+  if (!symbols.length) return out;
+  let page: string | undefined;
+  for (let i = 0; i < 20; i++) {
+    const q = new URLSearchParams({
+      symbols: symbols.join(","),
+      timeframe,
+      start: start.toISOString(),
+      feed: "iex",
+      limit: "10000",
+      sort: "asc",
+    });
+    if (end) q.set("end", end.toISOString());
+    if (page) q.set("page_token", page);
+    const body = await get<{
+      bars?: Record<string, AlpacaBar[]>;
+      next_page_token?: string | null;
+    }>(keys, `${DATA}/v2/stocks/bars?${q}`);
+    for (const [s, list] of Object.entries(body.bars ?? {})) (out[s] ??= []).push(...list);
+    page = body.next_page_token ?? undefined;
+    if (!page) break;
+  }
+  return out;
+}
+
 /** The exchange calendar (holidays and half days) for a range of dates. */
 export async function fetchCalendar(
   keys: AlpacaKeys,

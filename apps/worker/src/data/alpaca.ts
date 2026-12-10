@@ -39,6 +39,14 @@ interface AlpacaBar {
   v: number;
 }
 
+/** One stock's snapshot: https://docs.alpaca.markets/reference/stocksnapshots-1 */
+export interface AlpacaSnapshot {
+  latestTrade?: { t: string; p: number } | null;
+  minuteBar?: (AlpacaBar & { vw?: number }) | null;
+  dailyBar?: (AlpacaBar & { vw?: number }) | null;
+  prevDailyBar?: (AlpacaBar & { vw?: number }) | null;
+}
+
 const nyDate = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/New_York",
   year: "numeric",
@@ -112,12 +120,29 @@ export class AlpacaClient {
     ))!;
   }
 
+  /**
+   * Latest trade, latest minute bar and today's daily bar for many symbols, from
+   * the free IEX feed. Used by the live alert checks during the day.
+   */
+  async snapshots(symbols: readonly string[]): Promise<Record<string, AlpacaSnapshot>> {
+    const out: Record<string, AlpacaSnapshot> = {};
+    for (let i = 0; i < symbols.length; i += 100) {
+      const body = await this.get<Record<string, AlpacaSnapshot>>("/v2/stocks/snapshots", {
+        symbols: symbols.slice(i, i + 100).join(","),
+        feed: "iex",
+      });
+      Object.assign(out, body ?? {});
+    }
+    return out;
+  }
+
   /** Raw (unadjusted) daily bars for several symbols, following pagination. */
   async dailyBars(
     symbols: readonly string[],
     start: string,
     end: string,
     adjustment: "raw" | "all" = "raw",
+    feed: "sip" | "iex" = "sip",
   ): Promise<Record<string, RawBar[]>> {
     const out: Record<string, RawBar[]> = {};
     for (const s of symbols) out[s] = [];
@@ -132,7 +157,7 @@ export class AlpacaClient {
         start,
         end,
         adjustment,
-        feed: "sip",
+        feed,
         limit: "10000",
         sort: "asc",
         ...(pageToken ? { page_token: pageToken } : {}),
