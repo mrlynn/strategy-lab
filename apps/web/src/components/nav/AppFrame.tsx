@@ -17,6 +17,7 @@ import Logout from "@mui/icons-material/LogoutRounded";
 import Menu from "@mui/icons-material/MenuRounded";
 import MenuBook from "@mui/icons-material/MenuBookOutlined";
 import Newspaper from "@mui/icons-material/NewspaperRounded";
+import Bedtime from "@mui/icons-material/BedtimeOutlined";
 import Notifications from "@mui/icons-material/NotificationsNoneRounded";
 import AccountBalanceWallet from "@mui/icons-material/AccountBalanceWalletOutlined";
 import Savings from "@mui/icons-material/SavingsOutlined";
@@ -58,6 +59,7 @@ import {
 const ICONS: Record<NavIcon, React.ElementType> = {
   start: Explore,
   market: Insights,
+  overnight: Bedtime,
   today: Today,
   news: Newspaper,
   pots: Savings,

@@ -125,6 +125,11 @@ export async function fetchBars(
   timeframe: string,
   start: Date,
   end?: Date,
+  /**
+   * "iex" (default) is real time but sees one exchange; "sip" sees every
+   * exchange, and the free plan allows it for anything older than 15 minutes.
+   */
+  feed: "iex" | "sip" = "iex",
 ): Promise<Record<string, AlpacaBar[]>> {
   const out: Record<string, AlpacaBar[]> = {};
   if (!symbols.length) return out;
@@ -134,7 +139,7 @@ export async function fetchBars(
       symbols: symbols.join(","),
       timeframe,
       start: start.toISOString(),
-      feed: "iex",
+      feed,
       limit: "10000",
       sort: "asc",
     });
@@ -144,6 +149,70 @@ export async function fetchBars(
       bars?: Record<string, AlpacaBar[]>;
       next_page_token?: string | null;
     }>(keys, `${DATA}/v2/stocks/bars?${q}`);
+    for (const [s, list] of Object.entries(body.bars ?? {})) (out[s] ??= []).push(...list);
+    page = body.next_page_token ?? undefined;
+    if (!page) break;
+  }
+  return out;
+}
+
+export interface AlpacaNews {
+  id: number;
+  headline: string;
+  url: string;
+  source: string;
+  created_at: string;
+  symbols: string[];
+}
+
+/** Recent news for some stocks, newest first. https://docs.alpaca.markets/reference/news-3 */
+export async function fetchNews(
+  keys: AlpacaKeys,
+  symbols: readonly string[],
+  start: Date,
+  limit = 50,
+): Promise<AlpacaNews[]> {
+  if (!symbols.length) return [];
+  const q = new URLSearchParams({
+    symbols: symbols.join(","),
+    start: start.toISOString(),
+    limit: String(Math.min(limit, 50)),
+    sort: "desc",
+  });
+  const body = await get<{ news?: AlpacaNews[] }>(keys, `${DATA}/v1beta1/news?${q}`);
+  return body.news ?? [];
+}
+
+/**
+ * Crypto candles (Bitcoin, Ether), which trade around the clock. Real time on
+ * the free plan. https://docs.alpaca.markets/reference/cryptobars-1
+ */
+export async function fetchCryptoBars(
+  keys: AlpacaKeys | null,
+  pairs: readonly string[],
+  timeframe: string,
+  start: Date,
+): Promise<Record<string, AlpacaBar[]>> {
+  const out: Record<string, AlpacaBar[]> = {};
+  let page: string | undefined;
+  for (let i = 0; i < 10; i++) {
+    const q = new URLSearchParams({
+      symbols: pairs.join(","),
+      timeframe,
+      start: start.toISOString(),
+      limit: "10000",
+      sort: "asc",
+    });
+    if (page) q.set("page_token", page);
+    const url = `${DATA}/v1beta3/crypto/us/bars?${q}`;
+    const body = keys
+      ? await get<{ bars?: Record<string, AlpacaBar[]>; next_page_token?: string | null }>(
+          keys,
+          url,
+        )
+      : ((await (
+          await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(10_000) })
+        ).json()) as { bars?: Record<string, AlpacaBar[]>; next_page_token?: string | null });
     for (const [s, list] of Object.entries(body.bars ?? {})) (out[s] ??= []).push(...list);
     page = body.next_page_token ?? undefined;
     if (!page) break;

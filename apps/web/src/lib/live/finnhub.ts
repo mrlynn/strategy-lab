@@ -29,6 +29,39 @@ export async function fetchFinnhubQuote(
   return b.c && b.c > 0 && b.t ? { c: b.c, pc: b.pc ?? 0, t: b.t } : null;
 }
 
+export interface FinnhubEarningsRow {
+  symbol?: string;
+  date?: string;
+  hour?: string;
+  epsActual?: number | null;
+  epsEstimate?: number | null;
+  revenueActual?: number | null;
+  revenueEstimate?: number | null;
+  quarter?: number;
+  year?: number;
+}
+
+/**
+ * Every company reporting between two dates, with results once they're out.
+ * https://finnhub.io/docs/api/earnings-calendar
+ */
+export async function fetchEarningsCalendar(
+  key: string,
+  from: string,
+  to: string,
+): Promise<FinnhubEarningsRow[]> {
+  const q = new URLSearchParams({ from, to, token: key });
+  const res = await fetch(`https://finnhub.io/api/v1/calendar/earnings?${q}`, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (res.status === 401 || res.status === 403)
+    throw new Error("Finnhub refused the key (check FINNHUB_API_KEY)");
+  if (!res.ok) throw new Error(`Finnhub earnings: HTTP ${res.status}`);
+  const body = (await res.json()) as { earningsCalendar?: FinnhubEarningsRow[] };
+  return body.earningsCalendar ?? [];
+}
+
 type Msg =
   | { type: "trade"; data: { s: string; p: number; t: number }[] }
   | { type: "ping" }

@@ -831,6 +831,38 @@ export const DAY_TRADING_GLOSSARY = {
     long: "1× is a normal day; 3× means three times more shares have traded than usually have by now. The comparison allows for the fact that trading is heaviest right after the open and before the close. A stock trading far more than usual is usually reacting to news.",
     goodBad: "Over 2× is unusual, over 5× is a big event. Here both sides come from the IEX feed.",
   },
+  overnight: {
+    term: "Overnight",
+    short: "The stretch between the 4 PM close and the next 9:30 AM opening bell.",
+    long: "US stocks trade a little after the close (until 8 PM) and before the open (from 4 AM), and news keeps coming: earnings, company announcements, events abroad. Markets in Asia and Europe trade while New York sleeps. Together these decide whether stocks open higher or lower than they closed.",
+  },
+  eps: {
+    term: "EPS (earnings per share)",
+    short: "A company's profit for the quarter divided by its number of shares.",
+    long: "If a company made $1 billion and has 500 million shares, EPS is $2. Analysts publish a forecast beforehand; the stock reacts to whether the real number beat or missed it, and to what the company says about the next few months. The forecasts and results here come from Finnhub and use the company's 'adjusted' numbers.",
+    goodBad:
+      "Beating the forecast is good news, but a stock can still fall if sales disappoint or the company lowers its outlook.",
+  },
+  beatMiss: {
+    term: "Beat or miss",
+    short: "Whether a company's results came in above or below what analysts expected.",
+    long: "Analysts' average forecast is called the consensus. Coming in above it is a beat, below it a miss. Within about 2% for profit (0.5% for sales) counts as 'as expected' here. Markets care about the surprise, not the size of the profit.",
+  },
+  futures: {
+    term: "Stock futures",
+    short: "Contracts on the S&P 500 and other indexes that trade almost around the clock.",
+    long: "Professionals watch S&P 500 futures overnight to see where the market will open. Live futures prices cost money, so this app uses the pre-market price of funds like SPY instead. Those only trade from 4 AM, but by then they tell much the same story.",
+  },
+  countryFund: {
+    term: "Country fund",
+    short: "A US-listed fund that holds one country's stocks, like EWJ for Japan.",
+    long: "You can't easily get free live prices for Tokyo's or Frankfurt's stock indexes, but funds holding those stocks trade in New York, including pre-market from 4 AM. By then Asia has closed and Europe is half way through its day, so the fund's move tracks how that market did.",
+  },
+  thinTrading: {
+    term: "Thin trading",
+    short: "Very few shares changing hands, so one small trade can move the price a lot.",
+    long: "Outside regular hours most stocks trade only a few thousand shares. A price of +6% on 200 shares may just be one person's order. This page marks such prices 'few trades' and leaves them out of the movers lists.",
+  },
   scanner: {
     term: "Scanner",
     short: "A list that finds stocks matching a condition right now, like 'opened 3% higher'.",

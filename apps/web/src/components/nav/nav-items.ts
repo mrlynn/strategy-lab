@@ -6,6 +6,7 @@
 export type NavIcon =
   | "start"
   | "market"
+  | "overnight"
   | "today"
   | "news"
   | "pots"
@@ -50,6 +51,12 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Market hub",
         icon: "market",
         hint: "What the market did, what it means for you, and what's coming up",
+      },
+      {
+        href: "/overnight",
+        label: "Overnight",
+        icon: "overnight",
+        hint: "What happened since the close: after-hours and pre-market moves, earnings, world markets",
       },
       {
         href: "/today",
