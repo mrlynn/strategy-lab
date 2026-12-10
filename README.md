@@ -4,6 +4,13 @@ A personal lab for trading ideas: define a strategy as explicit rules, backtest 
 realistic costs and no look-ahead, run it forward on paper, and compare what you did against what the
 rules said. It never places live orders.
 
+## See it in 87 seconds
+
+[![Strategy Lab in 87 seconds: click to watch the demo video](docs/media/strategy-lab-demo-poster.jpg)](docs/media/strategy-lab-demo.mp4)
+
+Click the picture to watch the demo (87 seconds, no sound). Everything in it runs on made-up
+prices, holdings and stock awards; the Congress trades are real public filings.
+
 ## Layout
 
 | Path              | What it is                                                                   |
