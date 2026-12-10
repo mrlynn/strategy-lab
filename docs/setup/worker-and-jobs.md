@@ -38,6 +38,15 @@ Missing keys don't break anything: a job without what it needs skips that part a
 The computer has to be awake with Strategy Lab running for the nightly download to happen. If it
 wasn't, the worker catches up the next time it starts.
 
+## Live checks during the day
+
+When Alpaca keys are set, the worker also runs a light loop while the market is open (9:30 AM to the close, New York time):
+
+- Every 30 seconds it checks live alerts (price, big move on the day, crossing VWAP, unusual volume) against Alpaca's free snapshot endpoint, and the daily loss limit from the Trading desk (warns at 75%, then at the limit).
+- Every 10 minutes it replays each strategy you follow with today's live price standing in for the close, and pops up a heads-up when the answer would change (buy or sell). The evening update still gives the real answer.
+
+Anything that fires goes to the `alert_events` collection; every open page polls it and shows a pop-up (plus a sound and a system notification, if you allow them). The loop uses plain web requests, not the live stream, so it never takes the free plan's one stream connection from the price ticker. The worker has to be running for live alerts; a live price alert the day missed still fires on the evening close.
+
 ## Jobs you start from the app
 
 | Job                   | Started by                                                                   |

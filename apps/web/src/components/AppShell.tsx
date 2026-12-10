@@ -20,7 +20,14 @@ async function signOutAction() {
 }
 
 /** Every signed-in page: the sidebar, the price ticker, and the page itself. */
-export async function AppShell({ children }: { children: React.ReactNode }) {
+export async function AppShell({
+  children,
+  wide = false,
+}: {
+  children: React.ReactNode;
+  /** Full window width, for the Trading desk. */
+  wide?: boolean;
+}) {
   const [session, onboarding, settings] = await Promise.all([
     auth(),
     onboardingState(),
@@ -40,6 +47,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
         userName={session?.user ? (session.user.name ?? session.user.email ?? "You") : null}
         signOutAction={signOutAction}
         ticker={<TickerStrip />}
+        wide={wide}
       >
         {children}
       </AppFrame>

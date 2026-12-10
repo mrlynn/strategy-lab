@@ -16,3 +16,4 @@ export * from "./news";
 export * from "./settings";
 export * from "./market";
 export * from "./live-quotes";
+export * from "./intraday";

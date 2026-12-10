@@ -1,6 +1,8 @@
 "use client";
 
 import AutoGraph from "@mui/icons-material/AutoGraphRounded";
+import CandlestickChart from "@mui/icons-material/CandlestickChartOutlined";
+import Radar from "@mui/icons-material/RadarRounded";
 import Balance from "@mui/icons-material/BalanceRounded";
 import CardGiftcard from "@mui/icons-material/CardGiftcardOutlined";
 import CompareArrows from "@mui/icons-material/CompareArrowsRounded";
@@ -41,6 +43,7 @@ import NextLink from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { SIDEBAR_WIDTH } from "@/theme";
+import { AlertToaster } from "../live/AlertToaster";
 import { StockSearch } from "../research/StockSearch";
 import { AppMark } from "./AppMark";
 import {
@@ -59,6 +62,8 @@ const ICONS: Record<NavIcon, React.ElementType> = {
   news: Newspaper,
   pots: Savings,
   watchlist: Notifications,
+  desk: CandlestickChart,
+  scanner: Radar,
   holdings: AccountBalanceWallet,
   awards: CardGiftcard,
   stocks: ViewList,
@@ -85,6 +90,8 @@ export interface AppFrameProps {
   signOutAction: () => Promise<void>;
   ticker: React.ReactNode;
   children: React.ReactNode;
+  /** Use the whole window width (the Trading desk) instead of the centered column. */
+  wide?: boolean;
 }
 
 /**
@@ -92,7 +99,14 @@ export interface AppFrameProps {
  * left (a slide-out drawer on small screens), the price ticker along the top,
  * and the page itself in a calm, centered column.
  */
-export function AppFrame({ onboarding, userName, signOutAction, ticker, children }: AppFrameProps) {
+export function AppFrame({
+  onboarding,
+  userName,
+  signOutAction,
+  ticker,
+  children,
+  wide = false,
+}: AppFrameProps) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   // Close the drawer after navigating on a phone-sized screen.
@@ -189,15 +203,16 @@ export function AppFrame({ onboarding, userName, signOutAction, ticker, children
         <Box
           sx={{
             width: "100%",
-            maxWidth: 1180,
+            maxWidth: wide ? "none" : 1180,
             mx: "auto",
-            px: { xs: 2, sm: 3, md: 5 },
-            pt: { xs: 3, md: 5 },
+            px: wide ? { xs: 1.5, sm: 2, md: 3 } : { xs: 2, sm: 3, md: 5 },
+            pt: wide ? { xs: 2, md: 3 } : { xs: 3, md: 5 },
             pb: 10,
           }}
         >
           {children}
         </Box>
+        <AlertToaster />
       </Box>
     </Box>
   );

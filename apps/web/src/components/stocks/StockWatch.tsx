@@ -6,23 +6,22 @@ import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
 import Grid from "@mui/material/Grid";
 import IconButton from "@mui/material/IconButton";
-import InputAdornment from "@mui/material/InputAdornment";
 import List from "@mui/material/List";
 import ListItem from "@mui/material/ListItem";
 import ListItemText from "@mui/material/ListItemText";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
-import ToggleButton from "@mui/material/ToggleButton";
-import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { removeAlert, removeNote, saveAlert, saveNote } from "@/app/stocks/watch-actions";
+import { removeAlert, removeNote, saveNote } from "@/app/stocks/watch-actions";
+import { AlertForm } from "@/components/live/AlertForm";
+import { firedText } from "@/lib/alert-text";
 import type { DateWindow } from "@/components/chart/TradingChart";
 import { TextLink } from "@/components/links";
 import type { AlertView, NoteView } from "@/lib/chart-types";
-import { day, money, signedPct } from "@/lib/format";
+import { day, money } from "@/lib/format";
 
 function shiftDays(d: string, days: number) {
   const t = new Date(`${d}T00:00:00Z`);
@@ -52,9 +51,6 @@ export function StockWatch({
   const [pending, start] = useTransition();
   const [noteDate, setNoteDate] = useState(lastDate);
   const [noteText, setNoteText] = useState("");
-  const [direction, setDirection] = useState<"above" | "below">("below");
-  const [price, setPrice] = useState(() => String(Math.round(lastClose * 0.9)));
-  const [why, setWhy] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const run = (fn: () => Promise<{ ok: boolean; error?: string } | void>, after?: () => void) =>
@@ -68,74 +64,19 @@ export function StockWatch({
       }
     });
 
-  const p = Number(price);
-  const distance = p > 0 ? p / lastClose - 1 : null;
-  const wrongSide =
-    p > 0 &&
-    ((direction === "above" && p <= lastClose) || (direction === "below" && p >= lastClose));
-
   return (
     <Grid container spacing={3}>
       <Grid size={{ xs: 12, md: 6 }}>
         <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-          Price alerts
+          Alerts
         </Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-          Get a heads-up on the Today page when {symbol} closes past a price you pick. The lab
-          checks each evening after the close, so it uses closing prices, not moves during the day.
-          Alerts show as dashed lines on the chart. All alerts are on the{" "}
+          Get a pop-up when {symbol} does something you care about. <b>Live</b> alerts are checked
+          about every 30 seconds while the market is open; <b>at the close</b> ones each evening.
+          Price alerts show as dashed lines on the chart. All alerts are on the{" "}
           <TextLink href="/watchlist">Watchlist</TextLink>.
         </Typography>
-        <Stack direction="row" sx={{ gap: 1.5, flexWrap: "wrap", alignItems: "flex-start" }}>
-          <ToggleButtonGroup
-            size="small"
-            exclusive
-            value={direction}
-            onChange={(_, v: "above" | "below" | null) => v && setDirection(v)}
-          >
-            <ToggleButton value="above">Closes above</ToggleButton>
-            <ToggleButton value="below">Closes below</ToggleButton>
-          </ToggleButtonGroup>
-          <TextField
-            size="small"
-            type="number"
-            label="Price"
-            value={price}
-            onChange={(e) => setPrice(e.target.value)}
-            slotProps={{
-              input: { startAdornment: <InputAdornment position="start">$</InputAdornment> },
-              htmlInput: { min: 0, step: 1 },
-            }}
-            helperText={
-              distance == null
-                ? " "
-                : wrongSide
-                  ? `It's already ${direction} that (last close ${money(lastClose)})`
-                  : `${signedPct(distance)} from the last close, ${money(lastClose)}`
-            }
-            sx={{ width: 220 }}
-          />
-          <TextField
-            size="small"
-            label="Why (optional)"
-            value={why}
-            onChange={(e) => setWhy(e.target.value)}
-            placeholder="e.g. buy more if it dips"
-            sx={{ flexGrow: 1, minWidth: 180 }}
-          />
-          <Button
-            variant="contained"
-            disabled={pending || !(p > 0)}
-            onClick={() =>
-              run(
-                () => saveAlert(symbol, direction, p, lastDate, why),
-                () => setWhy(""),
-              )
-            }
-          >
-            Add alert
-          </Button>
-        </Stack>
+        <AlertForm symbol={symbol} lastDate={lastDate} lastPrice={lastClose} />
         {alerts.length > 0 && (
           <List dense>
             {alerts.map((a) => (
@@ -157,16 +98,17 @@ export function StockWatch({
                   primary={
                     <Stack direction="row" sx={{ gap: 1, alignItems: "center" }}>
                       <span>
-                        Closes {a.direction} {money(a.price)}
+                        {(a.label ?? "").replace(/^\S+ /, "") || `${a.direction} ${money(a.price)}`}
                       </span>
                       {a.status === "triggered" ? (
+                        <Chip size="small" color="warning" label={firedText(a)} />
+                      ) : (
                         <Chip
                           size="small"
-                          color="warning"
-                          label={`Hit ${day(a.triggeredDate)} at ${money(a.triggeredClose)}`}
+                          variant="outlined"
+                          color={a.when === "live" ? "success" : "default"}
+                          label={a.when === "live" ? "Live · waiting" : "At the close · waiting"}
                         />
-                      ) : (
-                        <Chip size="small" variant="outlined" label="Waiting" />
                       )}
                     </Stack>
                   }

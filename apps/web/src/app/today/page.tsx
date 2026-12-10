@@ -10,6 +10,7 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import {
+  describeAlert,
   jobsCollection,
   latestDailySignals,
   listPots,
@@ -111,12 +112,14 @@ export default async function TodayPage() {
               </ActionButton>
             }
           >
-            <b>Price alerts hit:</b>{" "}
+            <b>Alerts that went off:</b>{" "}
             {fired.map((a, i) => (
               <span key={a._id.toHexString()}>
                 {i > 0 && "; "}
-                <TextLink href={`/stocks/${a.symbol}`}>{a.symbol}</TextLink> closed {a.direction}{" "}
-                {money(a.price)} on {day(a.triggeredDate)} ({money(a.triggeredClose)})
+                <TextLink href={`/stocks/${a.symbol}`}>{a.symbol}</TextLink>{" "}
+                {a.triggeredAt
+                  ? `${describeAlert(a).replace(/^\S+ /, "")}: went off at ${money(a.triggeredPrice)} on ${day(a.triggeredDate)}`
+                  : `closed ${a.direction} ${money(a.price)} on ${day(a.triggeredDate)} (${money(a.triggeredClose)})`}
                 {a.note ? ` — ${a.note}` : ""}
               </span>
             ))}{" "}

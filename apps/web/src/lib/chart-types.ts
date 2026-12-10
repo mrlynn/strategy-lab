@@ -28,9 +28,19 @@ export interface AlertView {
   symbol: string;
   direction: "above" | "below";
   price: number;
+  /** What it watches: a price (default), a move on the day, VWAP, or volume. */
+  kind?: "price" | "move" | "vwap" | "volume";
+  /** "live" checks during the day; "close" checks the evening close. */
+  when?: "live" | "close";
+  pct?: number;
+  ratio?: number;
+  /** Plain words, e.g. "NVDA trades at or above $150.00". */
+  label?: string;
   note?: string;
   status: "active" | "triggered";
   createdAt: string;
   triggeredDate?: string;
   triggeredClose?: number;
+  /** When a live alert went off (ISO time). */
+  triggeredAt?: string;
 }

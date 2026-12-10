@@ -42,6 +42,14 @@ const INDEXES: Record<string, IndexDef[]> = {
   [COLLECTIONS.stockProfiles]: [{ key: { symbol: 1 }, options: { unique: true } }],
   [COLLECTIONS.stockNotes]: [{ key: { symbol: 1, date: 1 } }],
   [COLLECTIONS.priceAlerts]: [{ key: { status: 1, symbol: 1 } }],
+  [COLLECTIONS.alertEvents]: [
+    { key: { at: -1 } },
+    {
+      key: { dedupeKey: 1 },
+      options: { unique: true, partialFilterExpression: { dedupeKey: { $type: "string" } } },
+    },
+  ],
+  [COLLECTIONS.dayTrades]: [{ key: { date: 1, time: 1 } }],
   [COLLECTIONS.holdings]: [
     { key: { account: 1, symbol: 1 }, options: { unique: true } },
     { key: { symbol: 1 } },

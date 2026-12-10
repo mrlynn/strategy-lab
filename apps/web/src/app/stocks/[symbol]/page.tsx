@@ -44,6 +44,7 @@ import { AddToMyStocksButton } from "@/components/research/AddToMyStocksButton";
 import { LookUpView, refreshIfStale } from "@/components/research/LookUpView";
 import { KeyFacts, PastYear } from "@/components/research/StockFacts";
 import { Term } from "@/components/Term";
+import { alertView } from "@/lib/alerts";
 import { getDb } from "@/lib/db";
 import { COMPARE_FUNDS, alignCloses, loadAdjusted, round2 } from "@/lib/prices";
 import { day, money, pct, signedPct } from "@/lib/format";
@@ -366,17 +367,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
             pos ? { shares: pos.shares, costPerShare: pos.costPerShare, value: pos.value } : null
           }
           notes={notes.map((n) => ({ id: n._id.toHexString(), date: n.date, text: n.text }))}
-          alerts={alerts.map((a) => ({
-            id: a._id.toHexString(),
-            symbol: a.symbol,
-            direction: a.direction,
-            price: a.price,
-            status: a.status,
-            createdAt: a.createdAt.toISOString(),
-            ...(a.note ? { note: a.note } : {}),
-            ...(a.triggeredDate ? { triggeredDate: a.triggeredDate } : {}),
-            ...(a.triggeredClose != null ? { triggeredClose: a.triggeredClose } : {}),
-          }))}
+          alerts={alerts.map(alertView)}
         />
 
         <StockExplorer data={explorer} />
