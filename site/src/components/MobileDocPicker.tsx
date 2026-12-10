@@ -3,19 +3,23 @@
 export function MobileDocPicker({
   current,
   groups,
+  base,
+  allLabel,
 }: {
   current: string;
   groups: { section: string; docs: { slug: string; title: string }[] }[];
+  base: string;
+  allLabel: string;
 }) {
   return (
     <select
-      aria-label="Jump to a guide"
+      aria-label="Jump to a page"
       value={current}
       onChange={(e) => {
-        window.location.href = e.target.value ? `/docs/${e.target.value}/` : "/docs/";
+        window.location.href = e.target.value ? `/${base}/${e.target.value}/` : `/${base}/`;
       }}
     >
-      <option value="">All guides</option>
+      <option value="">{allLabel}</option>
       {groups.map((g) => (
         <optgroup key={g.section} label={g.section}>
           {g.docs.map((d) => (

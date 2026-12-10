@@ -5,6 +5,7 @@
  * Two extras on top of plain markdown:
  *   :::os ... @mac ... @windows ... @linux ... :::   one panel per computer, shown as tabs
  *   :::note / :::tip / :::warning ... :::            a coloured callout box
+ *   :::check Question? ... :::                       a self-check question; the answer opens on click
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -23,15 +24,15 @@ export type DocMeta = {
   slug: string;
   title: string;
   description: string;
-  section: Section;
+  section: string;
   order: number;
+  /** Any other front matter (lessons use level, minutes). */
+  extra: Record<string, string>;
 };
 export type Doc = DocMeta & { html: string; toc: { id: string; label: string }[] };
 
-const DIR = path.join(process.cwd(), "content", "docs");
-
-function parseFile(file: string): { meta: Record<string, string>; body: string } {
-  const raw = fs.readFileSync(path.join(DIR, file), "utf8");
+function parseFile(dir: string, file: string): { meta: Record<string, string>; body: string } {
+  const raw = fs.readFileSync(path.join(dir, file), "utf8");
   const m = raw.match(/^---\n([\s\S]*?)\n---\n/);
   if (!m) throw new Error(`${file}: missing front matter`);
   const meta: Record<string, string> = {};
@@ -46,29 +47,48 @@ function parseFile(file: string): { meta: Record<string, string>; body: string }
   return { meta, body: raw.slice(m[0].length) };
 }
 
-let cache: DocMeta[] | null = null;
-export function allDocs(): DocMeta[] {
-  if (cache) return cache;
-  const list = fs
-    .readdirSync(DIR)
-    .filter((f) => f.endsWith(".md"))
-    .map((f) => {
-      const { meta } = parseFile(f);
-      const section = meta.section as Section;
-      if (!SECTIONS.includes(section)) throw new Error(`${f}: unknown section "${meta.section}"`);
-      return {
-        slug: f.replace(/\.md$/, ""),
-        title: meta.title,
-        description: meta.description ?? "",
-        section,
-        order: Number(meta.order ?? 99),
-      };
-    });
-  list.sort(
-    (a, b) => SECTIONS.indexOf(a.section) - SECTIONS.indexOf(b.section) || a.order - b.order,
-  );
-  cache = list;
-  return list;
+/** A folder of markdown pages, grouped into ordered sections. */
+export function collection(folder: string, sections: readonly string[], urlBase: string) {
+  const dir = path.join(process.cwd(), "content", folder);
+  let cache: DocMeta[] | null = null;
+  const all = (): DocMeta[] => {
+    if (cache) return cache;
+    const list = fs
+      .readdirSync(dir)
+      .filter((f) => f.endsWith(".md"))
+      .map((f) => {
+        const { meta } = parseFile(dir, f);
+        if (!sections.includes(meta.section))
+          throw new Error(`${folder}/${f}: unknown section "${meta.section}"`);
+        const { title, description, section, order, ...extra } = meta;
+        return {
+          slug: f.replace(/\.md$/, ""),
+          title,
+          description: description ?? "",
+          section,
+          order: Number(order ?? 99),
+          extra,
+        };
+      });
+    list.sort(
+      (a, b) => sections.indexOf(a.section) - sections.indexOf(b.section) || a.order - b.order,
+    );
+    cache = list;
+    return list;
+  };
+  const get = (slug: string): Doc => {
+    const meta = all().find((d) => d.slug === slug);
+    if (!meta) throw new Error(`No page ${folder}/${slug}`);
+    const { body } = parseFile(dir, `${slug}.md`);
+    const toc: { id: string; label: string }[] = [];
+    return { ...meta, html: render(body, toc, urlBase), toc };
+  };
+  const neighbours = (slug: string): { prev?: DocMeta; next?: DocMeta } => {
+    const list = all();
+    const i = list.findIndex((d) => d.slug === slug);
+    return { prev: list[i - 1], next: list[i + 1] };
+  };
+  return { all, get, neighbours, sections };
 }
 
 export function slugify(s: string): string {
@@ -98,7 +118,7 @@ const LANG_LABEL: Record<string, string> = {
   text: "",
 };
 
-function makeMarked(toc: { id: string; label: string }[]) {
+function makeMarked(toc: { id: string; label: string }[], urlBase: string) {
   const md = new Marked({ gfm: true });
   md.use({
     renderer: {
@@ -117,8 +137,10 @@ function makeMarked(toc: { id: string; label: string }[]) {
       ) {
         const inner = this.parser.parseInline(tokens);
         let url = href;
-        const local = url.match(/^([a-z0-9-]+)\.md(#.*)?$/);
-        if (local) url = `/docs/${local[1]}/${local[2] ?? ""}`;
+        // "quick-start.md" links within the same collection; "docs:quick-start.md" or
+        // "learn:moving-averages.md" link across collections.
+        const local = url.match(/^(?:(docs|learn):)?([a-z0-9-]+)\.md(#.*)?$/);
+        if (local) url = `/${local[1] ?? urlBase}/${local[2]}/${local[3] ?? ""}`;
         const ext = /^https?:/.test(url);
         const t = title ? ` title="${escapeHtml(title)}"` : "";
         return `<a href="${escapeHtml(url)}"${t}${ext ? ' target="_blank" rel="noopener"' : ""}>${inner}</a>`;
@@ -150,9 +172,9 @@ const OS_LABEL: Record<string, string> = {
   atlas: "Atlas",
 };
 
-function render(body: string, toc: { id: string; label: string }[]): string {
-  const md = makeMarked(toc);
-  const inner = makeMarked([]);
+function render(body: string, toc: { id: string; label: string }[], urlBase: string): string {
+  const md = makeMarked(toc, urlBase);
+  const inner = makeMarked([], urlBase);
   // Custom blocks first, rendered with a renderer that doesn't add to the table of contents.
   const withBlocks = body.replace(
     /^:::(\w+)[ \t]*(.*)\n([\s\S]*?)\n:::[ \t]*$/gm,
@@ -176,6 +198,9 @@ function render(body: string, toc: { id: string; label: string }[]): string {
           .join("");
         return `<div class="os-tabs" data-os-tabs><div class="os-bar" role="tablist">${bar}</div>${panels}</div>\n`;
       }
+      if (kind === "check") {
+        return `<details class="check"><summary>${escapeHtml(title || "Check yourself")}</summary><div class="check-body">${inner.parse(content.trim()) as string}</div></details>\n`;
+      }
       const heading = title ? `<p class="callout-title">${escapeHtml(title)}</p>` : "";
       return `<div class="callout callout-${kind}">${heading}${inner.parse(content.trim()) as string}</div>\n`;
     },
@@ -183,17 +208,7 @@ function render(body: string, toc: { id: string; label: string }[]): string {
   return md.parse(withBlocks) as string;
 }
 
-export function getDoc(slug: string): Doc {
-  const meta = allDocs().find((d) => d.slug === slug);
-  if (!meta) throw new Error(`No doc ${slug}`);
-  const { body } = parseFile(`${slug}.md`);
-  const toc: { id: string; label: string }[] = [];
-  const html = render(body, toc);
-  return { ...meta, html, toc };
-}
-
-export function neighbours(slug: string): { prev?: DocMeta; next?: DocMeta } {
-  const list = allDocs();
-  const i = list.findIndex((d) => d.slug === slug);
-  return { prev: list[i - 1], next: list[i + 1] };
-}
+export const docs = collection("docs", SECTIONS, "docs");
+export const allDocs = docs.all;
+export const getDoc = docs.get;
+export const neighbours = docs.neighbours;

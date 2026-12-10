@@ -6,8 +6,9 @@ import { REPO_URL } from "@/lib/site";
 import { GitHubIcon } from "./icons";
 
 const NAV = [
-  { href: "/#features", label: "Features" },
-  { href: "/#honest", label: "Why trust it" },
+  { href: "/start/", label: "Find your path", wide: true },
+  { href: "/learn/", label: "Learn" },
+  { href: "/#features", label: "Features", wide: true },
   { href: "/docs/", label: "Docs" },
 ];
 
@@ -42,7 +43,7 @@ export function SiteHeader() {
             underline="none"
             sx={{
               fontSize: "0.92rem",
-              display: { xs: n.href === "/docs/" ? "inline" : "none", sm: "inline" },
+              display: { xs: n.wide ? "none" : "inline", md: "inline" },
               "&:hover": { color: "text.primary" },
             }}
           >

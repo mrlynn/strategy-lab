@@ -7,7 +7,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "npx serve out",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "sync:glossary": "node scripts/sync-glossary.mjs"
   },
   "engines": {
     "node": ">=22"

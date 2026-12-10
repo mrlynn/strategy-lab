@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Typography from "@mui/material/Typography";
-import { allDocs, getDoc, neighbours } from "@/lib/docs";
+import { SECTIONS, allDocs, getDoc, neighbours } from "@/lib/docs";
 import { DocsMobileNav, DocsSide } from "@/components/DocsNav";
 import { DocToc } from "@/components/DocToc";
 import { DocEnhancer } from "@/components/DocEnhancer";
@@ -29,9 +29,9 @@ export default async function DocPage({ params }: { params: Promise<{ slug: stri
   const { prev, next } = neighbours(slug);
   return (
     <div className="docs-grid">
-      <DocsSide docs={docs} current={slug} />
+      <DocsSide sections={SECTIONS} docs={docs} current={slug} />
       <article>
-        <DocsMobileNav docs={docs} current={slug} />
+        <DocsMobileNav sections={SECTIONS} docs={docs} current={slug} />
         <Typography variant="overline" color="primary" component="p">
           {doc.section}
         </Typography>

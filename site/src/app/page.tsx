@@ -6,6 +6,9 @@ import Link from "@mui/material/Link";
 import Paper from "@mui/material/Paper";
 import Typography from "@mui/material/Typography";
 import { REPO_URL } from "@/lib/site";
+import { lessons } from "@/lib/learn";
+
+const LESSON_COUNT = lessons.all().length;
 import { GitHubIcon } from "@/components/icons";
 
 function Shot({
@@ -163,6 +166,40 @@ const FEATURES: {
   },
 ];
 
+const PERSONAS = [
+  {
+    tag: "New to both",
+    title: "Never used a terminal, never bought a stock",
+    body: "Start with a five-minute terminal guide and lesson 1. The setup wizard does the rest.",
+    href: "/start/?tech=t0&market=m0",
+  },
+  {
+    tag: "Engineer",
+    title: "I write code; markets are a mystery",
+    body: "The install will take you minutes. The lessons are written for exactly you.",
+    href: "/start/?who=builder&tech=t2&market=m1",
+  },
+  {
+    tag: "Investor",
+    title: "I pick stocks, but I've never tested a strategy",
+    body: "A guided install, then straight to backtests, overfitting and reading results.",
+    href: "/start/?tech=t1&market=m2",
+  },
+  {
+    tag: "Quant-curious",
+    title: "I know Sharpe ratios and run my own servers",
+    body: "Wire it up by hand, read the engine's rules, and start testing honestly.",
+    href: "/start/?who=builder&tech=t3&market=m3",
+  },
+];
+
+const TRACK_TEASERS: [string, string][] = [
+  ["Market basics:", "stocks, index funds, a trading day, returns and risk."],
+  ["Charts and signals:", "candles, moving averages, RSI, MACD, Bollinger Bands."],
+  ["Testing ideas honestly:", "backtests, costs, overfitting, sizing, stops, play money."],
+  ["Research and the real world:", "filings, insider trades, Congress trades, day trading."],
+];
+
 const HONEST = [
   {
     title: "No peeking at tomorrow",
@@ -213,38 +250,48 @@ export default function Home() {
       >
         <Container maxWidth="md">
           <Chip
-            label="Free · runs on your computer · Mac, Windows, Linux"
+            label="Free · for tech-minded people new to the markets"
             variant="outlined"
             sx={{ mb: 3, fontWeight: 500 }}
           />
           <Typography variant="h1" sx={{ fontSize: "clamp(2.5rem, 7vw, 4.6rem)", mb: 2.5 }}>
-            Test your trading ideas
+            Increase your stock
             <br />
-            before you risk a dollar.
+            and trading IQ.
           </Typography>
           <Typography
             variant="subtitle1"
             color="text.secondary"
-            sx={{ fontSize: "clamp(1.05rem, 2.4vw, 1.3rem)", maxWidth: 680, mx: "auto", mb: 4 }}
+            sx={{ fontSize: "clamp(1.05rem, 2.4vw, 1.3rem)", maxWidth: 700, mx: "auto", mb: 4 }}
           >
-            Strategy Lab turns an idea into plain rules, shows how it would have done over ten years
-            with real costs, lets you try it with play money, and explains every number along the
-            way. No finance degree needed.
+            You&apos;re comfortable with technology. Markets are the new part. Strategy Lab teaches
+            you what the numbers mean, lets you test trading ideas on ten years of real prices with
+            honest costs, and gives you play money to practise with. Free, and it runs on your own
+            computer.
           </Typography>
           <Box sx={{ display: "flex", gap: 1.5, justifyContent: "center", flexWrap: "wrap" }}>
             <Button
-              href="/docs/quick-start/"
+              href="/start/"
               variant="contained"
               size="large"
               disableElevation
               sx={{ borderRadius: 99, px: 3.5 }}
             >
-              Install it free
+              Find your path
             </Button>
-            <Button href="#tour" variant="outlined" size="large" sx={{ borderRadius: 99, px: 3.5 }}>
-              Watch the 87-second tour
+            <Button
+              href="/learn/"
+              variant="outlined"
+              size="large"
+              sx={{ borderRadius: 99, px: 3.5 }}
+            >
+              Start learning
             </Button>
           </Box>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
+            Or <Link href="#tour">watch the 87-second tour</Link> ·{" "}
+            <Link href="/docs/quick-start/">install it</Link>
+          </Typography>
         </Container>
         <Container maxWidth="lg" sx={{ mt: { xs: 6, md: 8 } }}>
           <Shot
@@ -256,61 +303,188 @@ export default function Home() {
         </Container>
       </Box>
 
-      {/* Problem */}
-      <Container maxWidth="lg" sx={{ py: { xs: 6, md: 9 } }}>
-        <SectionHead kicker="Why it exists" title="Most backtests flatter you.">
-          Spreadsheets break once a rule has more than two conditions. Many tools hide how they fill
-          orders, so you can&apos;t tell whether a good result came from the idea or from a generous
-          simulator. And once you trade, nothing ties what you did back to the rules you meant to
-          follow. Strategy Lab closes that loop.
-        </SectionHead>
-        <Box
-          sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "repeat(4, 1fr)" }, gap: 2 }}
-        >
-          {[
-            [
-              "1",
-              "Write the idea",
-              "As rules: when to buy, when to sell, how much. Pick from examples or describe it to Ask AI.",
-            ],
-            [
-              "2",
-              "Backtest it",
-              "On daily prices since 2016, with costs, against simply holding the S&P 500.",
-            ],
-            [
-              "3",
-              "Run it on paper",
-              "A play-money pot trades it each evening on prices it has never seen.",
-            ],
-            [
-              "4",
-              "Keep yourself honest",
-              "Bring in what you really own from your broker and see it next to the market and your rules.",
-            ],
-          ].map(([n, t, b]) => (
-            <Paper key={n} sx={{ p: 2.5 }}>
-              <Typography
-                color="primary"
-                sx={{ fontWeight: 700, fontSize: "1.6rem", lineHeight: 1, mb: 1 }}
+      {/* Choose your path */}
+      <Box
+        sx={{
+          py: { xs: 6, md: 9 },
+          bgcolor: "background.paper",
+          borderBlock: 1,
+          borderColor: "divider",
+        }}
+      >
+        <Container maxWidth="lg">
+          <SectionHead kicker="Choose your own adventure" title="Start where you are.">
+            Never opened a terminal? Never bought a stock? Both are fine. Tell us who you are and
+            get a plan made for you: how to install it, which lessons to read, and what to try
+            first.
+          </SectionHead>
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", md: "repeat(4, 1fr)" },
+              gap: 2,
+              mb: 3,
+            }}
+          >
+            {PERSONAS.map((p) => (
+              <Paper
+                key={p.title}
+                component="a"
+                href={p.href}
+                sx={{
+                  p: 2.5,
+                  textDecoration: "none",
+                  color: "inherit",
+                  bgcolor: "background.default",
+                  "&:hover": { borderColor: "primary.main" },
+                }}
               >
-                {n}
-              </Typography>
-              <Typography sx={{ fontWeight: 650, mb: 0.5 }}>{t}</Typography>
-              <Typography variant="body2" color="text.secondary">
-                {b}
-              </Typography>
-            </Paper>
-          ))}
+                <Typography variant="caption" color="primary" sx={{ fontWeight: 600 }}>
+                  {p.tag}
+                </Typography>
+                <Typography sx={{ fontWeight: 650, my: 0.5 }}>{p.title}</Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {p.body}
+                </Typography>
+              </Paper>
+            ))}
+          </Box>
+          <Box sx={{ textAlign: "center" }}>
+            <Button
+              href="/start/"
+              variant="contained"
+              disableElevation
+              sx={{ borderRadius: 99, px: 3 }}
+            >
+              Answer five quick questions
+            </Button>
+          </Box>
+        </Container>
+      </Box>
+
+      {/* Learn */}
+      <Container maxWidth="lg" sx={{ py: { xs: 6, md: 10 } }}>
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: { xs: "1fr", md: "5fr 7fr" },
+            gap: { xs: 4, md: 6 },
+            alignItems: "center",
+          }}
+        >
+          <Box>
+            <Typography variant="overline" color="primary" component="p">
+              Learn by doing
+            </Typography>
+            <Typography variant="h2" sx={{ mb: 2 }}>
+              A short course, and a lab to practise in.
+            </Typography>
+            <Typography color="text.secondary" sx={{ mb: 2.5 }}>
+              {LESSON_COUNT} plain-language lessons take you from &quot;what is a stock?&quot; to
+              reading a backtest like a professional. Every lesson ends with something to try in the
+              app and two questions to check yourself.
+            </Typography>
+            <Box component="ol" sx={{ m: 0, pl: 2.5, mb: 2.5, "& li": { mb: 1 } }}>
+              {TRACK_TEASERS.map(([t, b]) => (
+                <li key={t}>
+                  <Typography>
+                    <strong>{t}</strong> <span style={{ color: "var(--sl-muted)" }}>{b}</span>
+                  </Typography>
+                </li>
+              ))}
+            </Box>
+            <Typography color="text.secondary" sx={{ mb: 2.5 }}>
+              And the app keeps teaching: every page opens with <em>What this page means</em>, every
+              dotted word explains itself, and Ask AI walks you through your own results.
+            </Typography>
+            <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap" }}>
+              <Button
+                href="/learn/"
+                variant="contained"
+                disableElevation
+                sx={{ borderRadius: 99, px: 3 }}
+              >
+                See the lessons
+              </Button>
+              <Button href="/learn/glossary/" sx={{ borderRadius: 99, px: 2 }}>
+                Browse the glossary
+              </Button>
+            </Box>
+          </Box>
+          <Shot
+            name="today"
+            alt="The Today page, with a 'What this page means' box explaining it in plain words"
+          />
         </Box>
       </Container>
+
+      {/* Problem */}
+      <Box
+        sx={{
+          py: { xs: 6, md: 9 },
+          bgcolor: "background.paper",
+          borderBlock: 1,
+          borderColor: "divider",
+        }}
+      >
+        <Container maxWidth="lg">
+          <SectionHead kicker="Why a lab" title="Most trading advice can't be checked. Yours can.">
+            Tips, charts and hot takes are everywhere, and almost none of them come with evidence.
+            In Strategy Lab every idea becomes plain rules you can test on years of prices, with the
+            costs and the honest comparison most tools leave out. You learn what works by watching
+            ideas fail safely.
+          </SectionHead>
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: { xs: "1fr", md: "repeat(4, 1fr)" },
+              gap: 2,
+            }}
+          >
+            {[
+              [
+                "1",
+                "Learn the idea",
+                "A lesson explains it in plain words: moving averages, RSI, drawdowns, whatever caught your eye.",
+              ],
+              [
+                "2",
+                "Write it as rules",
+                "When to buy, when to sell, how much. Start from an example or describe it to Ask AI.",
+              ],
+              [
+                "3",
+                "Test it honestly",
+                "On daily prices since 2016, with costs, against simply holding the S&P 500.",
+              ],
+              [
+                "4",
+                "Practise with play money",
+                "A pretend $10,000 pot follows it each evening, on prices it has never seen.",
+              ],
+            ].map(([n, t, b]) => (
+              <Paper key={n} sx={{ p: 2.5, bgcolor: "background.default" }}>
+                <Typography
+                  color="primary"
+                  sx={{ fontWeight: 700, fontSize: "1.6rem", lineHeight: 1, mb: 1 }}
+                >
+                  {n}
+                </Typography>
+                <Typography sx={{ fontWeight: 650, mb: 0.5 }}>{t}</Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {b}
+                </Typography>
+              </Paper>
+            ))}
+          </Box>
+        </Container>
+      </Box>
 
       {/* Video */}
       <Box
         id="tour"
         sx={{
           py: { xs: 6, md: 9 },
-          bgcolor: "background.paper",
           borderBlock: 1,
           borderColor: "divider",
           scrollMarginTop: "56px",
