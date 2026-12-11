@@ -49,7 +49,7 @@ export async function LookUpView({ symbol }: { symbol: string }) {
   return (
     <AppShell>
       <AutoRefresh active={working} />
-      <Stack spacing={3} sx={{ maxWidth: 720 }}>
+      <Stack spacing={3}>
         <Typography variant="h1" sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
           <StockLogo symbol={symbol} size={44} />
           {symbol}

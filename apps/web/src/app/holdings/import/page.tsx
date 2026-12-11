@@ -44,7 +44,7 @@ export default async function ImportHoldingsPage() {
   ];
   return (
     <AppShell>
-      <Stack spacing={3} sx={{ maxWidth: 900 }}>
+      <Stack spacing={3}>
         <PageHeader
           eyebrow="What I own"
           title="Import from E*TRADE"

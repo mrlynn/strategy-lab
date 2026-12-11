@@ -37,7 +37,7 @@ export default async function StartHerePage() {
 
   return (
     <AppShell>
-      <Stack spacing={3} sx={{ maxWidth: 820, mx: "auto" }}>
+      <Stack spacing={3}>
         <PageHeader
           title="Start here"
           subtitle="You don't need to know anything about trading to use this. Four short steps, about 20 minutes once. After that the lab needs a couple of minutes a day or a week, and it does the watching for you."

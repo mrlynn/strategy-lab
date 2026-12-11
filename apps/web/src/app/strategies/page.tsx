@@ -40,7 +40,7 @@ export default async function StrategiesPage() {
           )}
           <Grid container spacing={2}>
             {strategies.map((s) => (
-              <Grid key={s.id} size={{ xs: 12, sm: 6, md: 4 }}>
+              <Grid key={s.id} size={{ xs: 12, sm: 6, md: 4, xl: 3 }}>
                 <Card sx={{ height: "100%" }}>
                   <CardLink href={`/strategies/${s.id}`} sx={{ height: "100%" }}>
                     <CardContent>
@@ -71,7 +71,7 @@ export default async function StrategiesPage() {
           </Typography>
           <Grid container spacing={2}>
             {LEARNING_EXAMPLES.map((ex, i) => (
-              <Grid key={ex.id} size={{ xs: 12, sm: 6, md: 4 }}>
+              <Grid key={ex.id} size={{ xs: 12, sm: 6, md: 4, xl: 3 }}>
                 <Card sx={{ height: "100%" }}>
                   <CardLink href={`/strategies/new?example=${ex.id}`} sx={{ height: "100%" }}>
                     <CardContent>

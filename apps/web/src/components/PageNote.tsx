@@ -40,8 +40,8 @@ export function PageNote({
       <Collapse in={open} timeout={200}>
         <Stack
           direction="row"
-          spacing={1.5}
           sx={{
+            gap: 1.5,
             alignItems: "flex-start",
             px: 2,
             py: 1.5,
@@ -57,7 +57,9 @@ export function PageNote({
           <Button
             size="small"
             onClick={() => toggle(true)}
-            sx={{ mt: -0.25, flexShrink: 0 }}
+            // On a wide window the note's text stops at a reading width; keep
+            // the button at the far right of the band.
+            sx={{ mt: -0.25, ml: "auto", flexShrink: 0 }}
             aria-label="Hide this explanation"
           >
             Got it

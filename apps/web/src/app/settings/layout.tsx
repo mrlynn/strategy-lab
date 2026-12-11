@@ -35,7 +35,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
           <Box sx={{ display: { xs: "block", md: "none" }, minWidth: 0 }}>
             <SettingsNav variant="row" />
           </Box>
-          <Box sx={{ maxWidth: 760, minWidth: 0 }}>{children}</Box>
+          <Box sx={{ maxWidth: 1100, minWidth: 0 }}>{children}</Box>
         </Box>
       </Stack>
     </AppShell>

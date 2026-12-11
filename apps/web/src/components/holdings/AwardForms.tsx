@@ -72,7 +72,8 @@ export function GrantForm({
     });
 
   return (
-    <Stack spacing={2}>
+    // A form reads best at a form's width, even on a wide window.
+    <Stack spacing={2} sx={{ maxWidth: 820 }}>
       <Stack direction={{ xs: "column", md: "row" }} spacing={1.5}>
         <TextField
           label="Ticker"
