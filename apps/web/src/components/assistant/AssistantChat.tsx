@@ -9,6 +9,7 @@ import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
 import CircularProgress from "@mui/material/CircularProgress";
 import LinearProgress from "@mui/material/LinearProgress";
+import Link from "@mui/material/Link";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
@@ -17,6 +18,7 @@ import CheckCircleOutline from "@mui/icons-material/CheckCircleOutlined";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import {
   citedFacts,
+  sourceLinks,
   unsupportedNumbers,
   placedCharts,
   type AskEvent,
@@ -27,9 +29,9 @@ import {
   type NextStep,
 } from "@strategy-lab/shared";
 import { runIdea } from "@/app/assistant/actions";
-import { LinkButton } from "@/components/links";
+import { LinkButton, TextLink } from "@/components/links";
 import { AnswerChart } from "./AnswerChart";
-import { useMemo, useRef, useState, useTransition } from "react";
+import { Fragment, useMemo, useRef, useState, useTransition } from "react";
 import { AnswerText } from "./AnswerText";
 import CloudOutlined from "@mui/icons-material/CloudOutlined";
 import { AssistantSetup, useAiStatus } from "./AssistantSetup";
@@ -79,15 +81,32 @@ export function Steps({ turn }: { turn: Pick<Turn, "steps" | "done" | "answer"> 
   );
 }
 
-/** "Prices · What I own": where the cited facts came from. */
-function sourcesOf(turn: Turn): string[] {
-  const facts = new Map((turn.sheet?.facts ?? []).map((f) => [f.id, f]));
-  const out: string[] = [];
-  for (const id of citedFacts(turn.answer)) {
-    const src = facts.get(id)?.source;
-    if (src && !out.includes(src)) out.push(src);
-  }
-  return out;
+/** "Prices · What I own": where the cited facts came from, linked to where to see them. */
+function Sources({ turn }: { turn: Turn }) {
+  const links = sourceLinks(turn.sheet?.facts ?? [], citedFacts(turn.answer));
+  if (!links.length) return null;
+  return (
+    <>
+      Sources:{" "}
+      {links.map((l, i) => (
+        <Fragment key={`${l.label}-${i}`}>
+          {i > 0 && " · "}
+          {l.href ? (
+            l.external ? (
+              <Link href={l.href} target="_blank" rel="noopener noreferrer">
+                {l.label}
+              </Link>
+            ) : (
+              <TextLink href={l.href}>{l.label}</TextLink>
+            )
+          ) : (
+            l.label
+          )}
+        </Fragment>
+      ))}
+      .{" "}
+    </>
+  );
 }
 
 /** The facts behind an answer: the ones it cited first, then the rest. */
@@ -225,7 +244,7 @@ function TurnView({ turn, charts }: { turn: Turn; charts: ReadonlyMap<string, Ch
         {turn.done && !turn.error && <NextSteps steps={turn.next} />}
         {turn.done && !turn.error && (
           <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
-            {sourcesOf(turn).length > 0 && <>Sources: {sourcesOf(turn).join(" · ")}. </>}
+            <Sources turn={turn} />
             For learning, not advice. It explains the app&apos;s numbers about the past; it
             can&apos;t know what prices will do.
             {turn.model
@@ -477,8 +496,9 @@ export function AssistantChat({
         ) : (
           <>Using {status.model} on your Mac.</>
         )}{" "}
-        It looks things up in this app&apos;s own data (prices, what you own, backtests, Congress
-        trades, stored news), never the internet, and cites every number.
+        It looks things up in this app&apos;s own data (prices, everything you own including
+        retirement accounts and stock awards, backtests, Congress trades, stored news and filings),
+        never the internet, and cites every number with a link to where it came from.
       </Typography>
     </Stack>
   );

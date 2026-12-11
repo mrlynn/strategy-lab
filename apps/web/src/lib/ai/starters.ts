@@ -10,9 +10,10 @@ import { loadAwards } from "../rsu";
 /** Starter questions that don't depend on your data. */
 export const GENERAL_STARTERS = [
   "How's the market doing, and which sectors are leading?",
+  "Add up everything I own, retirement and stock awards included. Where is most of it?",
   "How spread out is my money, and how bad could a crash get for me?",
   "What have members of Congress been buying lately?",
-  "Test this: buy SPY after it drops 10% in a month, sell after a 15% gain",
+  "Test this: buy SPY after it drops 10% in a month, sell after a 15% gain. Is it overfit?",
   "If I'd put $10,000 into NVDA at the start of 2020, what would it be worth now?",
   "Which S&P 500 stocks are steady climbers right now?",
 ];

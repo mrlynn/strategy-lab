@@ -42,6 +42,11 @@ const bodySchema = z.object({
         value: z.string().max(2000),
         hint: z.string().max(600).optional(),
         source: z.string().max(60).optional(),
+        href: z
+          .string()
+          .max(2000)
+          .regex(/^(\/(?!\/)|https?:\/\/)/)
+          .optional(),
       }),
     )
     .max(400)

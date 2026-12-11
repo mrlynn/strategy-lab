@@ -102,6 +102,7 @@ export async function stockFacts(symbol: string, sheet = new Sheet()): Promise<F
   const add = (label: string, value: string, hint?: string) =>
     sheet.add(`${s}: ${label}`, value, hint);
   sheet.source = "Prices";
+  sheet.link = `/stocks/${encodeURIComponent(s)}`;
   const stats = computeStockStats(ser, series.get("SPY"));
   const member = sp500Member(s);
   const name = member?.name ?? info?.name;
@@ -115,6 +116,7 @@ export async function stockFacts(symbol: string, sheet = new Sheet()): Promise<F
     "From the holdings you imported or typed in. Gains don't count cash dividends.",
   );
   sheet.source = "Prices";
+  sheet.link = `/stocks/${encodeURIComponent(s)}`;
   if (stats) {
     add("Last stored trading day", stats.asOf);
     add("Price history stored since", stats.firstDate);
@@ -266,6 +268,7 @@ export async function runFacts(runId: string, sheet = new Sheet()): Promise<Fact
   ]);
   const title = `${strategy?.name ?? "Strategy"} v${run.strategyVersion}`;
   sheet.source = "Backtests";
+  sheet.link = `/runs/${run._id.toHexString()}`;
   // Several runs can share one sheet, so every label names the run.
   const add = (label: string, value: string, hint?: string) =>
     sheet.add(`Backtest "${title}" (run ${runId.slice(-6)}): ${label}`, value, hint);

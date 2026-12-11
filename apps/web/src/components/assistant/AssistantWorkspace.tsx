@@ -63,7 +63,7 @@ export function AssistantWorkspace({
         <Tab label="Ask anything" />
         <Tab label="My stocks" />
         <Tab label="One stock" />
-        <Tab label="Test a hunch" />
+        <Tab label="Test an idea" />
       </Tabs>
       <CardContent>
         {tab === 0 && (
@@ -82,9 +82,10 @@ export function AssistantWorkspace({
             </Box>
             <Stack spacing={2} sx={{ flexGrow: 1, minWidth: 0 }}>
               <Typography variant="body2" color="text.secondary">
-                Ask about any stock, the market, your own money, your backtests and pots, Congress
-                trades or the news. It looks up what it needs in the app, shows each step, draws
-                charts from your data and cites every number.
+                Ask about any stock, the market, everything you own (stocks, retirement accounts,
+                stock awards), your backtests and pots, Congress trades or the news and filings. It
+                looks up what it needs in the app, shows each step, draws charts from your data and
+                cites every number.
               </Typography>
               <AssistantChat
                 key={chatKey}
@@ -147,7 +148,8 @@ export function AssistantWorkspace({
             <Typography variant="body2" color="text.secondary">
               Describe a buying or selling idea in your own words. The assistant writes it as exact
               rules, you check them, and the backtester shows what those rules would have done on
-              years of past prices, compared with just holding.
+              years of past prices, compared with just holding. Then it checks whether the result is
+              real or just a lucky fit to the past.
             </Typography>
             <HunchTester />
           </Stack>

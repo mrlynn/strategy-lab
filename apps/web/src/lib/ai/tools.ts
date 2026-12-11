@@ -1,10 +1,12 @@
 import "server-only";
 import {
   backtestRunsCollection,
-  dataCoverage,
   getRun,
   enqueueJob,
+  getMyStock,
   getNewsRollup,
+  listAlerts,
+  listNotes,
   getStockProfile,
   latestDailySignals,
   listNews,
@@ -13,18 +15,9 @@ import {
   listPots,
   listStockStats,
   listStrategies,
-  loadBars,
-  loadCorporateActions,
+  strategyVersionsCollection,
 } from "@strategy-lab/db";
-import {
-  compileIdea,
-  computeStockStats,
-  sma,
-  describeStrategy,
-  resolveParameters,
-  runBacktest,
-  type AdjustedSeries,
-} from "@strategy-lab/engine";
+import { computeStockStats, sma, type AdjustedSeries } from "@strategy-lab/engine";
 import {
   positionOf,
   SCORE_LABEL,
@@ -34,11 +27,10 @@ import {
   sortStats,
   sp500Member,
   sp500Members,
-  withTestingDefaults,
   sectorStory,
   upcomingCalendar,
   VIX_MOOD,
-  type RunMetrics,
+  type ChartDataset,
 } from "@strategy-lab/shared";
 import { z } from "zod";
 import { loadBuyCheck } from "../buy-check";
@@ -48,8 +40,8 @@ import { loadPortfolio } from "../holdings";
 import { loadAdjusted } from "../prices";
 import { searchSymbols } from "../research";
 import { loadMarketPulse } from "../market-hub";
+import { loadRetirement } from "../retirement";
 import { loadAwards } from "../rsu";
-import { loadSettings } from "../settings";
 import { dropEpisodes, indexOnOrAfter, lumpSum } from "../whatif";
 import {
   compareChart,
@@ -62,7 +54,9 @@ import {
 import { overviewFacts, runFacts, stockFacts } from "./facts";
 import type { ToolDefinition } from "./ollama";
 import { conditionSchema } from "./prompts";
-import { factLines, type Sheet } from "./sheet";
+import { factLines, type NewDataset, type Sheet } from "./sheet";
+import { checkFacts, checkIdea } from "../idea-check";
+import { ideaHref } from "../idea-link";
 
 /**
  * The assistant's toolbox: read-only lookups over the app's own data. The
@@ -80,6 +74,13 @@ export interface AiTool<S extends z.ZodType = z.ZodType> {
   step: (args: z.infer<S>) => string;
   /** Adds facts to the sheet. May return a note for the model (e.g. "no prices yet"). */
   run: (args: z.infer<S>, sheet: Sheet) => Promise<string | void>;
+}
+
+/** A chart made elsewhere, ready to number on this sheet. */
+function withoutId(d: ChartDataset): NewDataset {
+  const copy: Partial<ChartDataset> = { ...d };
+  delete copy.id;
+  return copy as NewDataset;
 }
 
 const tool = <S extends z.ZodType>(t: AiTool<S>): AiTool<S> => t;
@@ -123,11 +124,6 @@ async function missingPrices(symbols: readonly string[]): Promise<string> {
   ]
     .filter(Boolean)
     .join(" ");
-}
-
-function metricsShort(m: RunMetrics | null | undefined, trades = true): string {
-  if (!m) return "—";
-  return `${m.startDate} to ${m.endDate}: per year ${signedPct(m.cagr)}, total ${signedPct(m.totalReturn)}, worst drop ${pct(m.maxDrawdown)}${trades ? `, ${m.tradeCount} trades` : ""}`;
 }
 
 function correlation(a: readonly number[], b: readonly number[]): number | null {
@@ -337,6 +333,7 @@ export const TOOLS = [
       if (!ser) return missingPrices([s]);
       const eps = dropEpisodes(ser.dates, ser.adj.c, a.minDropPercent / 100);
       sheet.source = "Prices";
+      sheet.link = `/stocks/${encodeURIComponent(s)}`;
       sheet.add(
         `${s}: falls of ${a.minDropPercent}% or more since ${ser.dates[0]}`,
         eps.length ? `${eps.length}` : "none",
@@ -399,6 +396,7 @@ export const TOOLS = [
       const r = lumpSum(ser.dates, ser.adj.c, i, ser.dates.length - 1, a.amount);
       if (!r) return `Couldn't work that out for ${s}.`;
       sheet.source = "Prices";
+      sheet.link = `/stocks/${encodeURIComponent(s)}`;
       sheet.add(
         `${money(a.amount, 0)} put into ${s} on ${r.startDate}, held to ${r.endDate}`,
         `worth ${money(r.final, 0)} (${signedPct(r.totalReturn)}${r.cagr != null ? `, ${signedPct(r.cagr)} a year` : ""}); lowest value ${money(r.lowestValue, 0)} on ${r.lowestDate}; worst fall along the way ${pct(r.worstDrop)} (${r.worstDropFrom} to ${r.worstDropTo})`,
@@ -439,6 +437,7 @@ export const TOOLS = [
       const [v, series] = await Promise.all([loadBuyCheck(s, a.amount), loadAdjusted([s])]);
       if (!v) return missingPrices([s]);
       sheet.source = "Buy check";
+      sheet.link = `/research/check?symbol=${encodeURIComponent(s)}&amount=${Math.round(a.amount)}`;
       const ser = series.get(s);
       const worst = ser
         ? dropEpisodes(ser.dates, ser.adj.c, 0.05).sort((x, y) => x.drop - y.drop)[0]
@@ -716,6 +715,8 @@ export const TOOLS = [
           ]
             .filter(Boolean)
             .join("; "),
+          undefined,
+          `/runs/${r._id.toHexString()}`,
         );
       const tested = runs.filter((r) => r.metrics?.outOfSample);
       if (tested.length)
@@ -767,7 +768,7 @@ export const TOOLS = [
   tool({
     name: "test_rule",
     description:
-      "Quickly test a buying and selling rule on years of past prices right now, with trading costs, and compare it with just holding, including the later test period it wasn't tuned on. Use it when the person has a hunch like 'buy when it dips 10%' or 'what if I sold on a death cross'. The result isn't saved; the person can save it with Test a hunch.",
+      "Quickly test a buying and selling rule on years of past prices right now, with trading costs, and compare it with just holding, including the later test period it wasn't tuned on. Use it when the person has a hunch like 'buy when it dips 10%' or 'what if I sold on a death cross'. It also checks the result for overfitting (nearby settings, other tickers, one lucky year). The result isn't saved; the person can save it with the button under the answer.",
     schema: z.object({
       name: z
         .string()
@@ -782,7 +783,7 @@ export const TOOLS = [
       takeProfitPercent: z.number().min(0.5).max(1000).nullable().default(null),
       maxDaysHeld: z.number().int().min(1).max(1000).nullable().default(null),
     }),
-    step: (a) => `Testing “${a.name}” on past prices`,
+    step: (a) => `Testing “${a.name}” on past prices and checking it for overfitting`,
     async run(a, sheet) {
       const idea = {
         ...a,
@@ -791,62 +792,16 @@ export const TOOLS = [
         assumptions: [],
         cannotTest: null,
       };
-      const compiled = compileIdea(idea);
-      const spec = withTestingDefaults(compiled.spec, (await loadSettings()).testing);
-      const db = getDb();
-      const syms = spec.universe.type === "symbols" ? spec.universe.symbols : [];
-      const needed = [...new Set([...syms, spec.benchmark])];
-      const cov = await dataCoverage(db, needed);
-      const missing = needed.filter((s) => !cov.some((c) => c.symbol === s));
-      if (missing.length) return missingPrices(missing);
-      const start = cov
-        .map((c) => c.first)
-        .sort()
-        .at(-1)!;
-      const end = cov.map((c) => c.last).sort()[0]!;
-      if (start >= end) return "These tickers don't share any dates to test on.";
-      const now = new Date();
-      const [bars, actions] = await Promise.all([
-        loadBars(db, needed, { to: end }, now),
-        loadCorporateActions(db, needed, now),
-      ]);
-      const r = runBacktest({ spec, bars, actions, range: { start, end } });
+      const outcome = await checkIdea(idea);
+      if (!outcome.ok)
+        return outcome.missing?.length ? missingPrices(outcome.missing) : outcome.error;
+      const c = outcome.check;
       sheet.source = "Quick test";
+      sheet.link = ideaHref(idea);
       const label = `Quick test “${a.name}”`;
-      try {
-        sheet.add(`${label}: the rules`, describeStrategy(spec, resolveParameters(spec)).join(" "));
-      } catch {
-        /* the numbers below still stand */
-      }
-      if (compiled.notes.length)
-        sheet.add(`${label}: what the app filled in`, compiled.notes.join(" "));
-      const b = r.benchmark.symbol;
-      sheet.add(`${label}: whole period`, metricsShort(r.metrics.full));
-      sheet.add(
-        `${label}: just holding ${b}, whole period`,
-        metricsShort(r.benchmark.metrics.full, false),
-      );
-      sheet.add(`${label}: earlier part (in-sample)`, metricsShort(r.metrics.inSample));
-      sheet.add(
-        `${label}: later test part (out-of-sample, from ${r.outOfSampleStart})`,
-        metricsShort(r.metrics.outOfSample),
-      );
-      sheet.add(
-        `${label}: just holding ${b}, later test part`,
-        metricsShort(r.benchmark.metrics.outOfSample, false),
-      );
-      sheet.add(
-        `${label}: the app's verdict`,
-        `${r.verdict.headline} ${r.verdict.details.join(" ")}`,
-      );
-      sheet.chart(
-        equityChart(
-          `${label}: account value against just holding ${b}`,
-          r.equity,
-          b,
-          r.outOfSampleStart,
-        ),
-      );
+      for (const f of checkFacts(c)) sheet.add(`${label}: ${f.label}`, f.value, f.hint);
+      sheet.chart(withoutId(c.chart));
+      sheet.step({ kind: "link", label: "See the full overfitting check", href: ideaHref(idea) });
       sheet.step({
         kind: "save-idea",
         label: "Save this rule and run the full backtest",
@@ -895,6 +850,7 @@ export const TOOLS = [
         limit: 300,
       });
       sheet.source = "Congress trades";
+      sheet.link = `/politicians${a.symbol ? `?q=${encodeURIComponent(up(a.symbol))}` : a.member ? `?q=${encodeURIComponent(a.member)}` : ""}`;
       const what =
         [a.symbol ? up(a.symbol) : "", a.member ? `by ${a.member}` : ""]
           .filter(Boolean)
@@ -984,6 +940,7 @@ export const TOOLS = [
         listNews(db, { symbols: [s], limit: 10 }),
       ]);
       sheet.source = "News";
+      sheet.link = `/stocks/${encodeURIComponent(s)}`;
       sheet.step({
         kind: "link",
         label: `News on ${s}'s page`,
@@ -1015,6 +972,8 @@ export const TOOLS = [
         sheet.add(
           `${s} ${it.kind === "article" ? "news" : it.kind === "insider" ? "insider trade" : "filing"} on ${it.publishedAt.toISOString().slice(0, 10)}`,
           `${it.headline}${imp ? ` (AI reading: ${imp.leaning}, ${imp.strength})` : ""}${it.ai?.summary ? `. ${it.ai.summary}` : it.plain ? `. ${it.plain}` : ""}`,
+          undefined,
+          /^https?:\/\//.test(it.url) ? it.url : undefined,
         );
       }
     },
@@ -1029,6 +988,7 @@ export const TOOLS = [
     async run(_a, sheet) {
       const series = await loadAdjusted(MARKET_FUNDS);
       sheet.source = "Prices";
+      sheet.link = "/market";
       for (const s of MARKET_FUNDS) {
         const ser = series.get(s);
         if (!ser) continue;
@@ -1195,6 +1155,323 @@ export const TOOLS = [
           `1 year ${signedPct(s.change.y1)}; vs S&P 500 ${signedPct(s.vsSpy1y)}; ${pct(-s.fromHigh52)} below 1-year high; volatility ${pct(s.volatility1y, 0)}; RSI ${fixed(s.rsi14, 0)}`,
         );
       }
+    },
+  }),
+  tool({
+    name: "my_retirement",
+    description:
+      "The person's retirement accounts (IRA, 401(k), annuities) from the statements they imported: each account's value, how old the statement is, the funds inside and, for buffered annuities, each segment's index, cap, buffer, end date and what it would credit if it ended at today's index level.",
+    schema: z.object({}),
+    step: () => "Looking at your retirement accounts",
+    async run(_a, sheet) {
+      const rt = await loadRetirement();
+      sheet.source = "Retirement";
+      if (!rt.accounts.length) {
+        sheet.add("Retirement accounts", "none imported yet (add a statement PDF on What I own)");
+        return;
+      }
+      sheet.add(
+        "All retirement accounts together",
+        `${money(rt.total, 0)} across ${rt.accounts.length} account${rt.accounts.length > 1 ? "s" : ""}`,
+        "Statement values, with funds that trade moved to the latest stored close.",
+      );
+      for (const a of rt.accounts) {
+        const name = `${a.account.name}${a.account.numberMasked ? ` (${a.account.numberMasked})` : ""}`;
+        sheet.add(
+          `Retirement account: ${name}`,
+          [
+            a.account.accountType,
+            a.account.product ? `product ${a.account.product}` : "",
+            a.account.isAnnuity ? "an insurance annuity" : "",
+            a.valueNow != null ? `worth ${money(a.valueNow, 0)}` : "no value yet",
+            a.valueDate ? `as of ${a.valueDate}` : "",
+            a.age != null ? `latest statement is ${a.age} days old` : "",
+            a.statements.length > 1
+              ? `first statement ${a.statements[0]!.asOf} worth ${money(a.statements[0]!.value, 0)}`
+              : "",
+          ]
+            .filter(Boolean)
+            .join("; "),
+        );
+        for (const s of a.segments.slice(0, 8))
+          sheet.add(
+            `${name}: segment on the ${s.segment.index}`,
+            [
+              `${money(s.position.value, 0)} on the statement`,
+              s.segment.type,
+              s.segment.cap != null ? `cap ${pct(s.segment.cap)}` : "",
+              s.segment.buffer != null ? `buffer ${pct(s.segment.buffer)}` : "",
+              s.segment.startDate ? `started ${s.segment.startDate}` : "",
+              s.segment.maturity ? `ends ${s.segment.maturity}` : "",
+              s.daysLeft != null ? `${s.daysLeft} days left` : "",
+              s.standIn
+                ? `the index (judged by ${s.standIn.symbol}) has moved ${signedPct(s.standIn.move)} since it started; if it ended at this level it would credit ${signedPct(s.standIn.ifEndedNow)}`
+                : "",
+            ]
+              .filter(Boolean)
+              .join("; "),
+            "A segment's credit is only fixed on its end date; before that, this is what it would be at today's level.",
+          );
+        for (const f of a.funds.slice(0, 10))
+          sheet.add(
+            `${name}: fund ${f.position.symbol ?? f.position.name}`,
+            `${money(f.valueNow ?? f.position.value, 0)}${f.priceDate ? ` at the ${f.priceDate} close` : " on the statement"}`,
+          );
+      }
+      if (rt.accounts.length > 1)
+        sheet.chart({
+          kind: "donut",
+          title: "Your retirement money, by account",
+          unit: "money",
+          slices: donutSlices(
+            rt.accounts.map((a) => ({ label: a.account.name, value: Math.round(a.valueNow ?? 0) })),
+          ),
+        });
+      if (rt.history.length > 1)
+        sheet.chart({
+          kind: "lines",
+          title: "Retirement accounts over time, from each statement",
+          unit: "money",
+          x: rt.history.map((h) => h.date),
+          series: [{ label: "All accounts", values: rt.history.map((h) => h.total) }],
+        });
+      sheet.step({
+        kind: "link",
+        label: "Open your retirement accounts",
+        href: "/holdings/retirement",
+      });
+    },
+  }),
+
+  tool({
+    name: "everything_i_own",
+    description:
+      "The whole picture of the person's money in one place: stocks and funds, cash, retirement accounts and stock awards still to vest, with the grand total, how it splits, and the biggest single-company bets across all of it. Use for 'what's my net worth', 'how is my money spread' or any question about everything together.",
+    schema: z.object({}),
+    step: () => "Adding up everything you own",
+    async run(_a, sheet) {
+      const [pf, awards, rt] = await Promise.all([loadPortfolio(), loadAwards(), loadRetirement()]);
+      const stocks = pf.totals.value;
+      const cash = pf.totals.cash ?? 0;
+      const retirement = rt.total;
+      const unvested = awards.totals.unvestedValue ?? 0;
+      const total = stocks + cash + retirement;
+      sheet.source = "What I own";
+      if (!pf.rows.length && !rt.accounts.length && !awards.grants.length) {
+        sheet.add("Everything you own", "nothing recorded yet (start on What I own)");
+        return;
+      }
+      sheet.add(
+        "Everything together (stocks, cash and retirement)",
+        `${money(total, 0)}${pf.asOf ? `, stock prices as of ${pf.asOf}` : ""}`,
+        "Stock awards that haven't vested aren't yours yet, so they're counted apart.",
+      );
+      const parts = [
+        { label: "Stocks and funds", value: stocks },
+        { label: "Cash at the broker", value: cash },
+        { label: "Retirement accounts", value: retirement },
+      ].filter((p) => p.value > 0);
+      for (const p of parts)
+        sheet.add(
+          `${p.label}`,
+          `${money(p.value, 0)}, ${pct(total ? p.value / total : 0, 1)} of everything`,
+        );
+      sheet.source = "Stock awards";
+      if (unvested > 0)
+        sheet.add(
+          "Stock awards still to vest (counted apart)",
+          `about ${money(unvested, 0)} at today's prices; with them the total would be ${money(total + unvested, 0)}`,
+          "Unvested shares can still be lost if you leave the job, and their value moves with the stock.",
+        );
+      sheet.source = "What I own";
+      // Biggest single-company bets, counting shares owned plus unvested awards.
+      const bySymbol = new Map<string, { owned: number; awards: number }>();
+      for (const s of new Set(pf.rows.map((r) => r.holding.symbol))) {
+        const p = positionOf(pf, s);
+        if (p?.value) bySymbol.set(s, { owned: p.value, awards: 0 });
+      }
+      for (const g of awards.grants) {
+        const e = bySymbol.get(g.grant.symbol) ?? { owned: 0, awards: 0 };
+        e.awards += g.summary.unvestedValue ?? 0;
+        bySymbol.set(g.grant.symbol, e);
+      }
+      const funds = new Set(Object.keys(ETF_NAMES));
+      const bets = [...bySymbol]
+        .filter(([s]) => !funds.has(s))
+        .map(([s, v]) => ({ s, ...v, all: v.owned + v.awards }))
+        .sort((x, y) => y.all - x.all)
+        .slice(0, 5);
+      const base = total + unvested;
+      for (const b of bets)
+        sheet.add(
+          `Single-company bet: ${b.s}`,
+          [
+            b.owned ? `${money(b.owned, 0)} owned` : "",
+            b.awards ? `${money(b.awards, 0)} in unvested awards` : "",
+            base ? `${pct(b.all / base, 1)} of everything including awards` : "",
+          ]
+            .filter(Boolean)
+            .join("; "),
+          "Index funds spread money over many companies, so they aren't counted as single bets.",
+        );
+      sheet.chart({
+        kind: "donut",
+        title: "Where all your money sits",
+        note: "Stocks, cash and retirement accounts by today's value, with unvested awards as their own slice.",
+        unit: "money",
+        slices: donutSlices(
+          [
+            ...parts,
+            ...(unvested > 0 ? [{ label: "Awards still to vest", value: unvested }] : []),
+          ].map((p) => ({ label: p.label, value: Math.round(p.value) })),
+        ),
+      });
+      sheet.step({ kind: "link", label: "Open What I own", href: "/holdings" });
+    },
+  }),
+
+  tool({
+    name: "everything_about_ticker",
+    description:
+      "Everything the app knows about one ticker in the person's own world: whether they own it (shares, value, gain), stock awards in it, whether it's on their list, price alerts and their own notes on it, play-money pots holding it, strategies and backtests that trade it, Congress trades in it and the latest news reading. Use for 'what do I have going on with X' or before answering anything personal about one stock.",
+    schema: z.object({ symbol: ticker }),
+    step: (a) => `Gathering everything about ${up(a.symbol)}`,
+    async run(a, sheet) {
+      const s = up(a.symbol);
+      const db = getDb();
+      const since = new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10);
+      const [pf, awards, rt, mine, alerts, notes, pots, versions, trades, rollup] =
+        await Promise.all([
+          loadPortfolio(),
+          loadAwards(s),
+          loadRetirement(),
+          getMyStock(db, s),
+          listAlerts(db, s),
+          listNotes(db, s),
+          listPots(db),
+          strategyVersionsCollection(db)
+            .find({ "spec.universe.symbols": s }, { projection: { strategyId: 1, version: 1 } })
+            .toArray(),
+          listPoliticianTrades(db, { symbol: s, disclosedFrom: since, limit: 200 }),
+          getNewsRollup(db, s),
+        ]);
+      const page = `/stocks/${encodeURIComponent(s)}`;
+
+      sheet.source = "What I own";
+      const p = positionOf(pf, s);
+      sheet.add(
+        `${s}: do you own it`,
+        p
+          ? [
+              `yes, ${sharesText(p.shares)} shares`,
+              p.value != null ? `worth ${money(p.value, 0)}` : "",
+              p.weight != null ? `${pct(p.weight, 1)} of your stocks` : "",
+              p.gainPct != null ? `gain ${signedPct(p.gainPct)} since you bought` : "",
+            ]
+              .filter(Boolean)
+              .join("; ")
+          : "no, not in your imported holdings",
+      );
+      const inRetirement = rt.accounts.flatMap((acc) =>
+        acc.funds.filter((f) => f.position.symbol === s).map((f) => ({ acc, f })),
+      );
+      for (const { acc, f } of inRetirement)
+        sheet.add(
+          `${s}: in your retirement account ${acc.account.name}`,
+          money(f.valueNow ?? f.position.value, 0),
+          undefined,
+          "/holdings/retirement",
+        );
+
+      sheet.source = "Stock awards";
+      for (const { grant, summary: g } of awards.grants)
+        sheet.add(
+          `${s}: stock award`,
+          `${g.vested} of ${g.total} shares vested, ${g.unvested} to go${g.next ? `, next ${g.next.shares} on ${g.next.date}` : ""}${g.unvestedValue != null ? `; unvested about ${money(g.unvestedValue, 0)} at today's price` : ""}`,
+          grant.name ? `Grant: ${grant.name}` : undefined,
+        );
+
+      sheet.source = "My stocks";
+      sheet.link = page;
+      sheet.add(
+        `${s}: on your list`,
+        mine ? `yes (added ${mine.addedAt.toISOString().slice(0, 10)})` : "no",
+      );
+      if (alerts.length)
+        sheet.add(
+          `${s}: your price alerts`,
+          alerts
+            .slice(0, 5)
+            .map((x) =>
+              (x.kind ?? "price") === "price"
+                ? `${x.direction} ${money(x.price)} (${x.status})`
+                : `${x.kind} ${x.direction} (${x.status})`,
+            )
+            .join("; "),
+        );
+      if (notes.length)
+        sheet.add(
+          `${s}: your own notes`,
+          notes
+            .slice(-4)
+            .map((n) => `${n.date}: ${n.text.slice(0, 200)}`)
+            .join(" | "),
+        );
+
+      sheet.source = "Play money";
+      const holding = pots.filter((x) => x.latest?.positions.some((q) => q.symbol === s));
+      if (holding.length)
+        sheet.add(`${s}: play-money pots holding it`, holding.map((x) => `“${x.name}”`).join(", "));
+
+      sheet.source = "Backtests";
+      if (versions.length) {
+        const ids = [...new Set(versions.map((v) => v.strategyId.toHexString()))];
+        const strategies = await listStrategies(db);
+        const names = strategies
+          .filter((x) => ids.includes(x._id.toHexString()))
+          .map((x) => x.name);
+        const runs = await backtestRunsCollection(db)
+          .find(
+            { strategyId: { $in: versions.map((v) => v.strategyId) }, status: "complete" },
+            { projection: { equity: 0, notes: 0 } },
+          )
+          .sort({ createdAt: -1 })
+          .limit(3)
+          .toArray();
+        sheet.add(
+          `${s}: your strategies that trade it`,
+          names.slice(0, 6).join(", ") || `${ids.length}`,
+          undefined,
+          "/strategies",
+        );
+        for (const r of runs)
+          sheet.add(
+            `${s}: backtest of ${r.range.start} to ${r.range.end}`,
+            `per year ${signedPct(r.metrics?.full.cagr)}; later test part ${signedPct(r.metrics?.outOfSample?.cagr)} vs holding ${signedPct(r.benchmark?.metrics.outOfSample?.cagr)}${r.verdict ? `; ${r.verdict.headline}` : ""}`,
+            undefined,
+            `/runs/${r._id.toHexString()}`,
+          );
+      }
+
+      sheet.source = "Congress trades";
+      sheet.link = `/politicians?q=${encodeURIComponent(s)}`;
+      if (trades.length) {
+        const buys = trades.filter((t) => t.type === "buy").length;
+        const latest = trades[0]!;
+        sheet.add(
+          `${s}: Congress trades disclosed in the last year`,
+          `${trades.length} (${buys} buys); latest: ${latest.memberName} ${latest.type} ${latest.amountText}, traded ${latest.tradeDate}, disclosed ${latest.disclosedDate}`,
+        );
+      }
+
+      sheet.source = "News";
+      sheet.link = page;
+      if (rollup)
+        sheet.add(
+          `${s}: AI reading of recent news (${rollup.createdAt.toISOString().slice(0, 10)})`,
+          `${SCORE_LABEL[rollup.score]}. ${rollup.headline}`,
+        );
+      sheet.step({ kind: "link", label: `Open ${s}`, href: page });
     },
   }),
 ] as const satisfies readonly AiTool[];
