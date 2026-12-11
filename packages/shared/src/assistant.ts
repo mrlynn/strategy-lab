@@ -112,6 +112,16 @@ export type AskEvent =
   /** Throw away the answer text so far: the model went on to look more things up. */
   | { type: "retract" }
   | { type: "text"; text: string }
+  /**
+   * Where the answer stands while nothing is being written yet: "loading" (the
+   * model is being read into memory, slow the first time after a break) or
+   * "quick" (a small model is writing a first take).
+   */
+  | { type: "phase"; phase: "loading" | "quick"; model: string }
+  /** The model's private reasoning as it thinks (thinking models only); shown faintly, never saved. */
+  | { type: "thinking"; text: string }
+  /** The small model's quick first take, streamed; replaced by the full answer, never saved. */
+  | { type: "draft"; text: string; reset?: boolean }
   | { type: "done" }
   | { type: "error"; message: string };
 

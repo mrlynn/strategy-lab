@@ -53,6 +53,7 @@ Rules:
 | `AI_MODEL`          | Model to use when Settings › Ask AI says "Automatic". Default: the best installed (Qwen 4 first, then Gemma 4, …).                 |
 | `AI_THINK`          | `true` lets a "thinking" model reason before answering: better, slower. Settings › Ask AI overrides it.                            |
 | `AI_CONTEXT`        | How much the model reads at once, in tokens. Default 32768 (16384 on computers with less than 24 GB).                              |
+| `AI_KEEP_ALIVE`     | How long the model stays loaded after a question, so the next one starts fast. Default `30m`.                                      |
 | `ANTHROPIC_API_KEY` | Optional, paid. Lets Ask AI and the morning briefing use Claude. Off until switched on in Settings › Ask AI, with a monthly limit. |
 
 ## Worker and Mac app

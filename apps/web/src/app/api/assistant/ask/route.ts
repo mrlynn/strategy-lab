@@ -10,7 +10,7 @@ import { z } from "zod";
 import { auth } from "@/auth";
 import { answerWithLookups } from "@/lib/ai/agent";
 import { factsFor, factsText } from "@/lib/ai/facts";
-import { aiStatus, describeAiError } from "@/lib/ai/ollama";
+import { aiStatus, describeAiError, loadedModels, warmModel } from "@/lib/ai/ollama";
 import { askSystemPrompt } from "@/lib/ai/prompts";
 import { answerSource, type AnswerSource } from "@/lib/ai/provider";
 import { Sheet } from "@/lib/ai/sheet";
@@ -136,6 +136,14 @@ export async function POST(req: Request) {
             asOf: view.asOf,
           });
         send({ type: "conversation", id: conversationId });
+        // A model that isn't in memory takes up to a minute to load: start that
+        // now, so it loads while the quick model (if any) looks things up.
+        let coldStart = false;
+        if (!source.cloud && status.model) {
+          const loaded = await loadedModels();
+          coldStart = !!loaded && !loaded.includes(status.model);
+          if (coldStart) warmModel(status.model);
+        }
         const length = ANSWER_LENGTHS[status.settings.answerLength];
         await answerWithLookups({
           model: status.model ?? "",
@@ -149,6 +157,8 @@ export async function POST(req: Request) {
           signal: req.signal,
           send,
           ...(source.round ? { round: source.round } : {}),
+          quickModel: source.cloud ? null : status.quickModel,
+          coldStart,
         });
         if (seen.answer.trim())
           await appendTurn(

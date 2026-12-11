@@ -48,10 +48,17 @@ describe("cleanSettings", () => {
       model: "qwen4:latest",
       think: false,
       answerLength: "short",
+      quickTake: true,
+      quickModel: null,
       briefing: true,
       cloud: { provider: "off", monthlyCap: 5, hideAmounts: true },
     });
     expect(cleanSettingsSection("ai", { model: "rm -rf /" }).model).toBeNull();
+    expect(cleanSettingsSection("ai", { quickTake: false, quickModel: "qwen3:8b" })).toMatchObject({
+      quickTake: false,
+      quickModel: "qwen3:8b",
+    });
+    expect(cleanSettingsSection("ai", { quickModel: "$(boom)" }).quickModel).toBeNull();
   });
 
   it("caps how far back politicians' reports go", () => {

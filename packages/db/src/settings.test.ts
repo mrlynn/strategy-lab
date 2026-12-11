@@ -49,6 +49,8 @@ describe("app settings", () => {
       model: "qwen4:latest",
       think: false,
       answerLength: "normal",
+      quickTake: true,
+      quickModel: null,
       briefing: true,
       cloud: { provider: "off", monthlyCap: 5, hideAmounts: true },
     });

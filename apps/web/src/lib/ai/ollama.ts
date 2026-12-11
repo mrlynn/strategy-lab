@@ -32,6 +32,76 @@ export const PREFERRED = [
   /^llama/,
 ];
 
+/**
+ * How long Ollama keeps a model in memory after its last answer. Loading a big
+ * model takes up to a minute, so it stays for half an hour (AI_KEEP_ALIVE
+ * overrides, in Ollama's format: "1h", "-1" for always).
+ */
+export const KEEP_ALIVE = process.env.AI_KEEP_ALIVE?.trim() || "30m";
+
+/** Models in memory right now (Ollama's /api/ps), or null when Ollama can't be reached. */
+export async function loadedModels(): Promise<string[] | null> {
+  try {
+    const res = await fetch(`${OLLAMA_HOST}/api/ps`, {
+      signal: AbortSignal.timeout(1500),
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const { models } = (await res.json()) as { models?: { name: string; model?: string }[] };
+    return (models ?? []).flatMap((m) => [m.name, m.model ?? m.name]);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Starts loading a model into memory without asking it anything (an empty
+ * request), so the first real question doesn't wait for the load. Returns
+ * at once; the load carries on in Ollama.
+ */
+export function warmModel(model: string): void {
+  void fetch(`${OLLAMA_HOST}/api/generate`, {
+    method: "POST",
+    body: JSON.stringify({ model, keep_alive: KEEP_ALIVE }),
+  })
+    .then((r) => r.body?.cancel())
+    .catch(() => {});
+}
+
+/** Small, quick models that can write a first take while the big one works, best first. */
+export const QUICK_PREFERRED = [
+  /^qwen3\.5:9b/,
+  /^qwen3:8b/,
+  /^gemma4:e4b/,
+  /^qwen3:4b/,
+  /^gemma3:4b/,
+  /^llama3\.2/,
+  /^gemma4:12b/,
+  /^gemma3:12b/,
+];
+
+/**
+ * The model for the quick first take: the one picked in Settings, else the
+ * best small model installed. None when the main model is already small
+ * (then it's quick on its own) or nothing smaller is installed.
+ */
+export function pickQuickModel(
+  main: string | null,
+  installed: readonly string[],
+  sizes: Readonly<Record<string, number>>,
+  chosen: string | null,
+): string | null {
+  if (!main) return null;
+  if (chosen) return installed.includes(chosen) && chosen !== main ? chosen : null;
+  const mainSize = sizes[main] ?? 0;
+  if (mainSize && mainSize < 12 * 1024 ** 3) return null;
+  for (const re of QUICK_PREFERRED) {
+    const hit = installed.find((n) => re.test(n) && n !== main);
+    if (hit && (!mainSize || (sizes[hit] ?? 0) < mainSize / 2)) return hit;
+  }
+  return null;
+}
+
 /** What to pull for a Mac with this much memory, biggest that fits comfortably. */
 export function suggestedModel(memoryGb: number): { name: string; why: string } {
   if (memoryGb >= 48)
@@ -98,6 +168,8 @@ export interface AiStatus {
   settings: AiSettings;
   /** The model "Automatic" would pick. */
   automatic: string | null;
+  /** The small model that writes a quick first take, when that's on and one fits. */
+  quickModel: string | null;
 }
 
 /** The Settings page's choices; AI_THINK counts until think mode is saved there. */
@@ -126,6 +198,17 @@ async function installedModels(): Promise<{ name: string; size: number }[] | nul
 }
 
 export async function aiStatus(): Promise<AiStatus> {
+  const s = await baseStatus();
+  return {
+    ...s,
+    quickModel:
+      s.available && s.settings.quickTake
+        ? pickQuickModel(s.model, s.installed, s.sizes, s.settings.quickModel)
+        : null,
+  };
+}
+
+async function baseStatus(): Promise<Omit<AiStatus, "quickModel">> {
   const [models, settings] = await Promise.all([installedModels(), aiSettings()]);
   const base = {
     host: OLLAMA_HOST,
@@ -209,8 +292,13 @@ export interface ChatMessage {
 /** One model reply: streamed text, then any lookups it asked for. */
 export type RoundFn = (opts: RoundOptions) => AsyncGenerator<RoundEvent>;
 
-/** Text as it's written, or the lookups asked for (with the reply as sent, for cloud models). */
-export type RoundEvent = { text: string } | { calls: ToolCall[]; raw?: unknown };
+/**
+ * Text as it's written, the model's private reasoning as it thinks (thinking
+ * models, local only), or the lookups asked for (with the reply as sent, for
+ * cloud models).
+ */
+export type RoundEvent =
+  { text: string } | { thinking: string } | { calls: ToolCall[]; raw?: unknown };
 
 export interface RoundOptions {
   model: string;
@@ -245,7 +333,7 @@ export async function* chatRound(opts: RoundOptions): AsyncGenerator<RoundEvent>
       model: opts.model,
       stream: true,
       think: opts.think ?? false,
-      keep_alive: "15m",
+      keep_alive: KEEP_ALIVE,
       options: {
         temperature: opts.temperature ?? 0.3,
         num_ctx: numCtx,
@@ -265,15 +353,15 @@ export async function* chatRound(opts: RoundOptions): AsyncGenerator<RoundEvent>
   const decoder = new TextDecoder();
   let buf = "";
   const calls: ToolCall[] = [];
-  const piece = (line: string): string => {
-    if (!line.trim()) return "";
+  const piece = (line: string): { text: string; thinking: string } => {
+    if (!line.trim()) return { text: "", thinking: "" };
     const d = JSON.parse(line) as {
-      message?: { content?: string; tool_calls?: ToolCall[] };
+      message?: { content?: string; thinking?: string; tool_calls?: ToolCall[] };
       error?: string;
     };
     if (d.error) throw new Error(`Ollama error: ${d.error.slice(0, 300)}`);
     if (d.message?.tool_calls?.length) calls.push(...d.message.tool_calls);
-    return d.message?.content ?? "";
+    return { text: d.message?.content ?? "", thinking: d.message?.thinking ?? "" };
   };
   for (;;) {
     const { done, value } = await reader.read();
@@ -281,13 +369,15 @@ export async function* chatRound(opts: RoundOptions): AsyncGenerator<RoundEvent>
     buf += decoder.decode(value, { stream: true });
     let nl: number;
     while ((nl = buf.indexOf("\n")) >= 0) {
-      const text = piece(buf.slice(0, nl));
+      const p = piece(buf.slice(0, nl));
       buf = buf.slice(nl + 1);
-      if (text) yield { text };
+      if (p.thinking) yield { thinking: p.thinking };
+      if (p.text) yield { text: p.text };
     }
   }
   const rest = piece(buf);
-  if (rest) yield { text: rest };
+  if (rest.thinking) yield { thinking: rest.thinking };
+  if (rest.text) yield { text: rest.text };
   if (calls.length) yield { calls };
 }
 
@@ -313,7 +403,7 @@ export async function chatJson(opts: {
       format: opts.schema,
       // Thinking before constrained JSON mostly adds wait.
       think: false,
-      keep_alive: "15m",
+      keep_alive: KEEP_ALIVE,
       options: {
         temperature: opts.temperature ?? 0.2,
         num_ctx: opts.numCtx ?? 8192,
