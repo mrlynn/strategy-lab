@@ -61,8 +61,12 @@ export async function refreshMarket(
     earnings: null,
     problems: [],
   };
-  const problem = (what: string, e: unknown) =>
-    report.problems.push(`${what}: ${e instanceof Error ? e.message : String(e)}`);
+  // The hub shows these to you, so they're plain words. The technical detail
+  // goes to the worker log for debugging.
+  const problem = (plain: string, e: unknown) => {
+    console.warn(`[market] ${plain}:`, e instanceof Error ? e.message : e);
+    report.problems.push(plain);
+  };
 
   // 1. Funds the hub needs (sector funds, gold, oil, bonds, dollar) that were never downloaded.
   if (env.alpaca) {
@@ -74,27 +78,33 @@ export async function refreshMarket(
         await refreshUniverse(db, env, { symbols: missing, to: today, now });
         report.fundsAdded = missing;
       } catch (e) {
-        problem("Fund prices", e);
+        problem("Price history for the sector, gold, oil and bond funds", e);
       }
     }
-  } else report.problems.push("No Alpaca keys, so fund prices and Bitcoin can't update.");
+  } else
+    report.problems.push("Fund prices and Bitcoin, because there are no Alpaca keys in .env.local");
 
   // 2. FRED: index levels, yields, VIX, oil, dollar. About 15 months, for the 1-month view and beyond.
   const from = addDays(today, -460);
-  const ids = Object.keys(FRED_SERIES);
+  const ids = Object.keys(FRED_SERIES) as (keyof typeof FRED_SERIES)[];
+  const fredMissed: string[] = [];
   for (const [i, id] of ids.entries()) {
-    await progress(
-      20 + (i / ids.length) * 40,
-      `Reading ${FRED_SERIES[id as keyof typeof FRED_SERIES]} from FRED`,
-    );
+    await progress(20 + (i / ids.length) * 40, `Reading ${FRED_SERIES[id]} from FRED`);
     try {
       const pts = await fetchFredSeries(id, from, fetchImpl);
       await saveMarketSeries(db, `fred:${id}`, pts, now);
       report.fred[id] = pts.length;
     } catch (e) {
-      problem(`FRED ${id}`, e);
+      console.warn(`[market] FRED ${id}:`, e instanceof Error ? e.message : e);
+      fredMissed.push(FRED_SERIES[id]);
     }
   }
+  if (fredMissed.length)
+    report.problems.push(
+      fredMissed.length === ids.length
+        ? "Index levels, interest rates, the VIX, oil and the dollar, because the Federal Reserve's data site didn't answer"
+        : `${listInWords(fredMissed)}, because the Federal Reserve's data site didn't answer`,
+    );
 
   // 3. Bitcoin.
   await progress(62, "Reading Bitcoin prices");
@@ -104,7 +114,7 @@ export async function refreshMarket(
       await saveMarketSeries(db, `crypto:${pair}`, pts, now);
       report.crypto[pair] = pts.length;
     } catch (e) {
-      problem(pair, e);
+      problem(pair === "BTC/USD" ? "Bitcoin" : pair, e);
     }
   }
 
@@ -142,7 +152,7 @@ export async function refreshMarket(
       await saveEarnings(db, items, symbols, now);
       report.earnings = items.length;
     } catch (e) {
-      problem("Earnings dates", e);
+      problem("Earnings dates for your stocks", e);
     }
   }
 
@@ -156,4 +166,9 @@ export async function refreshMarket(
     report.problems.length ? `Done, with ${report.problems.length} problem(s)` : "Done",
   );
   return report;
+}
+
+function listInWords(items: string[]): string {
+  if (items.length <= 2) return items.join(" and ");
+  return `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 }

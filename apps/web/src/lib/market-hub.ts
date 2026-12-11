@@ -332,8 +332,24 @@ export async function loadMarketHub(): Promise<MarketHub> {
     lesson,
     status: {
       at: status?.at.toISOString() ?? null,
-      problems: status?.problems ?? [],
+      problems: plainProblems(status?.problems ?? []),
       busy: busy > 0,
     },
   };
+}
+
+/**
+ * Refreshes before the plain-words change saved raw notes like
+ * "FRED SP500: fetch failed". Fold those into one readable line so an old
+ * status doesn't show source codes.
+ */
+function plainProblems(problems: string[]): string[] {
+  const raw = problems.filter((p) => /^FRED [A-Z0-9]+:/.test(p));
+  const rest = problems.filter((p) => !raw.includes(p));
+  return raw.length
+    ? [
+        "Some index levels and interest rates, because the Federal Reserve's data site didn't answer",
+        ...rest,
+      ]
+    : rest;
 }
