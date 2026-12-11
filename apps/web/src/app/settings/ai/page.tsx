@@ -2,7 +2,7 @@ import Stack from "@mui/material/Stack";
 import { getAiUsage } from "@strategy-lab/db";
 import { SectionHeader } from "@/components/settings/SectionHeader";
 import { cloudKeyPresent } from "@/lib/ai/claude";
-import { aiStatus, suggestedModel } from "@/lib/ai/ollama";
+import { aiStatus, pickQuickModel, suggestedModel } from "@/lib/ai/ollama";
 import { getDb } from "@/lib/db";
 import { AiForm } from "./AiForm";
 
@@ -20,6 +20,12 @@ export default async function AiSettingsPage() {
         memoryGb={status.memoryGb}
         suggestion={suggestedModel(status.memoryGb)}
         automatic={status.automatic}
+        quickAutomatic={pickQuickModel(
+          status.settings.model ?? status.automatic,
+          status.installed,
+          status.sizes,
+          null,
+        )}
         reachable={!status.problem?.startsWith("Couldn't reach")}
         problem={status.problem ?? null}
         host={status.host}

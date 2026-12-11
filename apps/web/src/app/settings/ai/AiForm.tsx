@@ -33,6 +33,7 @@ export function AiForm({
   memoryGb,
   suggestion,
   automatic,
+  quickAutomatic,
   reachable,
   problem,
   host,
@@ -46,6 +47,8 @@ export function AiForm({
   memoryGb: number;
   suggestion: { name: string; why: string };
   automatic: string | null;
+  /** The small model "Automatic" would use for the quick take, if any. */
+  quickAutomatic: string | null;
   reachable: boolean;
   problem: string | null;
   host: string;
@@ -131,6 +134,47 @@ export function AiForm({
               checked={value.think}
               onChange={(e) => update({ think: e.target.checked })}
             />
+          }
+        />
+        <SettingRow
+          htmlFor="ai-quick"
+          label="Quick take while it works"
+          description={
+            quickAutomatic || value.quickModel
+              ? `A small, fast model (${value.quickModel ?? quickAutomatic}) looks things up and writes a short first answer in seconds, while the main model loads and writes the full one. Its lookups are handed on, so the full answer starts sooner too.`
+              : "A small, fast model writes a short first answer in seconds while the main model works. Install one to use it: ollama pull qwen3:8b. (Not needed when the main model is already small.)"
+          }
+          control={
+            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+              <TextField
+                select
+                size="small"
+                value={value.quickModel ?? AUTO}
+                onChange={(e) =>
+                  update({ quickModel: e.target.value === AUTO ? null : e.target.value })
+                }
+                disabled={!value.quickTake || !reachable}
+                sx={{ minWidth: 160 }}
+                aria-label="Quick take model"
+              >
+                <MenuItem value={AUTO}>
+                  Automatic{quickAutomatic ? ` (${quickAutomatic})` : ""}
+                </MenuItem>
+                {options
+                  .filter((m) => m !== current)
+                  .map((m) => (
+                    <MenuItem key={m} value={m}>
+                      {m}
+                      {sizes[m] ? ` · ${gb(sizes[m])} GB` : ""}
+                    </MenuItem>
+                  ))}
+              </TextField>
+              <Switch
+                id="ai-quick"
+                checked={value.quickTake}
+                onChange={(e) => update({ quickTake: e.target.checked })}
+              />
+            </Stack>
           }
         />
         <SettingRow

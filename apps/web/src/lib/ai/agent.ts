@@ -28,6 +28,77 @@ export interface AnswerOptions {
   send: (e: AskEvent) => void;
   /** Where replies come from: the local model unless a cloud model is switched on. */
   round?: RoundFn;
+  /**
+   * A small local model that looks things up and writes a quick first take
+   * while the main model loads and works. Its lookups are kept, so the main
+   * model starts with those facts.
+   */
+  quickModel?: string | null;
+  /** True when the main model isn't in memory yet (its first reply will wait for the load). */
+  coldStart?: boolean;
+}
+
+const QUICK_RULES = `
+
+QUICK TAKE: you are the fast first pass. A bigger model will follow with the full answer, so keep this to at most 70 words: the takeaway in one or two plain sentences with one or two cited facts. Same rules as above: cite every number with its fact id, no arithmetic, no advice. Don't mention that a fuller answer is coming.`;
+
+/** Most lookups the quick pass may make. */
+const QUICK_LOOKUPS = 3;
+
+/**
+ * The quick first take: one round with lookups, then a short answer streamed
+ * as a draft. Lookups it makes go into the shared conversation. Any failure
+ * just ends the draft: the main answer still comes.
+ */
+async function quickTake(o: AnswerOptions, messages: ChatMessage[]): Promise<number> {
+  const model = o.quickModel!;
+  o.send({ type: "phase", phase: "quick", model });
+  let used = 0;
+  const quickMessages = (): ChatMessage[] => [
+    { role: "system", content: o.system + QUICK_RULES },
+    ...messages.slice(1),
+  ];
+  try {
+    let text = "";
+    let calls: ToolCall[] = [];
+    try {
+      for await (const ev of chatRound({
+        model,
+        messages: quickMessages(),
+        tools: toolDefinitions(),
+        think: false,
+        maxTokens: 400,
+        ...(o.signal ? { signal: o.signal } : {}),
+      })) {
+        if ("text" in ev) {
+          text += ev.text;
+          o.send({ type: "draft", text: ev.text });
+        } else if ("calls" in ev) calls = ev.calls;
+      }
+    } catch (e) {
+      if (!(e instanceof NoToolSupportError)) throw e;
+    }
+    if (!calls.length && text) return 0;
+    if (calls.length) {
+      if (text) o.send({ type: "draft", text: "", reset: true });
+      messages.push({ role: "assistant", content: "", tool_calls: calls.slice(0, QUICK_LOOKUPS) });
+      for (const call of calls.slice(0, QUICK_LOOKUPS)) {
+        used++;
+        await lookUp(o, call.function.name, call.function.arguments, messages, call.id);
+      }
+    }
+    for await (const ev of chatRound({
+      model,
+      messages: quickMessages(),
+      think: false,
+      maxTokens: 300,
+      ...(o.signal ? { signal: o.signal } : {}),
+    }))
+      if ("text" in ev) o.send({ type: "draft", text: ev.text });
+  } catch (e) {
+    if (o.signal?.aborted) throw e;
+  }
+  return used;
 }
 
 /**
@@ -44,6 +115,8 @@ export async function answerWithLookups(o: AnswerOptions): Promise<void> {
   ];
   const tools = toolDefinitions();
   let used = 0;
+  if (o.quickModel && !o.round) used = await quickTake(o, messages);
+  if (o.coldStart && !o.round) o.send({ type: "phase", phase: "loading", model: o.model });
   for (let i = 0; i < MAX_ROUNDS; i++) {
     const allowTools = used < MAX_LOOKUPS && i < MAX_ROUNDS - 1;
     let text = "";
@@ -62,7 +135,8 @@ export async function answerWithLookups(o: AnswerOptions): Promise<void> {
         if ("text" in ev) {
           text += ev.text;
           o.send({ type: "text", text: ev.text });
-        } else {
+        } else if ("thinking" in ev) o.send({ type: "thinking", text: ev.thinking });
+        else {
           calls = ev.calls;
           raw = ev.raw;
         }

@@ -1,21 +1,20 @@
 "use client";
 
-import Accordion from "@mui/material/Accordion";
-import AccordionDetails from "@mui/material/AccordionDetails";
-import AccordionSummary from "@mui/material/AccordionSummary";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
 import CircularProgress from "@mui/material/CircularProgress";
-import LinearProgress from "@mui/material/LinearProgress";
 import Link from "@mui/material/Link";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import CheckCircleOutline from "@mui/icons-material/CheckCircleOutlined";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import CloseIcon from "@mui/icons-material/Close";
+import ListAltIcon from "@mui/icons-material/ListAltOutlined";
+import Drawer from "@mui/material/Drawer";
+import IconButton from "@mui/material/IconButton";
 import {
   citedFacts,
   sourceLinks,
@@ -31,7 +30,7 @@ import {
 import { runIdea } from "@/app/assistant/actions";
 import { LinkButton, TextLink } from "@/components/links";
 import { AnswerChart } from "./AnswerChart";
-import { Fragment, useMemo, useRef, useState, useTransition } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { AnswerText } from "./AnswerText";
 import CloudOutlined from "@mui/icons-material/CloudOutlined";
 import { AssistantSetup, useAiStatus } from "./AssistantSetup";
@@ -53,6 +52,17 @@ interface Turn {
   notice?: string;
   error?: string;
   done: boolean;
+  /** When the question was asked (ms), for the elapsed-time counter. */
+  startedAt?: number;
+  /** How many facts the sheet had before this question's lookups. */
+  baseFacts?: number;
+  /** The main model is being read into memory. */
+  loading?: boolean;
+  quickModel?: string;
+  /** The small model's quick first take. */
+  draft?: string;
+  /** The main model's reasoning so far (thinking models). */
+  thinking?: string;
 }
 
 /** What the model looked up, ticked off as it goes. */
@@ -109,36 +119,160 @@ function Sources({ turn }: { turn: Turn }) {
   );
 }
 
-/** The facts behind an answer: the ones it cited first, then the rest. */
-function DataUsed({ turn }: { turn: Turn }) {
-  if (!turn.sheet) return null;
+/**
+ * The facts behind an answer, out of the way: a small link that opens them in
+ * a side panel, the cited ones first.
+ */
+function FactsLink({ turn }: { turn: Turn }) {
+  const [open, setOpen] = useState(false);
+  if (!turn.sheet?.facts.length) return null;
   const cited = new Set(citedFacts(turn.answer));
   const facts = [...turn.sheet.facts].sort(
     (a, b) => Number(cited.has(b.id)) - Number(cited.has(a.id)),
   );
   return (
-    <Accordion
-      disableGutters
-      elevation={0}
-      sx={{ bgcolor: "transparent", "&:before": { display: "none" } }}
-    >
-      <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ px: 0, minHeight: 0 }}>
-        <Typography variant="caption" color="text.secondary">
-          Facts behind this answer: {turn.sheet.facts.length} worked out by the app
+    <>
+      <Link
+        component="button"
+        type="button"
+        variant="caption"
+        color="text.secondary"
+        underline="hover"
+        onClick={() => setOpen(true)}
+        sx={{ verticalAlign: "baseline", display: "inline-flex", alignItems: "center", gap: 0.25 }}
+      >
+        <ListAltIcon sx={{ fontSize: 14 }} />
+        {facts.length} facts behind this
+      </Link>
+      <Drawer
+        anchor="right"
+        open={open}
+        onClose={() => setOpen(false)}
+        slotProps={{ paper: { sx: { width: { xs: "100%", sm: 440 }, p: 2.5 } } }}
+      >
+        <Stack direction="row" sx={{ alignItems: "center", mb: 1 }}>
+          <Typography variant="subtitle1" sx={{ fontWeight: 600, flexGrow: 1 }}>
+            Facts behind this answer
+          </Typography>
+          <IconButton size="small" onClick={() => setOpen(false)} aria-label="Close">
+            <CloseIcon fontSize="small" />
+          </IconButton>
+        </Stack>
+        <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 2 }}>
+          {facts.length} worked out by the app
           {turn.sheet.asOf ? `, prices through ${turn.sheet.asOf}` : ""}
-          {cited.size ? ` (${cited.size} cited)` : ""}
+          {cited.size ? `. The ${cited.size} it cited come first.` : "."}
         </Typography>
-      </AccordionSummary>
-      <AccordionDetails sx={{ px: 0 }}>
-        <Stack spacing={0.5}>
+        <Stack spacing={1.25}>
           {facts.map((f) => (
-            <Typography key={f.id} variant="caption" sx={{ opacity: cited.has(f.id) ? 1 : 0.65 }}>
-              <strong>{f.id}</strong> {f.label}: {f.value}
-            </Typography>
+            <Box key={f.id} sx={{ opacity: cited.has(f.id) ? 1 : 0.7 }}>
+              <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+                <strong>{f.id}</strong> · {f.label}
+                {f.source ? ` · ${f.source}` : ""}
+              </Typography>
+              <Typography variant="body2">
+                {f.href ? (
+                  /^https?:/.test(f.href) ? (
+                    <Link href={f.href} target="_blank" rel="noopener noreferrer">
+                      {f.value}
+                    </Link>
+                  ) : (
+                    <TextLink href={f.href}>{f.value}</TextLink>
+                  )
+                ) : (
+                  f.value
+                )}
+              </Typography>
+            </Box>
           ))}
         </Stack>
-      </AccordionDetails>
-    </Accordion>
+      </Drawer>
+    </>
+  );
+}
+
+/** Seconds since `from`, ticking while `on`. */
+function useElapsed(from: number | undefined, on: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!on) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [on]);
+  return from ? Math.max(0, Math.round((now - from) / 1000)) : 0;
+}
+
+/**
+ * What shows while the answer is on its way, so the wait is never blank: what
+ * stage it's at and for how long, the quick model's first take (or the facts
+ * found so far), and a faint line of the big model's thinking.
+ */
+function Working({ turn }: { turn: Turn }) {
+  const secs = useElapsed(turn.startedAt, true);
+  const facts = turn.sheet?.facts ?? [];
+  const found = facts.slice(turn.baseFacts ?? facts.length).slice(-4);
+  const model = turn.model ?? "the local model";
+  const status = !turn.sheet
+    ? "Working out the numbers"
+    : turn.thinking
+      ? `${model} is thinking it through`
+      : turn.quickModel && !turn.draft && !turn.loading
+        ? `A quick model (${turn.quickModel}) is looking things up`
+        : turn.loading
+          ? `Loading ${model} into memory (only after a break; it can take a minute)`
+          : turn.draft
+            ? `${model} is writing the full answer`
+            : `${model} is reading the facts`;
+  const thought = turn.thinking?.replace(/\s+/g, " ").trim().slice(-180);
+  return (
+    <Stack spacing={1.25} sx={{ py: 0.5 }}>
+      <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+        <CircularProgress size={14} />
+        <Typography variant="caption" color="text.secondary">
+          {status}… {secs > 2 ? `${secs} s` : ""}
+        </Typography>
+      </Stack>
+      {turn.draft ? (
+        <Paper
+          variant="outlined"
+          sx={{ px: 1.5, py: 1.25, borderStyle: "dashed", bgcolor: "transparent" }}
+        >
+          <Typography variant="overline" color="text.secondary" sx={{ lineHeight: 1.5 }}>
+            Quick take from {turn.quickModel}, while {model} writes the full answer
+          </Typography>
+          <AnswerText text={turn.draft} facts={facts} />
+        </Paper>
+      ) : found.length > 0 ? (
+        <Box>
+          <Typography variant="overline" color="text.secondary" sx={{ lineHeight: 1.5 }}>
+            Found so far
+          </Typography>
+          {found.map((f) => (
+            <Typography key={f.id} variant="body2" sx={{ mb: 0.25 }}>
+              <Box component="span" sx={{ color: "text.secondary" }}>
+                {f.label}:
+              </Box>{" "}
+              {f.value}
+            </Typography>
+          ))}
+        </Box>
+      ) : null}
+      {thought && (
+        <Typography
+          variant="caption"
+          color="text.disabled"
+          sx={{
+            fontStyle: "italic",
+            display: "block",
+            whiteSpace: "nowrap",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+          }}
+        >
+          …{thought}
+        </Typography>
+      )}
+    </Stack>
   );
 }
 
@@ -216,16 +350,15 @@ function TurnView({ turn, charts }: { turn: Turn; charts: ReadonlyMap<string, Ch
         {turn.answer ? (
           <AnswerText text={turn.answer} facts={facts} charts={charts} />
         ) : !turn.error && !turn.done ? (
-          <Box sx={{ py: 1 }}>
-            <Typography variant="caption" color="text.secondary">
-              {!turn.sheet
-                ? "Working out the numbers…"
-                : turn.steps.length
-                  ? "Reading what it found…"
-                  : `Thinking with ${turn.model ?? "the local model"}… (the first answer after a break loads the model, which can take a minute)`}
+          <Working turn={turn} />
+        ) : turn.draft ? (
+          // The full answer never came: keep the quick take, labeled as such.
+          <Paper variant="outlined" sx={{ px: 1.5, py: 1.25, borderStyle: "dashed", mb: 1 }}>
+            <Typography variant="overline" color="text.secondary" sx={{ lineHeight: 1.5 }}>
+              Quick take from {turn.quickModel}
             </Typography>
-            <LinearProgress sx={{ mt: 0.5 }} />
-          </Box>
+            <AnswerText text={turn.draft} facts={facts} />
+          </Paper>
         ) : null}
         {turn.error && <Alert severity="warning">{turn.error}</Alert>}
         {(odd.length > 0 || badCites.length > 0) && (
@@ -234,7 +367,8 @@ function TurnView({ turn, charts }: { turn: Turn; charts: ReadonlyMap<string, Ch
             {odd.length > 0 &&
               `it mentions ${odd.join(", ")}, which ${odd.length > 1 ? "aren't" : "isn't"} in the data it was given. `}
             {badCites.length > 0 && `It cites ${badCites.join(", ")}, which don't exist.`} Local
-            models sometimes make numbers up; the facts below are the real ones.
+            models sometimes make numbers up; the facts behind the answer (link below) are the real
+            ones.
           </Alert>
         )}
         {turn.done && !turn.error && !placedCharts(turn.answer).length && turn.datasets[0] && (
@@ -251,7 +385,8 @@ function TurnView({ turn, charts }: { turn: Turn; charts: ReadonlyMap<string, Ch
               ? turn.cloud || turn.model.endsWith("(cloud)")
                 ? ` Answered by ${turn.model.replace(/ \(cloud\)$/, "")} in the cloud.`
                 : ` Answered by ${turn.model} on your Mac.`
-              : ""}
+              : ""}{" "}
+            <FactsLink turn={turn} />
           </Typography>
         )}
         {turn.done && turn.notice && (
@@ -259,7 +394,6 @@ function TurnView({ turn, charts }: { turn: Turn; charts: ReadonlyMap<string, Ch
             {turn.notice}
           </Typography>
         )}
-        <DataUsed turn={turn} />
       </Box>
     </Stack>
   );
@@ -319,6 +453,19 @@ export function AssistantChat({
   );
   const abort = useRef<AbortController | null>(null);
 
+  // Start loading the local model as soon as the box appears (and again when
+  // you start typing after a long pause), so the first answer doesn't wait.
+  const warmedAt = useRef(0);
+  const warm = () => {
+    if (Date.now() - warmedAt.current < 5 * 60_000) return;
+    warmedAt.current = Date.now();
+    void fetch("/api/assistant/warm", { method: "POST" }).catch(() => {});
+  };
+  const ready = !!status?.available && !status.cloud;
+  useEffect(() => {
+    if (ready) warm();
+  }, [ready]);
+
   const update = (i: number, patch: Partial<Turn> | ((t: Turn) => Partial<Turn>)) =>
     setTurns((ts) =>
       ts.map((t, k) =>
@@ -343,7 +490,16 @@ export function AssistantChat({
     const chartCount = turns.reduce((n, t) => n + t.datasets.length, 0);
     setTurns((ts) => [
       ...ts,
-      { question: q, answer: "", sheet: null, steps: [], datasets: [], next: [], done: false },
+      {
+        question: q,
+        answer: "",
+        sheet: null,
+        steps: [],
+        datasets: [],
+        next: [],
+        done: false,
+        startedAt: Date.now(),
+      },
     ]);
     const ctrl = new AbortController();
     abort.current = ctrl;
@@ -374,6 +530,7 @@ export function AssistantChat({
         if (e.type === "facts")
           update(index, {
             sheet: e.sheet,
+            baseFacts: e.sheet.facts.length,
             model: e.model,
             ...(e.cloud ? { cloud: true } : {}),
             ...(e.notice ? { notice: e.notice } : {}),
@@ -391,6 +548,12 @@ export function AssistantChat({
             next: [...t.next, ...(e.steps ?? [])],
           }));
         else if (e.type === "retract") update(index, { answer: "" });
+        else if (e.type === "phase")
+          update(index, e.phase === "quick" ? { quickModel: e.model } : { loading: true });
+        else if (e.type === "thinking")
+          update(index, (t) => ({ thinking: ((t.thinking ?? "") + e.text).slice(-600) }));
+        else if (e.type === "draft")
+          update(index, (t) => ({ draft: e.reset ? "" : (t.draft ?? "") + e.text }));
         else if (e.type === "text") update(index, (t) => ({ answer: t.answer + e.text }));
         else if (e.type === "error") update(index, { error: e.message, done: true });
         else {
@@ -471,6 +634,7 @@ export function AssistantChat({
           size="small"
           value={input}
           onChange={(e) => setInput(e.target.value)}
+          onFocus={() => ready && warm()}
           placeholder={placeholder}
           disabled={busy}
           slotProps={{ htmlInput: { maxLength: 2000 } }}

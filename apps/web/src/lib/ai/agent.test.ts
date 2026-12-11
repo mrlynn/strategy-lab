@@ -141,6 +141,53 @@ describe("answerWithLookups", () => {
   });
 });
 
+describe("quick take and thinking", () => {
+  it("lets a small model look up and write a draft, then hands its lookups to the main model", async () => {
+    const bodies = fakeOllama([
+      // Quick model: asks for a lookup.
+      line({
+        message: {
+          tool_calls: [{ function: { name: "stock_overview", arguments: { symbol: "NVDA" } } }],
+        },
+      }),
+      // Quick model: writes its draft.
+      line({ message: { content: "NVDA closed at $100.00 [F1]." } }),
+      // Main model: thinks, then answers straight away with the facts it was handed.
+      line({ message: { thinking: "The close is in F1." } }) +
+        line({ message: { content: "**Full answer** [F1]." } }),
+    ]);
+    const { events, send } = collect();
+    await answerWithLookups({
+      ...base(new Sheet(), send),
+      quickModel: "qwen3:8b",
+      coldStart: true,
+    });
+    expect(events.map((e) => e.type)).toEqual([
+      "phase",
+      "step",
+      "facts-add",
+      "draft",
+      "phase",
+      "thinking",
+      "text",
+    ]);
+    expect(events[0]).toEqual({ type: "phase", phase: "quick", model: "qwen3:8b" });
+    expect(events[4]).toEqual({ type: "phase", phase: "loading", model: "qwen4" });
+    expect(bodies[0]!.model).toBe("qwen3:8b");
+    expect(bodies[2]!.model).toBe("qwen4");
+    const main = bodies[2]!.messages as { role: string; content: string }[];
+    expect(main.at(-1)).toMatchObject({ role: "tool" });
+    expect(main[0]!.content).not.toContain("QUICK TAKE");
+  });
+
+  it("still answers when the quick model fails", async () => {
+    fakeOllama([{ status: 500, body: "boom" }, line({ message: { content: "Answer." } })]);
+    const { events, send } = collect();
+    await answerWithLookups({ ...base(new Sheet(), send), quickModel: "qwen3:8b" });
+    expect(events.at(-1)).toEqual({ type: "text", text: "Answer." });
+  });
+});
+
 describe("Sheet", () => {
   it("keeps counting from earlier facts and tags sources", () => {
     const s = new Sheet([
@@ -181,5 +228,22 @@ describe("answerBlocks", () => {
       },
       { kind: "ul", lines: ["one", "two"] },
     ]);
+  });
+});
+
+describe("pickQuickModel", async () => {
+  const { pickQuickModel } = await import("./ollama");
+  const GB = 1024 ** 3;
+  const sizes = { "qwen4:latest": 36 * GB, "qwen3:8b": 5 * GB, "gemma3:4b": 3 * GB };
+  const installed = Object.keys(sizes);
+  it("picks a small model next to a big one", () => {
+    expect(pickQuickModel("qwen4:latest", installed, sizes, null)).toBe("qwen3:8b");
+  });
+  it("skips it when the main model is already small", () => {
+    expect(pickQuickModel("qwen3:8b", installed, sizes, null)).toBeNull();
+  });
+  it("uses the one chosen in Settings, if installed", () => {
+    expect(pickQuickModel("qwen4:latest", installed, sizes, "gemma3:4b")).toBe("gemma3:4b");
+    expect(pickQuickModel("qwen4:latest", installed, sizes, "phi4")).toBeNull();
   });
 });

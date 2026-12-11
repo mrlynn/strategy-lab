@@ -122,6 +122,13 @@ export interface AiSettings {
   /** Let a thinking model reason before answering (better, slower). */
   think: boolean;
   answerLength: AnswerLength;
+  /**
+   * While the main model works, let a small fast model look things up and
+   * write a quick first take (only when a smaller model is installed).
+   */
+  quickTake: boolean;
+  /** The small model for the quick take, or null for "pick one". */
+  quickModel: string | null;
   /** Write a short morning briefing on the Today page (once per trading day). */
   briefing: boolean;
   /** Optional paid cloud model for Ask AI and the briefing. Off unless turned on. */
@@ -230,6 +237,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
     model: null,
     think: false,
     answerLength: "normal",
+    quickTake: true,
+    quickModel: null,
     briefing: true,
     cloud: { provider: "off", monthlyCap: 5, hideAmounts: true },
   },
@@ -333,8 +342,14 @@ function cleanSection<K extends SettingsSection>(
         typeof r.model === "string" && /^[\w.:/@-]{1,100}$/.test(r.model.trim())
           ? r.model.trim()
           : null;
+      const quickModel =
+        typeof r.quickModel === "string" && /^[\w.:/@-]{1,100}$/.test(r.quickModel.trim())
+          ? r.quickModel.trim()
+          : null;
       const v: AiSettings = {
         model,
+        quickTake: bool(r.quickTake, d.ai.quickTake),
+        quickModel,
         think: bool(r.think, d.ai.think),
         answerLength: oneOf(
           r.answerLength,
