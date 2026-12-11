@@ -94,23 +94,14 @@ export interface AppFrameProps {
   signOutAction: () => Promise<void>;
   ticker: React.ReactNode;
   children: React.ReactNode;
-  /** Use the whole window width (the Trading desk) instead of the centered column. */
-  wide?: boolean;
 }
 
 /**
  * The window every page sits in: a translucent sidebar of grouped pages on the
  * left (a slide-out drawer on small screens), the price ticker along the top,
- * and the page itself in a calm, centered column.
+ * and the page itself across the full width of the window.
  */
-export function AppFrame({
-  onboarding,
-  userName,
-  signOutAction,
-  ticker,
-  children,
-  wide = false,
-}: AppFrameProps) {
+export function AppFrame({ onboarding, userName, signOutAction, ticker, children }: AppFrameProps) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   // Close the drawer after navigating on a phone-sized screen.
@@ -207,10 +198,12 @@ export function AppFrame({
         <Box
           sx={{
             width: "100%",
-            maxWidth: wide ? "none" : 1180,
-            mx: "auto",
-            px: wide ? { xs: 1.5, sm: 2, md: 3 } : { xs: 2, sm: 3, md: 5 },
-            pt: wide ? { xs: 2, md: 3 } : { xs: 3, md: 5 },
+            // Every page uses the whole window, like the Trading desk. Long
+            // paragraphs stay readable because the theme caps their line
+            // length (see MuiTypography in theme.ts); tables, charts and
+            // grids take the rest of the room.
+            px: { xs: 2, sm: 3, md: 4 },
+            pt: { xs: 2.5, md: 4 },
             pb: 10,
           }}
         >

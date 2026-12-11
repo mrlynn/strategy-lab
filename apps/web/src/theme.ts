@@ -16,6 +16,9 @@ export const SYSTEM_FONT =
 /** Width of the navigation sidebar on desktop. */
 export const SIDEBAR_WIDTH = 248;
 
+/** Longest comfortable line for a paragraph of text, now that pages are full width. */
+export const PROSE_WIDTH = "80ch";
+
 const EASE = "cubic-bezier(0.25, 0.1, 0.25, 1)";
 
 export const theme = createTheme({
@@ -314,10 +317,35 @@ export const theme = createTheme({
         outlined: ({ theme: t }) => ({ borderColor: t.vars!.palette.divider }),
       },
     },
+    MuiTypography: {
+      styleOverrides: {
+        // Pages use the full window width, so cap paragraphs at a comfortable
+        // reading length; tables, charts and grids still stretch. A page can
+        // still set its own maxWidth in sx, which wins over this.
+        root: ({ ownerState }) => {
+          const tag =
+            ownerState.component ??
+            (ownerState.paragraph
+              ? "p"
+              : ownerState.variant === "body1" ||
+                  ownerState.variant === "body2" ||
+                  !ownerState.variant
+                ? "p"
+                : undefined);
+          if (tag !== "p") return {};
+          return {
+            maxWidth: PROSE_WIDTH,
+            ...(ownerState.align === "center" && { marginInline: "auto" }),
+          };
+        },
+      },
+    },
     MuiAlert: {
       styleOverrides: {
         // Tinted, borderless notes: noticeable without shouting.
         root: { borderRadius: 12, alignItems: "flex-start" },
+        // Keep long notes readable on a wide window.
+        message: { maxWidth: PROSE_WIDTH },
         outlined: ({ theme: t, ownerState }) => {
           const c = ownerState.severity ?? "info";
           return {

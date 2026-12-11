@@ -34,7 +34,7 @@ export default async function DeskPage({
     .slice(0, 20);
 
   return (
-    <AppShell wide>
+    <AppShell>
       <Stack spacing={2.5}>
         <PageHeader
           title="Trading desk"

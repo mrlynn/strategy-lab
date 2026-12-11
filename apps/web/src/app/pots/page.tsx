@@ -68,7 +68,7 @@ export default async function PotsPage() {
             const ahead = s ? s.value - s.benchmarkValue : 0;
             const started = s != null && s.curve.length > 1;
             return (
-              <Grid key={p._id.toHexString()} size={{ xs: 12, md: 6 }}>
+              <Grid key={p._id.toHexString()} size={{ xs: 12, md: 6, xl: 4 }}>
                 <Card sx={{ height: "100%" }}>
                   <CardLink href={`/pots/${p._id.toHexString()}`} sx={{ height: "100%" }}>
                     <CardContent>
