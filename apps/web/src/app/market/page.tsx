@@ -100,9 +100,19 @@ export default async function MarketPage() {
 
         {hub.status.problems.length > 0 && (
           <Alert severity="info" variant="outlined">
-            Some numbers didn&apos;t update last time ({hub.status.problems.slice(0, 3).join("; ")}
-            {hub.status.problems.length > 3 ? "; …" : ""}). The rest are fine; it tries again with
-            the next update.
+            {hub.status.problems.length === 1 ? (
+              <>One thing didn&apos;t update last time: {lowerFirst(hub.status.problems[0]!)}.</>
+            ) : (
+              <>
+                A few things didn&apos;t update last time:
+                <Box component="ul" sx={{ my: 0.5, pl: 2.5 }}>
+                  {hub.status.problems.map((p) => (
+                    <li key={p}>{p}.</li>
+                  ))}
+                </Box>
+              </>
+            )}{" "}
+            Everything else on this page is current, and it tries again with the next update.
           </Alert>
         )}
 
@@ -187,4 +197,8 @@ export default async function MarketPage() {
       </Stack>
     </AppShell>
   );
+}
+
+function lowerFirst(s: string) {
+  return s.charAt(0).toLowerCase() + s.slice(1);
 }

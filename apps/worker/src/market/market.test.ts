@@ -78,8 +78,12 @@ describe("refreshMarket", () => {
     expect(report.fred.DGS10).toBe(2);
     expect(report.crypto["BTC/USD"]).toBe(2);
     expect(report.earnings).toBeNull();
-    expect(report.problems.some((p) => p.startsWith("FRED DTWEXBGS"))).toBe(true);
-    expect(report.problems.some((p) => /No Alpaca keys/.test(p))).toBe(true);
+    expect(report.problems).toContain(
+      "Broad US dollar index, because the Federal Reserve's data site didn't answer",
+    );
+    expect(report.problems.some((p) => /no Alpaca keys/.test(p))).toBe(true);
+    // No raw source codes reach the hub.
+    expect(report.problems.join(" ")).not.toMatch(/FRED [A-Z]|fetch failed|HTTP/);
     // A year and a bit of history, so the month view and the AI have enough.
     expect(asked.find((u) => u.includes("id=DGS10"))).toContain("cosd=2025-09-05");
 

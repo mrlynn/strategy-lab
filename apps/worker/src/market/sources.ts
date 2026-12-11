@@ -14,6 +14,15 @@ import { parseFredCsv, type EarningsEvent, type SeriesPoint } from "@strategy-la
 type FetchLike = typeof fetch;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * FRED's firewall drops requests whose user-agent has no "name/version"
+ * token (Node's default "node", or a bare "StrategyLab (...)") without an
+ * HTTP answer: the connection just closes, and fetch reports "fetch failed".
+ * A product/version user-agent gets the CSV.
+ */
+export const FRED_USER_AGENT = "StrategyLab/1.0 (personal research app)";
+const FRED_TIMEOUT_MS = 30_000;
+
 export async function fetchFredSeries(
   id: string,
   from: string,
@@ -21,9 +30,23 @@ export async function fetchFredSeries(
 ): Promise<SeriesPoint[]> {
   const url = `https://fred.stlouisfed.org/graph/fredgraph.csv?id=${encodeURIComponent(id)}&cosd=${from}`;
   for (let attempt = 0; ; attempt++) {
-    const res = await fetchImpl(url, {
-      headers: { accept: "text/csv", "user-agent": "StrategyLab (personal research app)" },
-    });
+    let res: Response;
+    try {
+      res = await fetchImpl(url, {
+        headers: { accept: "text/csv", "user-agent": FRED_USER_AGENT },
+        signal: AbortSignal.timeout(FRED_TIMEOUT_MS),
+      });
+    } catch (e) {
+      // Dropped connection or timeout: worth one more try before giving up.
+      if (attempt < 2) {
+        await sleep(2000 * (attempt + 1));
+        continue;
+      }
+      const why = e instanceof Error && e.cause instanceof Error ? ` (${e.cause.message})` : "";
+      throw new Error(`FRED ${id}: ${e instanceof Error ? e.message : String(e)}${why}`, {
+        cause: e,
+      });
+    }
     if ((res.status === 429 || res.status >= 500) && attempt < 2) {
       await sleep(2000 * (attempt + 1));
       continue;
