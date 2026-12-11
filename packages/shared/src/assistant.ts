@@ -15,6 +15,11 @@ export interface Fact {
   hint?: string;
   /** Where it came from, e.g. "Prices" or "What I own", for the sources line. */
   source?: string;
+  /**
+   * Where to see it: a page in the app ("/holdings/retirement") or, for news
+   * and filings, the original article. Citations link here.
+   */
+  href?: string;
 }
 
 /** How a chart's numbers read: dollars, percents (fractions: 0.12 is 12%) or plain. */
@@ -329,4 +334,52 @@ export function citedFacts(answer: string): string[] {
     if (!out.includes(id)) out.push(id);
   }
   return out;
+}
+
+/** One entry of an answer's sources line: where the cited facts can be seen. */
+export interface SourceLink {
+  label: string;
+  /** A page in the app, or an outside article; missing when the fact has no page. */
+  href?: string;
+  external?: boolean;
+}
+
+/**
+ * The sources behind the cited facts, in citation order: one per page or
+ * article (an outside article is named by its site), and plain names for
+ * facts with no page.
+ */
+export function sourceLinks(
+  facts: readonly Fact[],
+  cited: readonly string[],
+  max = 8,
+): SourceLink[] {
+  const byId = new Map(facts.map((f) => [f.id, f]));
+  const out: SourceLink[] = [];
+  const seen = new Set<string>();
+  for (const id of cited) {
+    const f = byId.get(id);
+    if (!f || (!f.source && !f.href)) continue;
+    const external = !!f.href && /^https?:\/\//.test(f.href);
+    let label = f.source ?? "Source";
+    if (external) {
+      const host = /^https?:\/\/([^/?#:]+)/.exec(f.href!)?.[1];
+      if (!host) continue;
+      label = `${label}: ${host.replace(/^www\./, "")}`;
+    }
+    const key = f.href ?? `name:${label}`;
+    if (seen.has(key)) continue;
+    // A plain name is dropped when the same source already has a page listed.
+    if (!f.href && out.some((o) => o.label === label)) continue;
+    seen.add(key);
+    out.push({ label, ...(f.href ? { href: f.href } : {}), ...(external ? { external } : {}) });
+    if (out.length >= max) break;
+  }
+  // Number repeated names ("Backtests", "Backtests 2") so each link reads apart.
+  const counts = new Map<string, number>();
+  return out.map((o) => {
+    const n = (counts.get(o.label) ?? 0) + 1;
+    counts.set(o.label, n);
+    return n > 1 ? { ...o, label: `${o.label} ${n}` } : o;
+  });
 }

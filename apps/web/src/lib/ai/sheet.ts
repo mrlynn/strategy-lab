@@ -7,6 +7,24 @@ export type NewDataset = ChartDataset extends infer T
     : never
   : never;
 
+/** The page to open for facts from each source, unless a lookup names a closer one. */
+export const SOURCE_LINKS: Record<string, string> = {
+  "What I own": "/holdings",
+  "Stock awards": "/holdings/awards",
+  Retirement: "/holdings/retirement",
+  "Play money": "/pots",
+  Backtests: "/runs",
+  "Congress trades": "/politicians",
+  News: "/news",
+  "Market hub": "/market",
+  Today: "/today",
+  Screener: "/research",
+  "My stocks": "/stocks",
+  Alerts: "/watchlist",
+  "Buy check": "/research/check",
+  "Quick test": "/ideas",
+};
+
 /**
  * The growing list of facts behind one conversation. Ids keep counting up as
  * lookups add facts, so an answer's [F12] always means the same thing, even
@@ -14,8 +32,18 @@ export type NewDataset = ChartDataset extends infer T
  */
 export class Sheet {
   facts: Fact[];
+  private _source: string | undefined;
+  /** Where to see facts added from now on; reset whenever the source changes. */
+  link: string | undefined;
+
   /** Tagged onto every fact added from now on (shown in the sources line). */
-  source: string | undefined;
+  get source(): string | undefined {
+    return this._source;
+  }
+  set source(s: string | undefined) {
+    this._source = s;
+    this.link = s ? SOURCE_LINKS[s] : undefined;
+  }
 
   /** Charts lookups made this question (the model only sees their ids and titles). */
   datasets: ChartDataset[] = [];
@@ -50,14 +78,17 @@ export class Sheet {
     return `F${max + 1}`;
   }
 
-  add(label: string, value: string, hint?: string) {
+  /** `href` overrides the current link for this one fact (a news article, one backtest). */
+  add(label: string, value: string, hint?: string, href?: string) {
     if (value === "—" || value === "") return;
+    const link = href ?? this.link;
     this.facts.push({
       id: this.nextId(),
       label,
       value,
       ...(hint ? { hint } : {}),
-      ...(this.source ? { source: this.source } : {}),
+      ...(this._source ? { source: this._source } : {}),
+      ...(link ? { href: link } : {}),
     });
   }
 

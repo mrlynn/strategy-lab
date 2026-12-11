@@ -7,11 +7,10 @@ import {
   renameConversation,
   saveStrategyVersion,
 } from "@strategy-lab/db";
-import { compileIdea } from "@strategy-lab/engine";
-import { withTestingDefaults } from "@strategy-lab/shared";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/lib/db";
 import { ideaSchema } from "@/lib/ai/prompts";
+import { ideaSpec } from "@/lib/idea-check";
 import { requireSession } from "@/lib/session";
 import { loadSettings } from "@/lib/settings";
 
@@ -28,8 +27,7 @@ export async function runIdea(input: unknown): Promise<IdeaRunOutcome> {
   const parsed = ideaSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Those rules don't look right. Ask again." };
   try {
-    const compiled = compileIdea(parsed.data);
-    const spec = withTestingDefaults(compiled.spec, (await loadSettings()).testing);
+    const { spec } = ideaSpec(parsed.data, (await loadSettings()).testing);
     const db = getDb();
     const syms = spec.universe.type === "symbols" ? spec.universe.symbols : [];
     const needed = [...new Set([...syms, spec.benchmark])];

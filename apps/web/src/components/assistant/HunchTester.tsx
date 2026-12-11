@@ -14,9 +14,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { runIdea } from "@/app/assistant/actions";
 import type { IdeaPreview } from "@/app/api/assistant/idea/route";
+import type { Idea } from "@strategy-lab/shared";
 import { TextLink } from "@/components/links";
 import type { JobView } from "@/lib/jobs";
 import { AssistantSetup, useAiStatus } from "./AssistantSetup";
+import { IdeaCheckPanel } from "./IdeaCheckPanel";
 
 const EXAMPLES = [
   "Buy when it drops 10% in a week, sell after a month",
@@ -29,7 +31,14 @@ const EXAMPLES = [
  * A hunch in plain words → rules the backtester can run → an honest test on
  * past prices, with an earlier and a later stretch and a buy-and-hold comparison.
  */
-export function HunchTester({ symbols = [] }: { symbols?: string[] }) {
+export function HunchTester({
+  symbols = [],
+  initialIdea = null,
+}: {
+  symbols?: string[];
+  /** An idea already written (from a chat answer): test it straight away. */
+  initialIdea?: Idea | null;
+}) {
   const router = useRouter();
   const { status, reload } = useAiStatus();
   const [hunch, setHunch] = useState("");
@@ -39,6 +48,8 @@ export function HunchTester({ symbols = [] }: { symbols?: string[] }) {
   const [pending, startTransition] = useTransition();
   const [jobId, setJobId] = useState<string | null>(null);
   const [job, setJob] = useState<JobView | null>(null);
+  /** The idea being tested and checked right now. */
+  const [testing, setTesting] = useState<Idea | null>(initialIdea);
 
   useEffect(() => {
     if (!jobId) return;
@@ -66,6 +77,7 @@ export function HunchTester({ symbols = [] }: { symbols?: string[] }) {
     setWriting(true);
     setError(null);
     setPreview(null);
+    setTesting(null);
     try {
       const res = await fetch("/api/assistant/idea", {
         method: "POST",
@@ -88,7 +100,7 @@ export function HunchTester({ symbols = [] }: { symbols?: string[] }) {
         Checking for the local model…
       </Typography>
     );
-  if (!status.available) return <AssistantSetup status={status} onRetry={reload} />;
+  if (!status.available && !initialIdea) return <AssistantSetup status={status} onRetry={reload} />;
 
   const running = pending || jobId !== null;
   return (
@@ -124,7 +136,7 @@ export function HunchTester({ symbols = [] }: { symbols?: string[] }) {
           {writing ? "Writing…" : "Write the rules"}
         </Button>
       </Stack>
-      {!preview && !writing && (
+      {!preview && !writing && !testing && (
         <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
           {EXAMPLES.map((ex) => (
             <Chip
@@ -203,35 +215,64 @@ export function HunchTester({ symbols = [] }: { symbols?: string[] }) {
                 prices, then come back.
               </Alert>
             )}
-            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-              <Button
-                variant="contained"
-                disabled={running || preview.missing.length > 0}
-                onClick={() =>
-                  startTransition(async () => {
-                    setError(null);
-                    setJob(null);
-                    const r = await runIdea(preview.idea);
-                    if (!r.ok) setError(r.error);
-                    else setJobId(r.jobId);
-                  })
-                }
-              >
-                {running ? "Testing…" : "Test it on past prices"}
-              </Button>
-              <Typography variant="caption" color="text.secondary">
-                Saves it as a strategy and runs a backtest over all the stored history, with trading
-                costs. The result page splits it into an earlier and a later stretch.
-              </Typography>
-            </Stack>
-            {jobId && (
-              <Box sx={{ mt: 1 }}>
-                <LinearProgress variant="determinate" value={job?.percent ?? 0} />
+            {testing !== preview.idea && (
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                <Button
+                  variant="contained"
+                  disabled={preview.missing.length > 0}
+                  onClick={() => setTesting(preview.idea)}
+                >
+                  Test it and check for overfitting
+                </Button>
                 <Typography variant="caption" color="text.secondary">
-                  {job?.message ?? "Waiting for the worker (is npm run dev running?)"}
+                  Runs it on years of past prices with trading costs, then tries nearby settings and
+                  other tickers to see if the result is real. Nothing is saved yet.
                 </Typography>
-              </Box>
+              </Stack>
             )}
+          </CardContent>
+        </Card>
+      )}
+      {testing && (testing === preview?.idea || testing === initialIdea) && (
+        <Card variant="outlined">
+          <CardContent>
+            <Stack spacing={2}>
+              {!preview && (
+                <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+                  {testing.name}
+                </Typography>
+              )}
+              <IdeaCheckPanel idea={testing} />
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                <Button
+                  variant="outlined"
+                  disabled={running}
+                  onClick={() =>
+                    startTransition(async () => {
+                      setError(null);
+                      setJob(null);
+                      const r = await runIdea(testing);
+                      if (!r.ok) setError(r.error);
+                      else setJobId(r.jobId);
+                    })
+                  }
+                >
+                  {running ? "Saving and testing…" : "Save it as a strategy"}
+                </Button>
+                <Typography variant="caption" color="text.secondary">
+                  Saves the rules (you can edit them in Strategies) and runs the full backtest, with
+                  every trade listed. From there you can paper-trade it in a play-money pot.
+                </Typography>
+              </Stack>
+              {jobId && (
+                <Box>
+                  <LinearProgress variant="determinate" value={job?.percent ?? 0} />
+                  <Typography variant="caption" color="text.secondary">
+                    {job?.message ?? "Waiting for the worker (is npm run dev running?)"}
+                  </Typography>
+                </Box>
+              )}
+            </Stack>
           </CardContent>
         </Card>
       )}

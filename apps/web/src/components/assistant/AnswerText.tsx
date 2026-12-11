@@ -12,6 +12,7 @@ import TableRow from "@mui/material/TableRow";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import type { ChartDataset, Fact } from "@strategy-lab/shared";
+import NextLink from "next/link";
 import { Fragment } from "react";
 import { answerBlocks } from "@/lib/ai/answer-blocks";
 import { AnswerChart } from "./AnswerChart";
@@ -20,14 +21,42 @@ const CITE = /\[(F\d+(?:\s*[,;]\s*F\d+)*)\]|\*\*([^*]+)\*\*/g;
 
 /** One fact id as a small chip that shows the fact on hover. */
 function Cite({ id, fact }: { id: string; fact?: Fact }) {
-  const chip = (
+  const sx = { height: 18, fontSize: 11, mx: 0.25, verticalAlign: "text-bottom" } as const;
+  const external = !!fact?.href && /^https?:\/\//.test(fact.href);
+  const chip = fact?.href ? (
+    external ? (
+      <Chip
+        component="a"
+        href={fact.href}
+        target="_blank"
+        rel="noopener noreferrer"
+        clickable
+        label={id}
+        size="small"
+        variant="outlined"
+        color="primary"
+        sx={sx}
+      />
+    ) : (
+      <Chip
+        component={NextLink}
+        href={fact.href}
+        clickable
+        label={id}
+        size="small"
+        variant="outlined"
+        color="primary"
+        sx={sx}
+      />
+    )
+  ) : (
     <Chip
       component="span"
       label={id}
       size="small"
       variant="outlined"
       color={fact ? "primary" : "warning"}
-      sx={{ height: 18, fontSize: 11, mx: 0.25, verticalAlign: "text-bottom", cursor: "help" }}
+      sx={{ ...sx, cursor: "help" }}
     />
   );
   return (
@@ -42,6 +71,11 @@ function Cite({ id, fact }: { id: string; fact?: Fact }) {
             <Typography variant="body2" sx={{ fontWeight: 600 }}>
               {fact.value}
             </Typography>
+            {fact.href && (
+              <Typography variant="caption" sx={{ display: "block", mt: 0.5, opacity: 0.85 }}>
+                {external ? "Click to open the article." : "Click to see it in the app."}
+              </Typography>
+            )}
             {fact.hint && (
               <Typography variant="caption" sx={{ display: "block", mt: 0.5, opacity: 0.85 }}>
                 {fact.hint}

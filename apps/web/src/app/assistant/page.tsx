@@ -32,11 +32,12 @@ export default async function AssistantPage({
         />
         <PageExplainer>
           A local AI model answers, but every number comes from the app: it looks up prices, trends,
-          past falls, what you own, your backtests and pots, Congress trades and stored news, and
-          cites each fact it uses (hover a chip like F3 to see it). It can&apos;t see the future or
-          the internet, so it lays out what the data says and what to weigh, and won&apos;t tell you
-          what to buy. Give it a hunch and it runs a quick <Term k="backtest">backtest</Term> to
-          show whether it would actually have worked.
+          past falls, everything you own (stocks, retirement accounts, stock awards), your backtests
+          and pots, Congress trades and stored news and filings, and cites each fact it uses. Hover
+          a chip like F3 to see the fact, or click it to open where it came from. It can&apos;t see
+          the future or the internet, so it lays out what the data says and what to weigh, and
+          won&apos;t tell you what to buy. Give it an idea and it runs a quick{" "}
+          <Term k="backtest">backtest</Term> and checks whether the result is real or just luck.
         </PageExplainer>
         <AssistantWorkspace
           mySymbols={mine}

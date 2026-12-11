@@ -216,7 +216,21 @@ How it stays honest:
 
 - The app works out every number first (trend, swings, drops, RSI, MACD, Bollinger position, past backtests, and "what happened after this setup before" from `engine/patterns.ts`) and gives the model only that numbered fact sheet. Answers cite facts as chips you can hover; the full sheet is one click away.
 - The prompt forbids predictions and buy/sell calls. Any number in an answer that isn't in the facts (or the question) gets a warning under the answer.
-- "Test a hunch" asks the model to write the idea in a small rule vocabulary (`IdeaCondition` in `shared/assistant.ts`, constrained by a JSON Schema). The app compiles it into the real rule format (`engine/ideas.ts`) with its own costs, sizing and benchmark, shows the exact rules and the model's guesses, and only then runs a normal backtest with the in-sample / out-of-sample split.
+- "Idea to test" (`/ideas`, also the "Test an idea" tab) asks the model to write the idea in a small rule vocabulary (`IdeaCondition` in `shared/assistant.ts`, constrained by a JSON Schema). The app compiles it into the real rule format (`engine/ideas.ts`) with its own costs, sizing and benchmark, shows the exact rules and the model's guesses, and only then tests it (see below).
+- Every fact carries where it came from: a page in the app or, for news and filings, the original article. Citation chips and the "Sources" line under an answer link there.
+- One lookup, `everything_i_own`, adds up stocks, cash, retirement accounts and unvested stock awards and names the biggest single-company bets across all of them. `everything_about_ticker` joins what you own, awards, your notes and alerts, pots, strategies and backtests, Congress trades and the news reading for one ticker. `my_retirement` reads the imported statements, including each annuity segment's cap, buffer and what it would credit at today's index level. When the paid cloud model is on with "Hide my dollar amounts", retirement amounts are hidden like holdings.
+
+### Idea to test: is it overfit?
+
+An idea about one ticker is measured against just holding that ticker (the question is whether timing it beats owning it). After the backtest, `engine/overfit.ts` checks the result five ways, all with the app's own arithmetic:
+
+1. **Held up on the later years** it wasn't tuned on (out-of-sample Sharpe against in-sample).
+2. **Enough trades**: under 10 fails, under 25 is a watch.
+3. **Nearby settings**: each number nudged about a fifth either way (RSI levels by 5 points), one at a time. If fewer than half the nearby versions still work, the exact numbers were probably lucky picks.
+4. **Not one lucky year**: how much of the growth came from the best calendar year, and how the other years compare with holding.
+5. **Other tickers**: the same rules on SPY, QQQ, DIA, IWM and your own stocks with enough history.
+
+The checks roll up into low, some or high overfitting risk. The local model then explains the result in plain words, citing the checks; numbers it writes that aren't in them are flagged. Nothing is saved until you press "Save it as a strategy", which saves the rules and runs the full backtest. A chat answer that tests a rule links to the same full check.
 
 ## News
 

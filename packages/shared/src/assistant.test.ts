@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { citedFacts, unsupportedNumbers, type Fact } from "./assistant";
+import { citedFacts, sourceLinks, unsupportedNumbers, type Fact } from "./assistant";
 
 const facts: Fact[] = [
   { id: "F1", label: "Last close", value: "$187.20" },
@@ -51,5 +51,27 @@ describe("unsupportedNumbers", () => {
 describe("citedFacts", () => {
   it("lists each cited id once, in order", () => {
     expect(citedFacts("a [F2] b [F1] c [F2, F3]")).toEqual(["F2", "F1", "F3"]);
+  });
+});
+
+describe("sourceLinks", () => {
+  const f: Fact[] = [
+    { id: "F1", label: "a", value: "1", source: "What I own", href: "/holdings" },
+    { id: "F2", label: "b", value: "2", source: "What I own", href: "/holdings" },
+    { id: "F3", label: "c", value: "3", source: "News", href: "https://www.reuters.com/x" },
+    { id: "F4", label: "d", value: "4", source: "Backtests", href: "/runs/1" },
+    { id: "F5", label: "e", value: "5", source: "Backtests", href: "/runs/2" },
+    { id: "F6", label: "f", value: "6", source: "Prices" },
+    { id: "F7", label: "g", value: "7", source: "Prices" },
+  ];
+
+  it("lists each page once, in citation order, naming outside articles by site", () => {
+    expect(sourceLinks(f, ["F3", "F1", "F2", "F4", "F5", "F6", "F7", "F99"])).toEqual([
+      { label: "News: reuters.com", href: "https://www.reuters.com/x", external: true },
+      { label: "What I own", href: "/holdings" },
+      { label: "Backtests", href: "/runs/1" },
+      { label: "Backtests 2", href: "/runs/2" },
+      { label: "Prices" },
+    ]);
   });
 });
