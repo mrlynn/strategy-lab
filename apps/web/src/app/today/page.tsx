@@ -22,7 +22,7 @@ import { PortfolioSummary } from "@/components/holdings/PortfolioSummary";
 import { loadPortfolio } from "@/lib/holdings";
 import { ActionButton } from "@/components/ActionButton";
 import { AppShell } from "@/components/AppShell";
-import { LinkButton, TextLink } from "@/components/links";
+import { LinkButton, TextLink, TickerLink } from "@/components/links";
 import { AutoRefresh } from "@/components/run/AutoRefresh";
 import { PageExplainer } from "@/components/PageExplainer";
 import { Term } from "@/components/Term";
@@ -214,7 +214,9 @@ export default async function TodayPage() {
                         sx={{ alignItems: "center" }}
                       >
                         <SignalChip action={row.action} />
-                        <Typography sx={{ fontWeight: 700, minWidth: 56 }}>{row.symbol}</Typography>
+                        <Typography sx={{ fontWeight: 700, minWidth: 56 }}>
+                          <TickerLink symbol={row.symbol} />
+                        </Typography>
                         <Typography variant="body2" color="text.secondary">
                           {name}
                         </Typography>
@@ -299,7 +301,9 @@ export default async function TodayPage() {
                               return (
                                 <TableRow key={row.symbol}>
                                   <TableCell>
-                                    <Typography sx={{ fontWeight: 700 }}>{row.symbol}</Typography>
+                                    <Typography sx={{ fontWeight: 700 }}>
+                                      <TickerLink symbol={row.symbol} />
+                                    </Typography>
                                     {pos && (
                                       <Typography variant="caption" color="text.secondary">
                                         You own {sharesText(pos.shares)}

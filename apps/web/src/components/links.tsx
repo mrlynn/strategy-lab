@@ -30,3 +30,28 @@ export function ChipLink({
 }: Pick<ChipProps, "label" | "color" | "variant" | "size"> & { href: string }) {
   return <Chip {...props} clickable component={NextLink} href={href} />;
 }
+
+/**
+ * A ticker as a link to its stock page. A plain click opens the quick-look
+ * panel over the current page; Cmd/Ctrl-click or middle-click opens the full
+ * page in a new tab. It doesn't pass the click on to a clickable row around it.
+ */
+export function TickerLink({
+  symbol,
+  children,
+  ...props
+}: Omit<LinkProps, "href"> & { symbol: string }) {
+  return (
+    <Link
+      component={NextLink}
+      href={`/stocks/${encodeURIComponent(symbol.toUpperCase())}`}
+      prefetch={false}
+      color="inherit"
+      underline="hover"
+      onClick={(e: React.MouseEvent) => e.stopPropagation()}
+      {...props}
+    >
+      {children ?? symbol}
+    </Link>
+  );
+}

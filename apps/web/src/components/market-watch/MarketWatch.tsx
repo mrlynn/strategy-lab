@@ -37,6 +37,7 @@ import { DaySpark } from "../ticker/TickerParts";
 import { AnswerText } from "../assistant/AnswerText";
 import { CopyButton } from "../assistant/ChatActions";
 import { openGlobalAssistant } from "../assistant/GlobalAssistant";
+import { quickLookClick } from "../quicklook/QuickLook";
 import { Term } from "../Term";
 import { money, signedPct } from "@/lib/format";
 import {
@@ -676,6 +677,13 @@ export function MarketWatch({ initialWatch }: { initialWatch: string[] }) {
           >
             <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap", alignItems: "center", mb: 1 }}>
               <StockSearch width={230} onPick={pick} placeholder="Select a stock or fund" />
+              <Button
+                size="small"
+                startIcon={<InfoOutlined />}
+                onClick={quickLookClick(preferences.symbol)}
+              >
+                About {preferences.symbol}
+              </Button>
               <Button
                 size="small"
                 disabled={

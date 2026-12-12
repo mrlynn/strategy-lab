@@ -417,6 +417,8 @@ async function restart() {
   serverUrl = null;
   workerRestarts = 0;
   await stopAll();
+  // The server may come back on another port, so extra windows would go stale.
+  for (const w of extraWindows) w.close();
   if (win && !win.isDestroyed()) await win.loadFile(path.join(__dirname, "loading.html"));
   boot().catch((err) => showProblem("Something went wrong", String(err?.stack || err)));
 }
@@ -462,6 +464,59 @@ function isSignInUrl(url) {
   }
 }
 
+/**
+ * Links that open a new tab in a browser (Cmd-click, middle-click, or the
+ * "open in a new window" buttons) open a new app window here. Links to other
+ * sites open in your normal browser.
+ */
+function wireLinks(w) {
+  w.webContents.setWindowOpenHandler(({ url }) => {
+    if (isAppUrl(url) && !url.startsWith("file:")) {
+      openAppWindow(url, w);
+    } else if (!isAppUrl(url)) {
+      shell.openExternal(url);
+    }
+    return { action: "deny" };
+  });
+  w.webContents.on("will-navigate", (event, url) => {
+    if (isAppUrl(url) || isSignInUrl(url)) return;
+    // Mid sign-in (already on GitHub, maybe heading to Google or a security
+    // check): let it finish here, so it lands back in the app signed in.
+    if (!isAppUrl(w.webContents.getURL())) return;
+    // A plain link out of the app: open it in your normal browser.
+    event.preventDefault();
+    shell.openExternal(url);
+  });
+}
+
+/** Extra windows (a stock opened in a new window, File > New Window). */
+const extraWindows = new Set();
+
+function openAppWindow(url, from) {
+  const near = from && !from.isDestroyed() ? from.getBounds() : null;
+  const child = new BrowserWindow({
+    width: near?.width ?? 1280,
+    height: near?.height ?? 860,
+    ...(near ? { x: near.x + 28, y: near.y + 28 } : {}),
+    minWidth: 900,
+    minHeight: 600,
+    title: APP_NAME,
+    backgroundColor: nativeTheme.shouldUseDarkColors ? "#121212" : "#ffffff",
+    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
+  });
+  extraWindows.add(child);
+  child.on("closed", () => extraWindows.delete(child));
+  wireLinks(child);
+  child.loadURL(url);
+  return child;
+}
+
+/** The window menu commands act on: the one in front, else the main one. */
+function frontWindow() {
+  const w = BrowserWindow.getFocusedWindow();
+  return w && !w.isDestroyed() ? w : win;
+}
+
 function createWindow() {
   const state = loadState();
   win = new BrowserWindow({
@@ -480,30 +535,13 @@ function createWindow() {
     win = null;
   });
 
-  // Links to other sites open in your normal browser.
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (isAppUrl(url)) {
-      win.loadURL(url);
-    } else {
-      shell.openExternal(url);
-    }
-    return { action: "deny" };
-  });
-  win.webContents.on("will-navigate", (event, url) => {
-    if (isAppUrl(url) || isSignInUrl(url)) return;
-    // Mid sign-in (already on GitHub, maybe heading to Google or a security
-    // check): let it finish here, so it lands back in the app signed in.
-    if (!isAppUrl(win.webContents.getURL())) return;
-    // A plain link out of the app: open it in your normal browser.
-    event.preventDefault();
-    shell.openExternal(url);
-  });
+  wireLinks(win);
 
   win.loadFile(path.join(__dirname, "loading.html"));
 }
 
 function buildMenu() {
-  const go = (p) => () => serverUrl && win && win.loadURL(serverUrl + p);
+  const go = (p) => () => serverUrl && frontWindow()?.loadURL(serverUrl + p);
   const template = [
     {
       label: APP_NAME,
@@ -517,6 +555,18 @@ function buildMenu() {
         { role: "unhide" },
         { type: "separator" },
         { role: "quit" },
+      ],
+    },
+    {
+      label: "File",
+      submenu: [
+        {
+          label: "New Window",
+          accelerator: "Cmd+N",
+          click: () => serverUrl && openAppWindow(serverUrl + "/", frontWindow()),
+        },
+        { type: "separator" },
+        { role: "close" },
       ],
     },
     { role: "editMenu" },
@@ -540,12 +590,12 @@ function buildMenu() {
         {
           label: "Back",
           accelerator: "Cmd+[",
-          click: () => win?.webContents.navigationHistory.goBack(),
+          click: () => frontWindow()?.webContents.navigationHistory.goBack(),
         },
         {
           label: "Forward",
           accelerator: "Cmd+]",
-          click: () => win?.webContents.navigationHistory.goForward(),
+          click: () => frontWindow()?.webContents.navigationHistory.goForward(),
         },
         { type: "separator" },
         { label: "Home", accelerator: "Cmd+Shift+H", click: go("/") },

@@ -3,6 +3,7 @@
 import CssBaseline from "@mui/material/CssBaseline";
 import { ThemeProvider } from "@mui/material/styles";
 import { GlobalAssistantProvider } from "./assistant/GlobalAssistant";
+import { QuickLookProvider } from "./quicklook/QuickLook";
 import { theme } from "@/theme";
 
 export function Providers({ children }: { children: React.ReactNode }) {
@@ -10,7 +11,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <ThemeProvider theme={theme} defaultMode="system" forceThemeRerender>
       <CssBaseline enableColorScheme />
-      <GlobalAssistantProvider>{children}</GlobalAssistantProvider>
+      <QuickLookProvider>
+        <GlobalAssistantProvider>{children}</GlobalAssistantProvider>
+      </QuickLookProvider>
     </ThemeProvider>
   );
 }

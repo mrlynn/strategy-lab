@@ -31,7 +31,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import type { IdeaCheckEvent } from "@/app/api/assistant/idea/check/route";
 import { Term } from "@/components/Term";
-import { TextLink } from "@/components/links";
+import { TextLink, TickerLink } from "@/components/links";
 import { pct, signedPct } from "@/lib/format";
 import type { IdeaCheck } from "@/lib/idea-check";
 import { AnswerChart } from "./AnswerChart";
@@ -326,7 +326,9 @@ export function IdeaCheckPanel({
                   <TableBody>
                     {check.others.map((o) => (
                       <TableRow key={o.symbol}>
-                        <TableCell>{o.symbol}</TableCell>
+                        <TableCell>
+                          <TickerLink symbol={o.symbol} />
+                        </TableCell>
                         <TableCell align="right">{signedPct(o.cagr)} a year</TableCell>
                         <TableCell align="right">
                           {ok(o.cagr, o.holdingCagr)} ({signedPct(o.holdingCagr)})

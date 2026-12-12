@@ -2,6 +2,7 @@
 
 import Box from "@mui/material/Box";
 import Chip from "@mui/material/Chip";
+import Link from "@mui/material/Link";
 import Paper from "@mui/material/Paper";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
@@ -16,6 +17,8 @@ import NextLink from "next/link";
 import { Fragment } from "react";
 import { answerBlocks } from "@/lib/ai/answer-blocks";
 import { AnswerChart } from "./AnswerChart";
+import { stockPath } from "../quicklook/stock-links";
+import { splitTickers } from "../quicklook/ticker-words";
 
 const CITE = /\[(F\d+(?:\s*[,;]\s*F\d+)*)\]|\*\*([^*]+)\*\*/g;
 
@@ -92,23 +95,61 @@ function Cite({ id, fact }: { id: string; fact?: Fact }) {
   );
 }
 
-function Inline({ text, facts }: { text: string; facts: Map<string, Fact> }) {
+/** Tickers the facts link to (a stock page), so they're linked in the text too. */
+function factTickers(facts: Map<string, Fact>): Set<string> {
+  const out = new Set<string>();
+  for (const f of facts.values()) {
+    const m = f.href ? /^\/stocks\/([A-Z0-9.-]{2,10})(?:[#?]|$)/.exec(f.href) : null;
+    if (m) out.add(decodeURIComponent(m[1]!));
+  }
+  return out;
+}
+
+/** Plain text with every ticker as a link: a click opens its quick look. */
+function withTickers(text: string, extra: ReadonlySet<string>, key: string): React.ReactNode[] {
+  return splitTickers(text, extra).map((p, i) =>
+    typeof p === "string" ? (
+      p
+    ) : (
+      <Link
+        key={`${key}-${i}`}
+        component={NextLink}
+        href={stockPath(p.symbol)}
+        prefetch={false}
+        underline="hover"
+        sx={{ fontWeight: 600 }}
+      >
+        {p.text}
+      </Link>
+    ),
+  );
+}
+
+function Inline({
+  text,
+  facts,
+  tickers,
+}: {
+  text: string;
+  facts: Map<string, Fact>;
+  tickers: ReadonlySet<string>;
+}) {
   const parts: React.ReactNode[] = [];
   let at = 0;
   for (const m of text.matchAll(CITE)) {
-    if (m.index > at) parts.push(text.slice(at, m.index));
+    if (m.index > at) parts.push(...withTickers(text.slice(at, m.index), tickers, `t${at}`));
     if (m[1])
       for (const id of m[1].split(/\s*[,;]\s*/))
         parts.push(<Cite key={`${m.index}-${id}`} id={id} fact={facts.get(id)} />);
     else
       parts.push(
         <strong key={m.index}>
-          <Inline text={m[2]!} facts={facts} />
+          <Inline text={m[2]!} facts={facts} tickers={tickers} />
         </strong>,
       );
     at = m.index + m[0].length;
   }
-  if (at < text.length) parts.push(text.slice(at));
+  if (at < text.length) parts.push(...withTickers(text.slice(at), tickers, `t${at}`));
   return <>{parts}</>;
 }
 
@@ -124,6 +165,7 @@ export function AnswerText({
   charts?: ReadonlyMap<string, ChartDataset>;
 }) {
   const byId = new Map(facts.map((f) => [f.id, f]));
+  const tickers = factTickers(byId);
   return (
     <Box sx={{ "& p": { m: 0, mb: 1 }, "& ul": { m: 0, mb: 1, pl: 2.5 } }}>
       {answerBlocks(text).map((b, i) =>
@@ -143,7 +185,7 @@ export function AnswerText({
                 <TableRow>
                   {b.header.map((h, k) => (
                     <TableCell key={k} sx={{ fontWeight: 600, whiteSpace: "nowrap" }}>
-                      <Inline text={h} facts={byId} />
+                      <Inline text={h} facts={byId} tickers={tickers} />
                     </TableCell>
                   ))}
                 </TableRow>
@@ -153,7 +195,7 @@ export function AnswerText({
                   <TableRow key={k}>
                     {r.map((c, j) => (
                       <TableCell key={j}>
-                        <Inline text={c} facts={byId} />
+                        <Inline text={c} facts={byId} tickers={tickers} />
                       </TableCell>
                     ))}
                   </TableRow>
@@ -166,7 +208,7 @@ export function AnswerText({
             {b.lines.map((l, k) => (
               <li key={k}>
                 <Typography variant="body2" component="span">
-                  <Inline text={l} facts={byId} />
+                  <Inline text={l} facts={byId} tickers={tickers} />
                 </Typography>
               </li>
             ))}
@@ -176,7 +218,7 @@ export function AnswerText({
             {b.lines.map((l, k) => (
               <Fragment key={k}>
                 {k > 0 && " "}
-                <Inline text={l} facts={byId} />
+                <Inline text={l} facts={byId} tickers={tickers} />
               </Fragment>
             ))}
           </Typography>
