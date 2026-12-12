@@ -8,7 +8,6 @@ import CircularProgress from "@mui/material/CircularProgress";
 import Link from "@mui/material/Link";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
-import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import CheckCircleOutline from "@mui/icons-material/CheckCircleOutlined";
 import CloseIcon from "@mui/icons-material/Close";
@@ -35,7 +34,12 @@ import { AnswerText } from "./AnswerText";
 import CloudOutlined from "@mui/icons-material/CloudOutlined";
 import { AssistantSetup, useAiStatus } from "./AssistantSetup";
 
+import { ChatComposer, AttachmentPreview } from "./ChatComposer";
+import { CopyButton, exportChat } from "./ChatActions";
+import { type ChatAttachment } from "@/lib/ai/attachments";
+
 interface Turn {
+  attachments?: ChatAttachment[];
   question: string;
   answer: string;
   sheet: FactSheet | null;
@@ -323,7 +327,17 @@ export function NextSteps({ steps }: { steps: NextStep[] }) {
   );
 }
 
-function TurnView({ turn, charts }: { turn: Turn; charts: ReadonlyMap<string, ChartDataset> }) {
+function TurnView({
+  turn,
+  charts,
+  onEdit,
+  onRetry,
+}: {
+  turn: Turn;
+  charts: ReadonlyMap<string, ChartDataset>;
+  onEdit?: () => void;
+  onRetry?: () => void;
+}) {
   const facts = turn.sheet?.facts ?? [];
   const odd = turn.done && !turn.error ? unsupportedNumbers(turn.answer, facts, turn.question) : [];
   const badCites = turn.done
@@ -333,8 +347,25 @@ function TurnView({ turn, charts }: { turn: Turn; charts: ReadonlyMap<string, Ch
     <Stack spacing={1}>
       <Box sx={{ alignSelf: "flex-end", maxWidth: "85%" }}>
         <Paper variant="outlined" sx={{ px: 1.5, py: 1, bgcolor: "action.hover" }}>
-          <Typography variant="body2">{turn.question}</Typography>
+          <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
+            {turn.question}
+          </Typography>
+          {!!turn.attachments?.length && (
+            <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", mt: 1 }}>
+              {turn.attachments.map((file, i) => (
+                <AttachmentPreview key={i} file={file} />
+              ))}
+            </Stack>
+          )}
         </Paper>
+        <Stack direction="row" sx={{ justifyContent: "flex-end", flexWrap: "wrap" }}>
+          <CopyButton text={turn.question} label="Copy question" />
+          {onEdit && (
+            <Button size="small" onClick={onEdit}>
+              Edit & resend
+            </Button>
+          )}
+        </Stack>
       </Box>
       <Box>
         {(turn.cloud || turn.model?.endsWith("(cloud)")) && (
@@ -389,6 +420,16 @@ function TurnView({ turn, charts }: { turn: Turn; charts: ReadonlyMap<string, Ch
             <FactsLink turn={turn} />
           </Typography>
         )}
+        {turn.done && (
+          <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", mt: 0.5 }}>
+            {!!turn.answer && <CopyButton text={turn.answer} label="Copy answer" />}
+            {onRetry && (
+              <Button size="small" onClick={onRetry}>
+                {turn.error ? "Retry" : "Ask again"}
+              </Button>
+            )}
+          </Stack>
+        )}
         {turn.done && turn.notice && (
           <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
             {turn.notice}
@@ -431,10 +472,14 @@ export function AssistantChat({
   onAnswered,
   pageContext,
   localOnly = false,
+  shelf = false,
+  draftRequest,
 }: {
   context: AssistantContext;
   pageContext?: () => { path: string; title: string; content: string };
   localOnly?: boolean;
+  shelf?: boolean;
+  draftRequest?: { id: number; text: string };
   suggestions: string[];
   placeholder?: string;
   /** A saved conversation to carry on. */
@@ -451,6 +496,24 @@ export function AssistantChat({
   const [conversationId, setConversationId] = useState<string | null>(conversation?.id ?? null);
   const savedCount = conversation?.turns.length ?? 0;
   const [input, setInput] = useState("");
+  useEffect(() => {
+    if (draftRequest) setInput(draftRequest.text);
+  }, [draftRequest]);
+  const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
+  const [readingFiles, setReadingFiles] = useState(false);
+  const scroll = useRef<HTMLDivElement>(null);
+  const follow = useRef(true);
+  useEffect(() => {
+    if (shelf && follow.current && scroll.current)
+      scroll.current.scrollTop = scroll.current.scrollHeight;
+  }, [turns, shelf]);
+  const transcript = turns
+    .map(
+      (t) =>
+        `## You\n\n${t.question}${t.attachments?.length ? `\n\nAttachments: ${t.attachments.map((a) => a.name).join(", ")}` : ""}\n\n## Strategy Lab\n\n${t.answer}${t.error ? `\n\n${t.error}` : ""}\n\n${t.sheet?.facts.map((f) => `[${f.id}] ${f.label}: ${f.value}${f.href ? ` (${f.href})` : ""}`).join("\n") ?? ""}`,
+    )
+    .join("\n\n---\n\n");
+  const sending = useRef(false);
   const busy = turns.some((t) => !t.done);
   // Every chart in the conversation, so a follow-up can show an earlier one again.
   const charts = useMemo(
@@ -480,10 +543,23 @@ export function AssistantChat({
       ),
     );
 
-  async function ask(question: string) {
-    const q = question.trim();
-    if (!q || busy) return;
+  async function ask(question: string, files = attachments) {
+    const q = question.trim() || (files.length ? "Help me understand these attachments." : "");
+    if (!q || busy || readingFiles || sending.current) return;
+    sending.current = true;
     setInput("");
+    setAttachments([]);
+    follow.current = true;
+    // Keep recent images available for follow-up questions while this session is open.
+    const previousImages = turns
+      .flatMap((t) => t.attachments ?? [])
+      .filter(
+        (a) => a.kind === "image" && !files.some((f) => f.kind === "image" && f.data === a.data),
+      );
+    const requestFiles = [
+      ...files,
+      ...(files.length < 4 ? previousImages.slice(-(4 - files.length)) : []),
+    ];
     const index = turns.length;
     const history = turns
       .filter((t) => t.done && !t.error)
@@ -499,6 +575,7 @@ export function AssistantChat({
       ...ts,
       {
         question: q,
+        attachments: files,
         answer: "",
         sheet: null,
         steps: [],
@@ -518,6 +595,7 @@ export function AssistantChat({
           context,
           ...(pageContext ? { pageContext: pageContext() } : {}),
           localOnly,
+          attachments: requestFiles,
           question: q,
           history: history.slice(-8).map((t) => ({ ...t, content: t.content.slice(0, 6000) })),
           priorFacts,
@@ -527,7 +605,11 @@ export function AssistantChat({
         signal: ctrl.signal,
       });
       if (!res.ok || !res.body) {
-        update(index, { error: `The app couldn't answer (${res.status}).`, done: true });
+        const problem = await res.json().catch(() => null);
+        update(index, {
+          error: problem?.error ?? `The app couldn't answer (${res.status}).`,
+          done: true,
+        });
         return;
       }
       const reader = res.body.getReader();
@@ -587,6 +669,8 @@ export function AssistantChat({
         error: ctrl.signal.aborted ? "Stopped." : e instanceof Error ? e.message : String(e),
         done: true,
       });
+    } finally {
+      sending.current = false;
     }
   }
 
@@ -600,79 +684,114 @@ export function AssistantChat({
     return <AssistantSetup status={status} onRetry={reload} />;
 
   return (
-    <Stack spacing={2}>
-      {turns.map((t, i) => (
-        <TurnView key={i} turn={t} charts={charts} />
-      ))}
-      {savedCount > 0 && turns.length === savedCount && !busy && (
-        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-          <Chip
-            color="primary"
-            variant="outlined"
-            clickable
-            label={`What's changed since ${conversation!.updatedAt.slice(0, 10)}?`}
-            onClick={() =>
-              void ask(
-                `What has changed since ${conversation!.updatedAt.slice(0, 10)} in what we talked about? Look the same things up again and compare with the earlier facts.`,
-              )
-            }
-          />
-          <Typography variant="caption" color="text.secondary">
-            Looks the same things up again and says what moved.
-          </Typography>
+    <Stack spacing={2} data-assistant-exclude sx={shelf ? { flex: 1, minHeight: 0 } : undefined}>
+      {turns.length > 0 && (
+        <Stack direction="row" spacing={1} sx={{ px: shelf ? 2 : 0, flexWrap: "wrap" }}>
+          <CopyButton text={transcript} label="Copy conversation" />
+          <Button size="small" onClick={() => exportChat(transcript)}>
+            Export Markdown
+          </Button>
         </Stack>
       )}
-      {turns.length === 0 && (
-        <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
-          {suggestions.map((s) => (
-            <Chip key={s} label={s} onClick={() => void ask(s)} variant="outlined" clickable />
-          ))}
-        </Stack>
-      )}
-      <Stack
-        direction="row"
-        spacing={1}
-        component="form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void ask(input);
+      <Box
+        ref={scroll}
+        onScroll={() => {
+          const el = scroll.current;
+          if (el) follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
         }}
+        sx={shelf ? { flex: 1, overflowY: "auto", minHeight: 0, px: 2.5 } : undefined}
       >
-        <TextField
-          fullWidth
-          size="small"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onFocus={() => ready && warm()}
+        <Stack spacing={2} role="log" aria-label="Chat messages" aria-busy={busy}>
+          {turns.map((t, i) => (
+            <TurnView
+              key={i}
+              turn={t}
+              charts={charts}
+              onEdit={
+                busy
+                  ? undefined
+                  : () => {
+                      setInput(t.question);
+                      setAttachments(t.attachments ?? []);
+                    }
+              }
+              onRetry={
+                busy || readingFiles ? undefined : () => void ask(t.question, t.attachments ?? [])
+              }
+            />
+          ))}
+          {savedCount > 0 && turns.length === savedCount && !busy && (
+            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+              <Chip
+                color="primary"
+                variant="outlined"
+                clickable
+                label={`What's changed since ${conversation!.updatedAt.slice(0, 10)}?`}
+                onClick={() =>
+                  void ask(
+                    `What has changed since ${conversation!.updatedAt.slice(0, 10)} in what we talked about? Look the same things up again and compare with the earlier facts.`,
+                  )
+                }
+              />
+              <Typography variant="caption" color="text.secondary">
+                Looks the same things up again and says what moved.
+              </Typography>
+            </Stack>
+          )}
+          {turns.length === 0 && (
+            <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
+              {suggestions.map((s) => (
+                <Chip
+                  key={s}
+                  label={s}
+                  disabled={readingFiles}
+                  onClick={() => void ask(s)}
+                  variant="outlined"
+                  clickable
+                />
+              ))}
+            </Stack>
+          )}
+        </Stack>
+      </Box>
+      <Box
+        sx={
+          shelf ? { px: 2, pb: 2, flexShrink: 0, maxHeight: "50dvh", overflowY: "auto" } : undefined
+        }
+      >
+        <ChatComposer
+          input={input}
+          setInput={setInput}
+          files={attachments}
+          setFiles={setAttachments}
+          attachmentsEnabled={localOnly}
+          onReadingChange={setReadingFiles}
+          busy={busy}
+          onSend={() => void ask(input)}
+          onStop={() => abort.current?.abort()}
+          onFocus={() => {
+            if (ready) warm();
+          }}
           placeholder={placeholder}
-          disabled={busy}
-          slotProps={{ htmlInput: { maxLength: 2000, "aria-label": placeholder } }}
         />
-        {busy ? (
-          <Button variant="outlined" onClick={() => abort.current?.abort()}>
-            Stop
-          </Button>
-        ) : (
-          <Button type="submit" variant="contained" disabled={!input.trim()}>
-            Ask
-          </Button>
-        )}
-      </Stack>
-      <Typography variant="caption" color="text.secondary">
-        {status.cloud ? (
-          <>
-            Using {status.cloud.label} in the cloud (paid: $
-            {status.cloud.spent.toFixed(status.cloud.spent > 0 && status.cloud.spent < 0.1 ? 3 : 2)}{" "}
-            of ${status.cloud.monthlyCap.toFixed(2)} used this month; change it in Settings &gt; Ask
-            AI).
-          </>
-        ) : (
-          <>Using {status.model} on your Mac.</>
-        )}{" "}
-        It looks things up in this app&apos;s own data (prices, everything you own including
-        retirement accounts and stock awards, backtests, Congress trades, stored news and filings),
-        never the internet, and cites every number with a link to where it came from.
-      </Typography>
+        <Typography variant="caption" color="text.secondary">
+          {status.cloud ? (
+            <>
+              Using {status.cloud.label} in the cloud (paid: $
+              {status.cloud.spent.toFixed(
+                status.cloud.spent > 0 && status.cloud.spent < 0.1 ? 3 : 2,
+              )}{" "}
+              of ${status.cloud.monthlyCap.toFixed(2)} used this month; change it in Settings &gt;
+              Ask AI).
+            </>
+          ) : (
+            <>Using {status.model} on your Mac.</>
+          )}{" "}
+          It looks things up in this app&apos;s own data (prices, everything you own including
+          retirement accounts and stock awards, backtests, Congress trades, stored news and
+          filings), never the internet, and cites every number with a link to where it came from.
+        </Typography>
+      </Box>
     </Stack>
   );
 }
