@@ -6,8 +6,9 @@ import { GlobalAssistantProvider } from "./assistant/GlobalAssistant";
 import { theme } from "@/theme";
 
 export function Providers({ children }: { children: React.ReactNode }) {
+  // Canvas charts need concrete palette colors as well as CSS variables.
   return (
-    <ThemeProvider theme={theme} defaultMode="system">
+    <ThemeProvider theme={theme} defaultMode="system" forceThemeRerender>
       <CssBaseline enableColorScheme />
       <GlobalAssistantProvider>{children}</GlobalAssistantProvider>
     </ThemeProvider>

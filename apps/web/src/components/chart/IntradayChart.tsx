@@ -178,16 +178,20 @@ export function IntradayChart({
   const text = theme.palette.text.secondary;
   const grid = theme.palette.divider;
 
-  // Build the chart once per look; data updates below don't rebuild it.
+  const look = useRef({ bg, text, grid, fontFamily: theme.typography.fontFamily });
+  look.current = { bg, text, grid, fontFamily: theme.typography.fontFamily };
+
+  // Only indicator changes rebuild the chart; theme changes update it in place.
   useEffect(() => {
     const el = box.current;
     if (!el) return;
+    const { bg, text, grid, fontFamily } = look.current;
     const chart = createChart(el, {
       autoSize: true,
       layout: {
         background: { type: ColorType.Solid, color: bg },
         textColor: text,
-        fontFamily: theme.typography.fontFamily,
+        fontFamily,
         attributionLogo: false,
       },
       grid: { vertLines: { color: grid }, horzLines: { color: grid } },
@@ -241,7 +245,20 @@ export function IntradayChart({
       chartRef.current = null;
       series.current = null;
     };
-  }, [bg, text, grid, theme, extras]);
+  }, [extras]);
+
+  useEffect(() => {
+    chartRef.current?.applyOptions({
+      layout: {
+        background: { type: ColorType.Solid, color: bg },
+        textColor: text,
+        fontFamily: theme.typography.fontFamily,
+      },
+      grid: { vertLines: { color: grid }, horzLines: { color: grid } },
+      rightPriceScale: { borderColor: grid },
+      timeScale: { borderColor: grid },
+    });
+  }, [bg, text, grid, theme.typography.fontFamily, extras]);
 
   // Push data into the series.
   useEffect(() => {
