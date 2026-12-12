@@ -18,3 +18,4 @@ export * from "./patterns";
 export * from "./buy-check";
 export * from "./copy-trades";
 export * from "./overfit";
+export * from "./goal";

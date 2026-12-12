@@ -32,6 +32,7 @@ const bodySchema = z.object({
     z.object({ kind: z.literal("stock"), symbol: z.string().regex(/^[A-Za-z][A-Za-z.]{0,5}$/) }),
     z.object({ kind: z.literal("run"), runId: z.string().regex(/^[a-f0-9]{24}$/) }),
     z.object({ kind: z.literal("overview") }),
+    z.object({ kind: z.literal("goal") }),
     z.object({ kind: z.literal("general") }),
   ]),
   attachments: z.array(attachmentSchema).max(MAX_ATTACHMENTS).default([]),

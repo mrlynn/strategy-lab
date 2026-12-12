@@ -32,7 +32,9 @@ const about = (c: ConversationSummary) =>
       ? "Backtest"
       : c.context.kind === "overview"
         ? "My stocks"
-        : null;
+        : c.context.kind === "goal"
+          ? "My goal"
+          : null;
 
 /** Saved Ask AI conversations, newest first, with rename and delete. */
 export function ChatList({

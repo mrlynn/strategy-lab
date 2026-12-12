@@ -29,6 +29,7 @@ import { getDb } from "../db";
 import { fixed, money, pct, signedPct } from "../format";
 import { loadAdjusted } from "../prices";
 import { nyDate } from "../ny";
+import { loadGoalView } from "../goal";
 import { factLines, Sheet } from "./sheet";
 
 /**
@@ -424,6 +425,7 @@ export async function factsFor(ctx: AssistantContext, sheet = new Sheet()): Prom
   if (ctx.kind === "stock") return stockFacts(ctx.symbol, sheet);
   if (ctx.kind === "run") return runFacts(ctx.runId, sheet);
   if (ctx.kind === "general") return generalFacts(sheet);
+  if (ctx.kind === "goal") return goalFacts(sheet);
   return overviewFacts(sheet);
 }
 
@@ -469,4 +471,61 @@ export async function generalFacts(sheet = new Sheet()): Promise<FactSheet> {
   if (active.length) sheet.add("Play-money pots running", active.map((p) => p.name).join(", "));
   sheet.add("Strategies saved", String(strategies.length));
   return { title: "Ask anything", asOf, facts: sheet.facts };
+}
+
+/** The "My goal" page as facts: the goal, each path and each researched ticker. */
+export async function goalFacts(sheet = new Sheet()): Promise<FactSheet> {
+  const v = await loadGoalView();
+  const g = v.goal;
+  const yrs = (y: number | null) => (y == null ? "not within the history" : `${fixed(y, 1)} years`);
+  const share = (h: { byYear: { years: number; share: number | null }[] }, y: number) => {
+    const s = h.byYear[y - 1]?.share;
+    return s == null ? null : `${pct(s, 0)} by year ${y}`;
+  };
+  sheet.source = "My goal";
+  sheet.add(
+    "Goal",
+    `turn ${money(g.start, 0)} into ${money(g.target, 0)}${g.monthly ? `, adding ${money(g.monthly, 0)} a month` : ", no monthly additions"}`,
+  );
+  sheet.add(
+    "Yearly growth the goal needs",
+    v.needed
+      .map((n) => `${n.years} years: ${n.rate == null ? "out of reach" : pct(n.rate, 1)} a year`)
+      .join("; "),
+  );
+  if (v.savingOnlyYears != null)
+    sheet.add("With no growth at all (only the monthly additions)", yrs(v.savingOnlyYears));
+  for (const p of v.paths) {
+    const h = p.history;
+    sheet.add(
+      `Path: ${p.label} (${p.symbols.join(" + ")})`,
+      h
+        ? [
+            `from every past starting day ${h.firstDate} to ${h.lastDate}, half had reached the goal by ${yrs(h.typicalYears)}, 9 in 10 by ${yrs(h.slowYears)}`,
+            [3, 5, 7]
+              .map((y) => share(h, y))
+              .filter(Boolean)
+              .join(", ") + " of starts got there",
+            `worst fall ${pct(-h.worstDrop, 0)} (${money(g.start, 0)} would have dropped to ${money(g.start * (1 + h.worstDrop), 0)} at the low)`,
+            `worst 12 months ${signedPct(h.worstYear, 0)}, average growth ${pct(h.cagr, 1)} a year`,
+          ].join("; ")
+        : `no stored prices; at an assumed long-run ${pct(p.assumed, 0)} a year it would take ${yrs(p.assumedYears)}`,
+    );
+  }
+  for (const c of v.candidates) {
+    const h = c.history;
+    sheet.add(
+      `Researching: ${c.symbol}${c.name ? ` (${c.name})` : ""}${c.why === "owned" ? ", already owned" : ""}`,
+      h
+        ? [
+            `${fixed(h.historyYears, 1)} years of prices from ${h.firstDate}`,
+            `half of past starts reached the goal by ${yrs(h.typicalYears)} (SPY over the same years: ${yrs(c.spySame?.typicalYears ?? null)})`,
+            `${share(h, 5) ?? "no 5-year windows"} (SPY ${c.spySame ? (share(c.spySame, 5) ?? "—") : "—"})`,
+            `worst fall ${pct(-h.worstDrop, 0)}, worst 12 months ${signedPct(h.worstYear, 0)}`,
+            c.isFund ? "a fund" : "a single company",
+          ].join("; ")
+        : "no stored prices yet",
+    );
+  }
+  return { title: "My goal", asOf: v.asOf, facts: sheet.facts };
 }

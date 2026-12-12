@@ -580,6 +580,17 @@ export const WHATIF_GLOSSARY = {
     short: "How long it took to climb back to the previous high after a drop.",
     long: "A 30% drop needs a 43% gain to get back to even, and that can take months or years. Recovery time tells you how long your money would have been under water.",
   },
+  ruleOf72: {
+    term: "Rule of 72",
+    short:
+      "Divide 72 by a yearly return to get roughly how many years it takes to double your money.",
+    long: "At 10% a year, 72 / 10 is about 7 years to double. At 4% it's 18 years. It works the other way too: to double in 3 years you'd need about 24% a year, every year, which almost nothing does reliably without a big risk of losing a lot along the way.",
+  },
+  pastStarts: {
+    term: "Past starting days",
+    short: "Every day in the past you could have started from, each replayed with your amounts.",
+    long: "The goal page pretends you invested your money on a past day (one start every week), adds your monthly amount, and watches whether the balance reached your goal and how long it took. Counting how many of those starts made it by each year shows the range of luck you could have had, not just one average. A start only counts for year N if there are N full years of prices after it.",
+  },
   bearMarket: {
     term: "Bear market",
     short: "A fall of 20% or more from a recent high in a stock or the whole market.",
