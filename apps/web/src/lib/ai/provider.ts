@@ -28,6 +28,7 @@ export async function answerSource(
   db: Db,
   status: AiStatus,
   facts: () => readonly Fact[],
+  localOnly = false,
 ): Promise<AnswerSource> {
   const cloud = status.settings.cloud;
   const local = (notice?: string): AnswerSource => ({
@@ -39,7 +40,7 @@ export async function answerSource(
       : {}),
     finish: async () => {},
   });
-  if (cloud.provider === "off") return local();
+  if (localOnly || cloud.provider === "off") return local();
   if (!cloudKeyPresent())
     return local(
       "The cloud model is switched on, but ANTHROPIC_API_KEY isn't in .env.local, so this was answered on your Mac.",
