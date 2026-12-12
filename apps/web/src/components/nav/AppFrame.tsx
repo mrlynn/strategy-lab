@@ -47,6 +47,7 @@ import { useEffect, useState } from "react";
 import { SIDEBAR_WIDTH } from "@/theme";
 import { AlertToaster } from "../live/AlertToaster";
 import { StockSearch } from "../research/StockSearch";
+import { useGlobalAssistant } from "../assistant/GlobalAssistant";
 import { AppMark } from "./AppMark";
 import {
   FOOTER_ITEMS,
@@ -102,6 +103,7 @@ export interface AppFrameProps {
  * and the page itself across the full width of the window.
  */
 export function AppFrame({ onboarding, userName, signOutAction, ticker, children }: AppFrameProps) {
+  useGlobalAssistant();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   // Close the drawer after navigating on a phone-sized screen.
@@ -196,6 +198,7 @@ export function AppFrame({ onboarding, userName, signOutAction, ticker, children
         </Box>
         {ticker}
         <Box
+          id="assistant-page-content"
           sx={{
             width: "100%",
             // Every page uses the whole window, like the Trading desk. Long

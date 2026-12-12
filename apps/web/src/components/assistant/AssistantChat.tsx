@@ -429,8 +429,12 @@ export function AssistantChat({
   conversation,
   onSaved,
   onAnswered,
+  pageContext,
+  localOnly = false,
 }: {
   context: AssistantContext;
+  pageContext?: () => { path: string; title: string; content: string };
+  localOnly?: boolean;
   suggestions: string[];
   placeholder?: string;
   /** A saved conversation to carry on. */
@@ -440,7 +444,9 @@ export function AssistantChat({
   /** Called after each answer is finished (and saved). */
   onAnswered?: () => void;
 }) {
-  const { status, reload } = useAiStatus();
+  const { status: availableStatus, reload } = useAiStatus();
+  const status =
+    availableStatus && localOnly ? { ...availableStatus, cloud: null } : availableStatus;
   const [turns, setTurns] = useState<Turn[]>(() => (conversation ? savedTurns(conversation) : []));
   const [conversationId, setConversationId] = useState<string | null>(conversation?.id ?? null);
   const savedCount = conversation?.turns.length ?? 0;
@@ -452,6 +458,7 @@ export function AssistantChat({
     [turns],
   );
   const abort = useRef<AbortController | null>(null);
+  useEffect(() => () => abort.current?.abort(), []);
 
   // Start loading the local model as soon as the box appears (and again when
   // you start typing after a long pause), so the first answer doesn't wait.
@@ -509,8 +516,10 @@ export function AssistantChat({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           context,
+          ...(pageContext ? { pageContext: pageContext() } : {}),
+          localOnly,
           question: q,
-          history,
+          history: history.slice(-8).map((t) => ({ ...t, content: t.content.slice(0, 6000) })),
           priorFacts,
           chartCount,
           ...(conversationId ? { conversationId } : {}),
@@ -637,7 +646,7 @@ export function AssistantChat({
           onFocus={() => ready && warm()}
           placeholder={placeholder}
           disabled={busy}
-          slotProps={{ htmlInput: { maxLength: 2000 } }}
+          slotProps={{ htmlInput: { maxLength: 2000, "aria-label": placeholder } }}
         />
         {busy ? (
           <Button variant="outlined" onClick={() => abort.current?.abort()}>
