@@ -95,6 +95,8 @@ export interface AppearanceSettings {
   textSize: TextSize;
   /** Show the "What this page means" notes at the top of pages. */
   pageNotes: boolean;
+  /** Opt in to a daily learning popup on this device's first app visit. */
+  dailyTips: boolean;
 }
 
 export interface NewsSettings {
@@ -219,7 +221,7 @@ export interface AppSettings {
 export type SettingsSection = keyof AppSettings;
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  appearance: { accent: "blue", textSize: "standard", pageNotes: true },
+  appearance: { accent: "blue", textSize: "standard", pageNotes: true, dailyTips: false },
   news: {
     nightly: true,
     sources: { alpaca: true, sec: true, finnhub: true },
@@ -311,6 +313,7 @@ function cleanSection<K extends SettingsSection>(
         accent: oneOf(r.accent, Object.keys(ACCENT_COLORS) as AccentColor[], d.appearance.accent),
         textSize: oneOf(r.textSize, Object.keys(TEXT_SIZES) as TextSize[], d.appearance.textSize),
         pageNotes: bool(r.pageNotes, d.appearance.pageNotes),
+        dailyTips: bool(r.dailyTips, d.appearance.dailyTips),
       };
       return v as AppSettings[K];
     }

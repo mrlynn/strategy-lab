@@ -2,6 +2,7 @@ import { loadOnboarding } from "@strategy-lab/db";
 import { auth, signOut } from "@/auth";
 import { getDb } from "@/lib/db";
 import { appearanceCss, loadSettings } from "@/lib/settings";
+import { DailyTip } from "./learning/DailyTip";
 import { AppFrame } from "./nav/AppFrame";
 import { TickerStrip } from "./ticker/TickerStrip";
 
@@ -43,6 +44,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
       >
         {children}
       </AppFrame>
+      <DailyTip appearance={settings.appearance} />
     </>
   );
 }

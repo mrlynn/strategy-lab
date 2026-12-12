@@ -21,7 +21,12 @@ describe("cleanSettings", () => {
       news: { nightly: false, sources: { finnhub: false }, include: { ticker: false } },
       testing: { benchmark: " $qqq ", startingMoney: "25000", commission: -3, slippageBps: 10 },
     });
-    expect(s.appearance).toEqual({ accent: "purple", textSize: "standard", pageNotes: false });
+    expect(s.appearance).toEqual({
+      accent: "purple",
+      textSize: "standard",
+      pageNotes: false,
+      dailyTips: false,
+    });
     expect(s.news.nightly).toBe(false);
     expect(s.news.sources).toEqual({ alpaca: true, sec: true, finnhub: false });
     expect(s.news.include.ticker).toBe(false);
@@ -106,4 +111,10 @@ describe("helpers", () => {
     expect(clockLabel(12 * 60)).toBe("12:00 PM");
     expect(clockLabel(0)).toBe("12:00 AM");
   });
+});
+
+it("keeps daily learning optional and accepts only a boolean preference", () => {
+  expect(cleanSettingsSection("appearance", {}).dailyTips).toBe(false);
+  expect(cleanSettingsSection("appearance", { dailyTips: true }).dailyTips).toBe(true);
+  expect(cleanSettingsSection("appearance", { dailyTips: "yes" }).dailyTips).toBe(false);
 });
