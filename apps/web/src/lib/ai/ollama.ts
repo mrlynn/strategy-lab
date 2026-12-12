@@ -280,6 +280,8 @@ export interface ToolCall {
 export interface ChatMessage {
   role: "system" | "user" | "assistant" | "tool";
   content: string;
+  /** Base64 image bytes for local vision models only. */
+  images?: string[];
   /** On an assistant message: the lookups it asked for. */
   tool_calls?: ToolCall[];
   /** On a tool message: which lookup this is the result of. */
@@ -444,4 +446,18 @@ export function describeAiError(err: unknown): string {
   if (err instanceof Error && err.name === "TimeoutError")
     return "The model took too long. The first question after a while loads the model into memory, which can take a minute; try again.";
   return err instanceof Error ? err.message : String(err);
+}
+
+/** Ask Ollama rather than guessing vision support from a model name. */
+export async function supportsVision(model: string, signal?: AbortSignal): Promise<boolean> {
+  const response = await fetch(`${OLLAMA_HOST}/api/show`, {
+    method: "POST",
+    body: JSON.stringify({ model }),
+    signal: signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(5000)])
+      : AbortSignal.timeout(5000),
+  });
+  if (!response.ok) throw new Error("Could not check the local model's image support. Try again.");
+  const info = (await response.json()) as { capabilities?: string[] };
+  return info.capabilities?.includes("vision") ?? false;
 }

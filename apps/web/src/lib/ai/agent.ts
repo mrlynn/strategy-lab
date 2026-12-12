@@ -23,6 +23,7 @@ export interface AnswerOptions {
   system: string;
   history: ChatMessage[];
   question: string;
+  images?: string[];
   sheet: Sheet;
   signal?: AbortSignal;
   send: (e: AskEvent) => void;
@@ -111,11 +112,11 @@ export async function answerWithLookups(o: AnswerOptions): Promise<void> {
   const messages: ChatMessage[] = [
     { role: "system", content: o.system },
     ...o.history,
-    { role: "user", content: o.question },
+    { role: "user", content: o.question, ...(o.images?.length ? { images: o.images } : {}) },
   ];
   const tools = toolDefinitions();
   let used = 0;
-  if (o.quickModel && !o.round) used = await quickTake(o, messages);
+  if (o.quickModel && !o.round && !o.images?.length) used = await quickTake(o, messages);
   if (o.coldStart && !o.round) o.send({ type: "phase", phase: "loading", model: o.model });
   for (let i = 0; i < MAX_ROUNDS; i++) {
     const allowTools = used < MAX_LOOKUPS && i < MAX_ROUNDS - 1;
@@ -246,7 +247,7 @@ async function answerWithPlan(o: AnswerOptions): Promise<void> {
     messages: [
       { role: "system", content: o.system + extra },
       ...o.history,
-      { role: "user", content: o.question },
+      { role: "user", content: o.question, ...(o.images?.length ? { images: o.images } : {}) },
     ],
     think: o.think,
     maxTokens: o.maxTokens,

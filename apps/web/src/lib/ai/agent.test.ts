@@ -247,3 +247,23 @@ describe("pickQuickModel", async () => {
     expect(pickQuickModel("qwen4:latest", installed, sizes, "phi4")).toBeNull();
   });
 });
+
+it("sends image bytes to the main local model and skips the text-only quick pass", async () => {
+  const bodies = fakeOllama([line({ message: { content: "An image reading." }, done: true })]);
+  const { events, send } = collect();
+  await answerWithLookups({
+    ...base(new Sheet(), send),
+    model: "vision",
+    quickModel: "quick-text-only",
+    question: "What is on this chart?",
+    images: ["aW1hZ2U="],
+  });
+  expect(bodies).toHaveLength(1);
+  expect(bodies[0]!.model).toBe("vision");
+  expect(bodies[0]!.messages).toContainEqual({
+    role: "user",
+    content: "What is on this chart?",
+    images: ["aW1hZ2U="],
+  });
+  expect(events.some((e) => e.type === "phase" && e.phase === "quick")).toBe(false);
+});
