@@ -69,13 +69,18 @@ describe("saved conversations", () => {
     await appendTurn(
       db,
       id,
-      turn("two", "F3"),
+      { ...turn("two", "F3"), draft: "Initial overview [F1]", quickModel: "small-local-model" },
       [...facts, { id: "F3", label: "c", value: "3" }],
       null,
     );
     const c = await getConversation(db, id);
     expect(c?.turns.map((t) => t.question)).toEqual(["one", "two"]);
     expect(c?.facts).toHaveLength(3);
+    expect(c?.turns[1]).toMatchObject({
+      draft: "Initial overview [F1]",
+      quickModel: "small-local-model",
+    });
+    expect(c?.turns[0]?.draft).toBeUndefined();
     expect(c?.asOf).toBe("2026-12-08");
     const list = await listConversations(db);
     expect(list).toEqual([

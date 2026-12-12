@@ -120,7 +120,7 @@ export type AskEvent =
   | { type: "phase"; phase: "loading" | "quick"; model: string }
   /** The model's private reasoning as it thinks (thinking models only); shown faintly, never saved. */
   | { type: "thinking"; text: string }
-  /** The small model's quick first take, streamed; replaced by the full answer, never saved. */
+  /** The small model's quick first take, streamed and saved alongside the full answer. */
   | { type: "draft"; text: string; reset?: boolean }
   | { type: "done" }
   | { type: "error"; message: string };
@@ -129,6 +129,9 @@ export type AskEvent =
 
 /** One question and its answer, as saved. */
 export interface SavedTurn {
+  /** Optional for conversations saved before quick takes were retained. */
+  draft?: string;
+  quickModel?: string;
   question: string;
   answer: string;
   /** Lookups it made, as shown ("Reading NVDA's prices and setups"). */

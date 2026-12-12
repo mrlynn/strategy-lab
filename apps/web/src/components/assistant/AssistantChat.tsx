@@ -34,6 +34,7 @@ import { AnswerText } from "./AnswerText";
 import CloudOutlined from "@mui/icons-material/CloudOutlined";
 import { AssistantSetup, useAiStatus } from "./AssistantSetup";
 
+import { QuickTake } from "./QuickTake";
 import { ChatComposer, AttachmentPreview } from "./ChatComposer";
 import { CopyButton, exportChat } from "./ChatActions";
 import { type ChatAttachment } from "@/lib/ai/attachments";
@@ -236,17 +237,7 @@ function Working({ turn }: { turn: Turn }) {
           {status}… {secs > 2 ? `${secs} s` : ""}
         </Typography>
       </Stack>
-      {turn.draft ? (
-        <Paper
-          variant="outlined"
-          sx={{ px: 1.5, py: 1.25, borderStyle: "dashed", bgcolor: "transparent" }}
-        >
-          <Typography variant="overline" color="text.secondary" sx={{ lineHeight: 1.5 }}>
-            Quick take from {turn.quickModel}, while {model} writes the full answer
-          </Typography>
-          <AnswerText text={turn.draft} facts={facts} />
-        </Paper>
-      ) : found.length > 0 ? (
+      {!turn.draft && found.length > 0 ? (
         <Box>
           <Typography variant="overline" color="text.secondary" sx={{ lineHeight: 1.5 }}>
             Found so far
@@ -378,18 +369,19 @@ function TurnView({
           />
         )}
         <Steps turn={turn} />
+        <QuickTake
+          text={turn.draft}
+          model={turn.quickModel}
+          answerStarted={!!turn.answer}
+          done={turn.done}
+          failed={!!turn.error}
+          facts={facts}
+          charts={charts}
+        />
         {turn.answer ? (
           <AnswerText text={turn.answer} facts={facts} charts={charts} />
         ) : !turn.error && !turn.done ? (
           <Working turn={turn} />
-        ) : turn.draft ? (
-          // The full answer never came: keep the quick take, labeled as such.
-          <Paper variant="outlined" sx={{ px: 1.5, py: 1.25, borderStyle: "dashed", mb: 1 }}>
-            <Typography variant="overline" color="text.secondary" sx={{ lineHeight: 1.5 }}>
-              Quick take from {turn.quickModel}
-            </Typography>
-            <AnswerText text={turn.draft} facts={facts} />
-          </Paper>
         ) : null}
         {turn.error && <Alert severity="warning">{turn.error}</Alert>}
         {(odd.length > 0 || badCites.length > 0) && (
@@ -459,6 +451,8 @@ function savedTurns(c: Conversation): Turn[] {
     datasets: t.datasets,
     next: t.next,
     model: t.model,
+    draft: t.draft,
+    quickModel: t.quickModel,
     done: true,
   }));
 }
@@ -510,7 +504,7 @@ export function AssistantChat({
   const transcript = turns
     .map(
       (t) =>
-        `## You\n\n${t.question}${t.attachments?.length ? `\n\nAttachments: ${t.attachments.map((a) => a.name).join(", ")}` : ""}\n\n## Strategy Lab\n\n${t.answer}${t.error ? `\n\n${t.error}` : ""}\n\n${t.sheet?.facts.map((f) => `[${f.id}] ${f.label}: ${f.value}${f.href ? ` (${f.href})` : ""}`).join("\n") ?? ""}`,
+        `## You\n\n${t.question}${t.attachments?.length ? `\n\nAttachments: ${t.attachments.map((a) => a.name).join(", ")}` : ""}\n\n## Strategy Lab\n\n${t.answer}${t.draft ? `\n\n### Quick take${t.quickModel ? ` (${t.quickModel})` : ""}\n\n${t.draft}` : ""}${t.error ? `\n\n${t.error}` : ""}\n\n${t.sheet?.facts.map((f) => `[${f.id}] ${f.label}: ${f.value}${f.href ? ` (${f.href})` : ""}`).join("\n") ?? ""}`,
     )
     .join("\n\n---\n\n");
   const sending = useRef(false);
@@ -764,6 +758,26 @@ export function AssistantChat({
           setInput={setInput}
           files={attachments}
           setFiles={setAttachments}
+          modelDetails={
+            <Typography variant="caption" color="text.secondary">
+              {status.cloud ? (
+                <>
+                  Using {status.cloud.label} in the cloud (paid: $
+                  {status.cloud.spent.toFixed(
+                    status.cloud.spent > 0 && status.cloud.spent < 0.1 ? 3 : 2,
+                  )}{" "}
+                  of ${status.cloud.monthlyCap.toFixed(2)} used this month; change it in Settings
+                  &gt; Ask AI).
+                </>
+              ) : (
+                <>Using {status.model} on your Mac.</>
+              )}{" "}
+              It looks things up in this app&apos;s own data (prices, everything you own including
+              retirement accounts and stock awards, backtests, Congress trades, stored news and
+              filings), never the internet, and cites every number with a link to where it came
+              from.
+            </Typography>
+          }
           attachmentsEnabled={localOnly}
           onReadingChange={setReadingFiles}
           busy={busy}
@@ -774,23 +788,6 @@ export function AssistantChat({
           }}
           placeholder={placeholder}
         />
-        <Typography variant="caption" color="text.secondary">
-          {status.cloud ? (
-            <>
-              Using {status.cloud.label} in the cloud (paid: $
-              {status.cloud.spent.toFixed(
-                status.cloud.spent > 0 && status.cloud.spent < 0.1 ? 3 : 2,
-              )}{" "}
-              of ${status.cloud.monthlyCap.toFixed(2)} used this month; change it in Settings &gt;
-              Ask AI).
-            </>
-          ) : (
-            <>Using {status.model} on your Mac.</>
-          )}{" "}
-          It looks things up in this app&apos;s own data (prices, everything you own including
-          retirement accounts and stock awards, backtests, Congress trades, stored news and
-          filings), never the internet, and cites every number with a link to where it came from.
-        </Typography>
       </Box>
     </Stack>
   );

@@ -103,6 +103,8 @@ export async function POST(req: Request) {
       // What the person saw, kept to save the turn at the end.
       const seen = {
         answer: "",
+        draft: "",
+        quickModel: "",
         steps: [] as string[],
         datasets: [] as ChartDataset[],
         next: [] as NextStep[],
@@ -110,6 +112,8 @@ export async function POST(req: Request) {
       const send = (e: AskEvent) => {
         if (e.type === "text") seen.answer += e.text;
         else if (e.type === "retract") seen.answer = "";
+        else if (e.type === "draft") seen.draft = e.reset ? "" : seen.draft + e.text;
+        else if (e.type === "phase" && e.phase === "quick") seen.quickModel = e.model;
         else if (e.type === "step") seen.steps.push(e.text);
         else if (e.type === "facts-add") {
           seen.datasets.push(...(e.datasets ?? []));
@@ -214,6 +218,7 @@ export async function POST(req: Request) {
             {
               question,
               answer: seen.answer,
+              ...(seen.draft ? { draft: seen.draft, quickModel: seen.quickModel } : {}),
               steps: seen.steps,
               datasets: seen.datasets,
               next: seen.next,
