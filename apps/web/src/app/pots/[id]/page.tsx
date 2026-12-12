@@ -17,7 +17,7 @@ import { ObjectId } from "mongodb";
 import { notFound } from "next/navigation";
 import { ActionButton } from "@/components/ActionButton";
 import { AppShell } from "@/components/AppShell";
-import { TextLink } from "@/components/links";
+import { TextLink, TickerLink } from "@/components/links";
 import { PotChart } from "@/components/pots/PotChart";
 import { AutoRefresh } from "@/components/run/AutoRefresh";
 import { PageExplainer } from "@/components/PageExplainer";
@@ -183,7 +183,9 @@ export default async function PotPage({ params }: { params: Promise<{ id: string
                               color={o.side === "buy" ? "success" : "error"}
                             />
                           </TableCell>
-                          <TableCell sx={{ fontWeight: 700 }}>{o.symbol}</TableCell>
+                          <TableCell sx={{ fontWeight: 700 }}>
+                            <TickerLink symbol={o.symbol} />
+                          </TableCell>
                           <TableCell align="right">{int(o.shares)}</TableCell>
                           <TableCell>{o.sleeve}</TableCell>
                           <TableCell>
@@ -231,7 +233,9 @@ export default async function PotPage({ params }: { params: Promise<{ id: string
                     <TableBody>
                       {s.positions.map((p) => (
                         <TableRow key={`${p.sleeve}-${p.symbol}`}>
-                          <TableCell sx={{ fontWeight: 700 }}>{p.symbol}</TableCell>
+                          <TableCell sx={{ fontWeight: 700 }}>
+                            <TickerLink symbol={p.symbol} />
+                          </TableCell>
                           <TableCell>{p.sleeve}</TableCell>
                           <TableCell align="right">{int(p.shares)}</TableCell>
                           <TableCell>
@@ -350,7 +354,9 @@ export default async function PotPage({ params }: { params: Promise<{ id: string
                 <TableBody>
                   {s.recentTrades.map((t) => (
                     <TableRow key={`${t.sleeve}-${t.symbol}-${t.entryDate}`}>
-                      <TableCell sx={{ fontWeight: 700 }}>{t.symbol}</TableCell>
+                      <TableCell sx={{ fontWeight: 700 }}>
+                        <TickerLink symbol={t.symbol} />
+                      </TableCell>
                       <TableCell>{t.sleeve}</TableCell>
                       <TableCell>
                         {day(t.entryDate)} at {money(t.entryPrice)}

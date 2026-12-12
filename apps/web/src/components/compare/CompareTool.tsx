@@ -20,7 +20,7 @@ import { useMemo, useState } from "react";
 import { GrowthChart } from "@/components/stocks/GrowthChart";
 import { RangePicker } from "@/components/stocks/RangePicker";
 import { Term } from "@/components/Term";
-import { TextLink } from "@/components/links";
+import { TextLink, TickerLink } from "@/components/links";
 import { fixed, pct, signedPct } from "@/lib/format";
 import { rangeStartIndex, type RangeId } from "@/lib/growth";
 import { annualVol, dailyMoves, relation, underwater } from "@/lib/risk";
@@ -209,7 +209,9 @@ export function CompareTool({ data, symbols }: { data: CompareToolData; symbols:
                 <TableBody>
                   {stats.map((a, i) => (
                     <TableRow key={a.symbol}>
-                      <TableCell sx={{ fontWeight: 600 }}>{a.symbol}</TableCell>
+                      <TableCell sx={{ fontWeight: 600 }}>
+                        <TickerLink symbol={a.symbol} />
+                      </TableCell>
                       {stats.map((b, j) => (
                         <Tooltip
                           key={b.symbol}

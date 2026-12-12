@@ -21,6 +21,7 @@ import { Fragment, useMemo, useState } from "react";
 import { Term } from "@/components/Term";
 import { day, money, signedPct } from "@/lib/format";
 import type { TradeItem } from "@/lib/views";
+import { TickerLink } from "@/components/links";
 
 const REASON_LABEL: Record<ExitReason, string> = {
   rule: "Sell rule",
@@ -51,7 +52,9 @@ function TradeRow({ t }: { t: TradeItem }) {
             )}
           </IconButton>
         </TableCell>
-        <TableCell sx={{ fontWeight: 600 }}>{t.symbol}</TableCell>
+        <TableCell sx={{ fontWeight: 600 }}>
+          <TickerLink symbol={t.symbol} />
+        </TableCell>
         <TableCell>{day(t.entry.date)}</TableCell>
         <TableCell align="right">{money(t.entry.price)}</TableCell>
         <TableCell>{t.exit ? day(t.exit.date) : "—"}</TableCell>

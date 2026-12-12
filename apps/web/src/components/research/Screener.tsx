@@ -28,12 +28,13 @@ import {
   type ScreenSortKey,
   type StockStats,
 } from "@strategy-lab/shared";
-import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Term } from "@/components/Term";
 import { money, pct, signedPct } from "@/lib/format";
 import { AddToMyStocksButton } from "./AddToMyStocksButton";
 import { StockLogo } from "../stocks/StockLogo";
+import { quickLookClick } from "../quicklook/QuickLook";
+import { TickerLink } from "@/components/links";
 
 export interface ScreenerRow extends StockStats {
   name: string;
@@ -78,7 +79,6 @@ const signColor = (v: number | null) =>
  * It lists what matched; it never ranks anything as a buy.
  */
 export function Screener({ rows, sectors }: { rows: ScreenerRow[]; sectors: readonly string[] }) {
-  const router = useRouter();
   const [presetId, setPresetId] = useState(SCREEN_PRESETS[0]!.id);
   const [sector, setSector] = useState("");
   const [sort, setSort] = useState(screenPreset(presetId).sort);
@@ -191,13 +191,16 @@ export function Screener({ rows, sectors }: { rows: ScreenerRow[]; sectors: read
                     key={r.symbol}
                     hover
                     sx={{ cursor: "pointer" }}
-                    onClick={() => router.push(`/stocks/${encodeURIComponent(r.symbol)}`)}
+                    onClick={quickLookClick(r.symbol)}
+                    onAuxClick={quickLookClick(r.symbol)}
                   >
                     <TableCell sx={{ maxWidth: 280 }}>
                       <Stack direction="row" sx={{ gap: 1.25, alignItems: "center" }}>
                         <StockLogo symbol={r.symbol} size={32} />
                         <Box sx={{ minWidth: 0 }}>
-                          <Typography sx={{ fontWeight: 700 }}>{r.symbol}</Typography>
+                          <Typography sx={{ fontWeight: 700 }}>
+                            <TickerLink symbol={r.symbol} />
+                          </Typography>
                           <Typography variant="body2" color="text.secondary" noWrap>
                             {r.name}
                           </Typography>
