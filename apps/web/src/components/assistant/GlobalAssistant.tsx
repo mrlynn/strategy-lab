@@ -40,6 +40,11 @@ export function useGlobalAssistant() {
   }, [setActive]);
 }
 
+const OPEN_EVENT = "strategy-lab:open-assistant";
+export function openGlobalAssistant() {
+  window.dispatchEvent(new Event(OPEN_EVENT));
+}
+
 /** A local learning companion, available without leaving the current task. */
 function GlobalAssistant({ active }: { active: boolean }) {
   const pathname = usePathname();
@@ -58,6 +63,10 @@ function GlobalAssistant({ active }: { active: boolean }) {
 
   useEffect(() => {
     if (!active) return;
+    const onOpen = () => {
+      setVisited(true);
+      setOpen(true);
+    };
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === "a") {
         event.preventDefault();
@@ -66,7 +75,11 @@ function GlobalAssistant({ active }: { active: boolean }) {
       }
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener(OPEN_EVENT, onOpen);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener(OPEN_EVENT, onOpen);
+    };
   }, [active]);
 
   if (!active) return null;
@@ -118,6 +131,8 @@ function GlobalAssistant({ active }: { active: boolean }) {
       </Box>
       {visited && (
         <Drawer
+          data-assistant-exclude
+          container={() => document.fullscreenElement ?? document.body}
           anchor="right"
           open={open}
           onClose={() => setOpen(false)}

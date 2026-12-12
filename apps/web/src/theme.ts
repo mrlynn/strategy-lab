@@ -22,6 +22,10 @@ export const PROSE_WIDTH = "80ch";
 
 const EASE = "cubic-bezier(0.25, 0.1, 0.25, 1)";
 
+// Portals must stay inside a full-screen monitor or the browser hides them.
+const portalContainer = () =>
+  typeof document === "undefined" ? null : (document.fullscreenElement ?? document.body);
+
 export const theme = createTheme({
   cssVariables: { colorSchemeSelector: "class" },
   colorSchemes: {
@@ -120,6 +124,7 @@ export const theme = createTheme({
     },
   },
   components: {
+    MuiPopper: { defaultProps: { container: portalContainer } },
     MuiCssBaseline: {
       styleOverrides: (t: Theme) => ({
         html: {
@@ -466,6 +471,7 @@ export const theme = createTheme({
       styleOverrides: { root: { borderRadius: 8, minHeight: 36 } },
     },
     MuiPopover: {
+      defaultProps: { container: portalContainer },
       styleOverrides: { paper: { borderRadius: 12 } },
     },
     MuiAutocomplete: {

@@ -89,6 +89,12 @@ export const NAV_GROUPS: NavGroup[] = [
     title: "Day trading",
     items: [
       {
+        href: "/market-watch",
+        label: "Market Watch",
+        icon: "market",
+        hint: "Live market pulse, breadth, sectors, linked charts and local AI explanations",
+      },
+      {
         href: "/desk",
         label: "Trading desk",
         icon: "desk",
