@@ -23,6 +23,7 @@ export const SOURCE_LINKS: Record<string, string> = {
   Alerts: "/watchlist",
   "Buy check": "/research/check",
   "Quick test": "/ideas",
+  "My goal": "/goal",
 };
 
 /**

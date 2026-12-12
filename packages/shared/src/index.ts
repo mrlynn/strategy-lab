@@ -19,3 +19,4 @@ export * from "./live-quotes";
 export * from "./intraday";
 export * from "./overnight";
 export * from "./retirement";
+export * from "./goal";

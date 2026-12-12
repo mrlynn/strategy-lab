@@ -11,7 +11,12 @@ import { loadSettings } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
-export default async function NewPotPage() {
+export default async function NewPotPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ amount?: string }>;
+}) {
+  const asked = Number((await searchParams).amount);
   const db = getDb();
   const [strategies, mine, settings] = await Promise.all([
     listStrategies(db),
@@ -42,7 +47,7 @@ export default async function NewPotPage() {
           }
         />
         <NewPotForm
-          defaultAmount={settings.testing.potAmount}
+          defaultAmount={asked > 0 && asked < 1e9 ? Math.round(asked) : settings.testing.potAmount}
           examples={AGGRESSIVE_EXAMPLES.map((e) => {
             const s = byName.get(e.name);
             const record = s ? recordLine(runs.get(s._id.toHexString())) : undefined;

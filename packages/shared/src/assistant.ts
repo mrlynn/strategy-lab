@@ -84,6 +84,8 @@ export type AssistantContext =
   | { kind: "stock"; symbol: string }
   | { kind: "run"; runId: string }
   | { kind: "overview" }
+  /** The "My goal" page: the money goal, paths and tickers being researched. */
+  | { kind: "goal" }
   /** "Ask anything": no page behind it; the model looks up what it needs. */
   | { kind: "general" };
 

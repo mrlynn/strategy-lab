@@ -28,6 +28,7 @@ import Settings from "@mui/icons-material/SettingsOutlined";
 import SettingsBrightness from "@mui/icons-material/SettingsBrightnessOutlined";
 import AutoAwesome from "@mui/icons-material/AutoAwesomeOutlined";
 import Today from "@mui/icons-material/TodayOutlined";
+import Flag from "@mui/icons-material/FlagOutlined";
 import TuneRounded from "@mui/icons-material/TuneRounded";
 import ViewList from "@mui/icons-material/ViewListRounded";
 import Box from "@mui/material/Box";
@@ -63,6 +64,7 @@ const ICONS: Record<NavIcon, React.ElementType> = {
   market: Insights,
   overnight: Bedtime,
   today: Today,
+  goal: Flag,
   news: Newspaper,
   pots: Savings,
   watchlist: Notifications,
