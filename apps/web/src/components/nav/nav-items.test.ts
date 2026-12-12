@@ -6,6 +6,8 @@ const ALL = [START_ITEM, ...NAV_GROUPS.flatMap((g) => g.items), ...FOOTER_ITEMS]
 describe("activeHref", () => {
   it.each([
     ["/today", "/today"],
+    ["/market-watch", "/market-watch"],
+    ["/market", "/market"],
     ["/pots/abc", "/pots"],
     ["/pots/new", "/pots"],
     ["/holdings", "/holdings"],

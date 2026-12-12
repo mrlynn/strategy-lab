@@ -143,6 +143,24 @@ Data, all free: index levels, Treasury yields, VIX, oil and the dollar from FRED
 
 The worker job `refresh-market` runs after each nightly price refresh and from **Update now**. The first run also downloads history for the hub funds the lab didn't have. Run `npm run db:setup` once for the new collections (`market_series`, `market_calendar`).
 
+## Market Watch
+
+Open **Day trading › Market Watch** (`/market-watch`) for a monitor view with streaming fund prices,
+S&P 500 breadth, sector leadership, movers, linked intraday charts, stored headlines and upcoming
+releases. Select a ticker anywhere to inspect it, or open it on the Trading desk. Quiet and active
+layouts, comparison fund, timeframe, filters and a watchlist of up to 12 symbols are saved on this
+device. Full screen includes access to the global, page-aware AI chat.
+
+Scanner readings refresh every 30 seconds during trading; closed-session readings are cached for
+ten minutes. Quotes share the app's existing live feed. Each source keeps its own date or timestamp,
+and failed refreshes preserve the previous reading. Macro observations, news and calendar entries
+come from stored data; they are not live feeds. Coverage details are available on the dashboard.
+
+**What changed?** uses the configured local model and linked facts from current and earlier scanner
+readings. Automatic explanations are off initially, run only for meaningful changes, and are limited
+to one per five minutes. Desktop change notifications are also opt-in and run while the view is open.
+Price alerts use the existing watch system. No new data provider or database migration is needed.
+
 ## Start here
 
 The app opens on **Start here** until its four steps are done: add the stocks you own (and mark
