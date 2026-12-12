@@ -20,6 +20,7 @@ import {
   type TextSize,
 } from "@strategy-lab/shared";
 import { useEffect, useState } from "react";
+import { DailyTip } from "@/components/learning/DailyTip";
 import { SaveStatus } from "@/components/settings/SaveStatus";
 import { SettingRow, SettingsGroup } from "@/components/settings/SettingsBlocks";
 import { useSettingsSection } from "@/components/settings/useSettingsSection";
@@ -132,6 +133,19 @@ export function AppearanceForm({ initial }: { initial: AppearanceSettings }) {
       </SettingsGroup>
 
       <SettingsGroup title="Explanations">
+        <SettingRow
+          htmlFor="daily-tips"
+          label="Daily learning tip"
+          description="Show one plain-English financial concept on your first visit each day. Off by default; seen status is kept on this device."
+          control={
+            <Switch
+              id="daily-tips"
+              checked={value.dailyTips}
+              onChange={(e) => update({ dailyTips: e.target.checked })}
+            />
+          }
+        />
+        <DailyTip appearance={value} preview />
         <SettingRow
           htmlFor="page-notes"
           label='Show "What this page means"'

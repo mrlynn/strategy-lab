@@ -1,3 +1,4 @@
+import type {} from "@mui/material/themeCssVarsAugmentation";
 import { alpha, createTheme, type Theme } from "@mui/material/styles";
 
 /**

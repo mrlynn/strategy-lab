@@ -1,5 +1,8 @@
 "use client";
 
+import InfoOutlined from "@mui/icons-material/InfoOutlined";
+import Popover from "@mui/material/Popover";
+import Tooltip from "@mui/material/Tooltip";
 import AttachFile from "@mui/icons-material/AttachFile";
 import Close from "@mui/icons-material/Close";
 import Send from "@mui/icons-material/Send";
@@ -13,7 +16,7 @@ import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ATTACHMENT_ACCEPT,
   attachmentSchema,
@@ -70,6 +73,7 @@ export function ChatComposer({
   placeholder,
   attachmentsEnabled,
   onReadingChange,
+  modelDetails,
 }: {
   input: string;
   setInput: (value: string) => void;
@@ -82,6 +86,7 @@ export function ChatComposer({
   placeholder: string;
   attachmentsEnabled: boolean;
   onReadingChange: (value: boolean) => void;
+  modelDetails?: ReactNode;
 }) {
   const picker = useRef<HTMLInputElement>(null);
   const mounted = useRef(true);
@@ -89,6 +94,7 @@ export function ChatComposer({
   const [reading, setReading] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState("");
+  const [helpAnchor, setHelpAnchor] = useState<HTMLElement | null>(null);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -241,6 +247,17 @@ export function ChatComposer({
               Shift + Enter for a new line{attachmentsEnabled ? " · Paste or drop files" : ""}
             </Typography>
           )}
+          <Tooltip title="Chat help and model details">
+            <IconButton
+              size="small"
+              aria-label="Chat help and model details"
+              aria-haspopup="dialog"
+              aria-expanded={!!helpAnchor}
+              onClick={(event) => setHelpAnchor(event.currentTarget)}
+            >
+              <InfoOutlined fontSize="small" />
+            </IconButton>
+          </Tooltip>
           {busy ? (
             <Button onClick={onStop} variant="outlined">
               Stop
@@ -256,12 +273,33 @@ export function ChatComposer({
             </Button>
           )}
         </Stack>
-        {attachmentsEnabled && (
-          <Typography variant="caption" color="text.secondary">
-            PDF, text, CSV, JSON or images · Up to 4 files, 4 MB each · Images need a local vision
-            model. Files stay in this session; extracted text is saved with the chat.
-          </Typography>
-        )}
+        <Popover
+          open={!!helpAnchor}
+          anchorEl={helpAnchor}
+          onClose={() => setHelpAnchor(null)}
+          anchorOrigin={{ vertical: "top", horizontal: "right" }}
+          transformOrigin={{ vertical: "bottom", horizontal: "right" }}
+        >
+          <Stack
+            spacing={1.5}
+            role="dialog"
+            aria-label="Chat help and model details"
+            sx={{ p: 2, width: 320, maxWidth: "85vw" }}
+          >
+            <Typography variant="subtitle2">About this chat</Typography>
+            {modelDetails}
+            {attachmentsEnabled && (
+              <Typography variant="caption" color="text.secondary">
+                Attach PDF, text, CSV, JSON or images, or paste and drop files here. Up to 4 files,
+                4 MB each. Images need a local vision model. Files stay in this session; extracted
+                text is saved with the chat.
+              </Typography>
+            )}
+            <Button size="small" onClick={() => setHelpAnchor(null)} sx={{ alignSelf: "flex-end" }}>
+              Close
+            </Button>
+          </Stack>
+        </Popover>
       </Stack>
     </Paper>
   );
