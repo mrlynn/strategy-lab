@@ -12,10 +12,18 @@ by step, run `npm run setup` again: it keeps everything that works.
 ## Installing
 
 **`npm install` fails with `EBADENGINE` or odd syntax errors.** Node is too old. `node -v` must say
-22 or higher. `nvm install 22 && nvm use 22`, or `brew install node@22`.
+22 or higher. `nvm install 22 && nvm use 22`, or `brew install node@22`, or on Windows
+`winget install OpenJS.NodeJS.LTS`.
 
-**`npm install` fails while building a package.** Install Apple's command line tools:
-`xcode-select --install`, then try again.
+**`npm install` fails while building a package.** On a Mac, install Apple's command line tools:
+`xcode-select --install`. On Linux, `sudo apt install build-essential`. Then try again.
+
+**Windows: `running scripts is disabled on this system`.** PowerShell blocks scripts by default.
+Run the bootstrap as `powershell -ExecutionPolicy Bypass -File scripts\bootstrap.ps1`, which
+allows it for that one run only.
+
+**Windows: `node` or `git` isn't found right after installing it.** Open a new PowerShell window;
+the old one doesn't see newly installed programs.
 
 **`npm run doctor` says packages are out of date.** Someone changed the package list (usually after
 `git pull`). Run `npm install`.
@@ -29,14 +37,20 @@ what goes there. `npm run setup` fills them in.
 **`Set both ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY, or neither.`** One Alpaca line is empty.
 
 **`EADDRINUSE: address already in use :::3000`.** Something else is using port 3000, often another
-`npm run dev`. Find it with `lsof -i :3000` and stop it, or quit the Mac app.
+`npm run dev`. Find it with `lsof -i :3000` (Windows: `netstat -ano | findstr :3000`) and stop it,
+or quit the desktop app.
 
 ## MongoDB
 
 **`connect ECONNREFUSED 127.0.0.1:27017`.** MongoDB isn't running.
-`brew services start mongodb-community`, then `brew services list` should show it as `started`.
-If it says `error`, look at `/opt/homebrew/var/log/mongodb/mongo.log` (Intel Macs:
-`/usr/local/var/log/mongodb/mongo.log`).
+
+- Mac: `brew services start mongodb-community`, then `brew services list` should show it as
+  `started`. If it says `error`, look at `/opt/homebrew/var/log/mongodb/mongo.log` (Intel Macs:
+  `/usr/local/var/log/mongodb/mongo.log`).
+- Windows: open **Services**, find **MongoDB Server**, press **Start**, and set its startup type
+  to Automatic. Its log is in `C:\Program Files\MongoDB\Server\<version>\log`.
+- Linux: `sudo systemctl start mongod` (`journalctl -u mongod` for its log).
+- Docker: `docker start strategy-lab-mongo`.
 
 **Atlas: `bad auth` or `Authentication failed`.** Wrong user name or password in the connection
 string. A password with special characters (`@ : / ? #`) must be URL-encoded; easier to make a new
@@ -79,8 +93,9 @@ Settings › Market data, and recent jobs on the System page.
 
 ## Ask AI and news readings
 
-**"Ollama isn't running".** Open the Ollama app, or `brew services start ollama`, or `ollama serve`
-in a Terminal window. `curl http://localhost:11434/api/tags` should list your models.
+**"Ollama isn't running".** Open the Ollama app, or `brew services start ollama`, or on Linux
+`sudo systemctl start ollama`, or `ollama serve` in a terminal window.
+`curl http://localhost:11434/api/tags` should list your models.
 
 **No model.** `ollama pull gemma4:12b` (or the model Settings › Ask AI suggests for your memory).
 
@@ -89,19 +104,26 @@ smaller one in Settings › Ask AI, or set `AI_CONTEXT=16384` in `.env.local`.
 
 **News has articles but no SEC filings.** Set `SEC_CONTACT_EMAIL`.
 
-## Mac app
+## Desktop app
 
-**The app says MongoDB isn't answering.** `brew services start mongodb-community`, then **Try
-again**.
+**The app says MongoDB isn't answering.** Start MongoDB (see [MongoDB](#mongodb) above), then
+**Try again**.
 
-**The app opens on an old version.** It rebuilds when the checkout changes commit. Quit it with ⌘Q
-and open it again. If that doesn't help, **Help › Show Logs**.
+**The app opens on an old version.** It rebuilds when the checkout changes commit. Quit it (⌘Q on
+a Mac; close the window elsewhere) and open it again. If that doesn't help, **Help › Show Logs**.
+
+**Linux: the app doesn't open, and running it in a terminal mentions `chrome-sandbox` or
+`namespace`.** Rerun `npm run app:install` and let it set up the sandbox helper (it asks for your
+password), or run the two `sudo` commands it prints.
+
+**Windows: "Windows protected your PC".** The app isn't code-signed. Choose **More info › Run
+anyway**; Windows remembers.
 
 **"The app expects the repo at …".** You moved the folder. Run `npm run app:install` from the new
 place.
 
 ## Still stuck
 
-- Web app and worker messages: the Terminal running `npm run dev`, or **Help › Show Logs** in the
-  Mac app (`~/Library/Logs/Strategy Lab`).
+- Web app and worker messages: the terminal running `npm run dev`, or **Help › Show Logs** in the
+  desktop app (see [where the logs are](desktop-app.md#how-it-behaves)).
 - The **System** page shows recent jobs and their errors.

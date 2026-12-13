@@ -1,16 +1,33 @@
-// Builds "Strategy Lab.app" and, with --install, copies it into /Applications.
+// Builds the Strategy Lab desktop app for this computer and, with --install,
+// installs it.
 //
-//   npm run app:build      # builds apps/desktop/dist/Strategy Lab-darwin-<arch>/Strategy Lab.app
+//   npm run app:build      # builds into apps/desktop/dist/
 //   npm run app:install    # same, then installs it (quitting a running copy first)
+//
+// Where --install puts it:
+//   macOS    /Applications/Strategy Lab.app
+//   Windows  %LOCALAPPDATA%\Programs\Strategy Lab, with Start menu and desktop shortcuts
+//   Linux    ~/.local/share/strategy-lab, with an entry in your applications menu
 //
 // The app runs the code from this checkout, so it only needs rebuilding if the
 // checkout moves or this folder (apps/desktop) changes. Ordinary `git pull`s are
 // picked up by the app on its next launch.
 
-import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join, resolve } from "node:path";
+import { homedir } from "node:os";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildIcons } from "./build-icons.mjs";
 
@@ -22,12 +39,17 @@ const webDir = join(repo, "apps", "web");
 const install = process.argv.includes("--install");
 const name = "Strategy Lab";
 const arch = process.arch;
+const platform = process.platform;
+const isMac = platform === "darwin";
+const isWindows = platform === "win32";
+const isLinux = platform === "linux";
 
 const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { stdio: "inherit", ...opts });
 const step = (msg) => console.log(`\n▸ ${msg}`);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-if (process.platform !== "darwin") {
-  console.error("This builds a Mac app, so it has to run on a Mac.");
+if (!isMac && !isWindows && !isLinux) {
+  console.error(`The desktop app builds on macOS, Windows and Linux, not ${platform}.`);
   process.exit(1);
 }
 
@@ -43,80 +65,256 @@ try {
   process.exit(1);
 }
 
-// 1. Render the Chart in a Flask vector master and its Mac icon representations.
+// 1. Icon. Windows and Linux use the ready-made files in assets/ (rendered from
+//    assets/icon.svg); macOS gets an .icns rendered from the same SVG.
 step("Making the app icon");
-const { icns } = await buildIcons();
+let icon = join(desktopDir, "assets", isWindows ? "icon.ico" : "icon.png");
+if (isMac) ({ icns: icon } = await buildIcons());
 
-// 2. Tell the app where the code lives.
-writeFileSync(join(desktopDir, "app-config.json"), JSON.stringify({ repo }, null, 2) + "\n");
+// 2. Tell the app where the code lives, and which Node to run it with (the one
+//    running this script: an app opened from a menu may not find it on PATH).
+writeFileSync(
+  join(desktopDir, "app-config.json"),
+  JSON.stringify({ repo, node: stableNodePath() }, null, 2) + "\n",
+);
 
 // 3. Build the web app now, so the first launch is quick.
-step("Building the web app (about a minute)");
-run(process.execPath, [join(repo, "node_modules", "next", "dist", "bin", "next"), "build"], {
-  cwd: webDir,
-  env: { ...process.env, NODE_ENV: "production", NEXT_TELEMETRY_DISABLED: "1" },
-});
-const head = execFileSync("git", ["-C", repo, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-writeFileSync(join(webDir, ".next", "strategy-lab-app-build.txt"), head);
+{
+  step("Building the web app (about a minute)");
+  run(process.execPath, [join(repo, "node_modules", "next", "dist", "bin", "next"), "build"], {
+    cwd: webDir,
+    env: { ...process.env, NODE_ENV: "production", NEXT_TELEMETRY_DISABLED: "1" },
+  });
+  let head = "";
+  try {
+    head = execFileSync("git", ["-C", repo, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  } catch {
+    // No git: the app rebuilds once on first launch instead.
+  }
+  if (head) writeFileSync(join(webDir, ".next", "strategy-lab-app-build.txt"), head);
+}
 
-// 4. Wrap it as a .app.
-step(`Packaging ${name}.app (Electron ${electronVersion}, ${arch})`);
+// 4. Wrap it as an app.
+step(`Packaging ${name} (Electron ${electronVersion}, ${platform}-${arch})`);
 const outDir = join(desktopDir, "dist");
 const [appDir] = await packager({
   dir: desktopDir,
   out: outDir,
-  name,
-  executableName: name,
-  platform: "darwin",
+  // Linux: no spaces in the folder or program name. Chromium's helper processes
+  // fail to start from a path with a space in it there.
+  name: isLinux ? "strategy-lab" : name,
+  executableName: isLinux ? "strategy-lab" : name,
+  platform,
   arch,
   electronVersion,
-  icon: icns,
+  icon,
   appBundleId: "local.strategy-lab.app",
   appCategoryType: "public.app-category.finance",
   appVersion: JSON.parse(readFileSync(join(desktopDir, "package.json"), "utf8")).version,
+  win32metadata: { CompanyName: "Strategy Lab", ProductName: name, FileDescription: name },
   overwrite: true,
   asar: false,
   prune: false,
-  // Only main.cjs, loading.html, package.json and app-config.json go in the app.
-  ignore: [/^\/(node_modules|dist|build|scripts|assets)(\/|$)/, /^\/README\.md$/],
+  // Only main.cjs, loading.html, package.json, app-config.json and the window
+  // icon go in the app.
+  ignore: (file) =>
+    /^\/(node_modules|dist|build|scripts)(\/|$)/.test(file) ||
+    /^\/README\.md$/.test(file) ||
+    (/^\/assets\/./.test(file) && file !== "/assets/icon.png"),
 });
-const appPath = join(appDir, `${name}.app`);
 
-// 5. Ad-hoc sign: Apple Silicon won't open an app with a broken signature, and
-//    packaging changes Electron's files. No Apple developer account needed.
-step("Signing for this Mac");
-run("codesign", ["--force", "--deep", "--sign", "-", appPath]);
-console.log(`\nBuilt: ${appPath}`);
+let builtApp = appDir;
+if (isMac) {
+  builtApp = join(appDir, `${name}.app`);
+  // Ad-hoc sign: Apple Silicon won't open an app with a broken signature, and
+  // packaging changes Electron's files. No Apple developer account needed.
+  step("Signing for this Mac");
+  run("codesign", ["--force", "--deep", "--sign", "-", builtApp]);
+}
+console.log(`\nBuilt: ${builtApp}`);
 
-// 6. Install.
 if (install) {
-  step("Installing into /Applications");
-  try {
-    execFileSync(
-      "osascript",
-      ["-e", `if application "${name}" is running then tell application "${name}" to quit`],
-      {
-        stdio: "ignore",
-      },
-    );
-    // Give it a moment to stop the server and worker.
-    for (let i = 0; i < 20; i++) {
-      try {
-        execFileSync("pgrep", ["-f", `/Applications/${name}.app/Contents/MacOS/`], {
-          stdio: "ignore",
-        });
-        await new Promise((r) => setTimeout(r, 500));
-      } catch {
-        break;
-      }
+  if (isMac) await installMac(builtApp);
+  else if (isWindows) await installWindows(appDir);
+  else await installLinux(appDir);
+}
+
+/**
+ * This Node's path, preferring the name on PATH (like /opt/homebrew/bin/node)
+ * over the versioned folder it points into, which goes away on upgrade.
+ */
+function stableNodePath() {
+  const real = realpathSync(process.execPath);
+  for (const dir of (process.env.PATH ?? "").split(delimiter)) {
+    const candidate = join(dir, isWindows ? "node.exe" : "node");
+    try {
+      if (realpathSync(candidate) === real) return candidate;
+    } catch {
+      // not here
     }
-  } catch {
-    // wasn't running
   }
+  return process.execPath;
+}
+
+// ---------------------------------------------------------------- installers
+
+/** Ask a running copy to quit (it stops its server and worker), and wait for it. */
+async function quitRunningCopy(isRunning, askToQuit, forceQuit) {
+  if (!isRunning()) return;
+  console.log("Quitting the running copy first…");
+  askToQuit();
+  for (let i = 0; i < 30 && isRunning(); i++) await sleep(500);
+  if (isRunning() && forceQuit) forceQuit();
+}
+
+async function installMac(appPath) {
+  step("Installing into /Applications");
   const target = `/Applications/${name}.app`;
+  await quitRunningCopy(
+    () => spawnSync("pgrep", ["-f", `${target}/Contents/MacOS/`]).status === 0,
+    () =>
+      spawnSync("osascript", [
+        "-e",
+        `if application "${name}" is running then tell application "${name}" to quit`,
+      ]),
+  );
   if (existsSync(target)) rmSync(target, { recursive: true, force: true });
   cpSync(appPath, target, { recursive: true, verbatimSymlinks: true });
   console.log(
     `Installed: ${target}\nOpen it from Launchpad, Spotlight, or the Applications folder.`,
   );
+}
+
+async function installWindows(appDir) {
+  const programs = join(
+    process.env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local"),
+    "Programs",
+  );
+  const target = join(programs, name);
+  const exe = join(target, `${name}.exe`);
+  step(`Installing into ${target}`);
+  const image = `${name}.exe`;
+  await quitRunningCopy(
+    () =>
+      spawnSync("tasklist", ["/FI", `IMAGENAME eq ${image}`, "/NH"], {
+        encoding: "utf8",
+        windowsHide: true,
+      }).stdout?.includes(image),
+    // Without /F, taskkill asks the window to close, and the app then stops its server and worker.
+    () => spawnSync("taskkill", ["/IM", image], { stdio: "ignore", windowsHide: true }),
+    () => spawnSync("taskkill", ["/IM", image, "/T", "/F"], { stdio: "ignore", windowsHide: true }),
+  );
+  rmSync(target, { recursive: true, force: true });
+  mkdirSync(programs, { recursive: true });
+  cpSync(appDir, target, { recursive: true });
+
+  // Start menu and desktop shortcuts, made with Windows' own scripting object.
+  const startMenu = join(
+    process.env.APPDATA ?? "",
+    "Microsoft",
+    "Windows",
+    "Start Menu",
+    "Programs",
+  );
+  const shortcuts = [join(startMenu, `${name}.lnk`), join(homedir(), "Desktop", `${name}.lnk`)];
+  const ps = shortcuts
+    .map(
+      (lnk) =>
+        `$s = $sh.CreateShortcut('${lnk.replace(/'/g, "''")}'); ` +
+        `$s.TargetPath = '${exe.replace(/'/g, "''")}'; ` +
+        `$s.WorkingDirectory = '${target.replace(/'/g, "''")}'; ` +
+        `$s.Description = 'Strategy Lab'; $s.Save()`,
+    )
+    .join("; ");
+  run(
+    "powershell",
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      `$sh = New-Object -ComObject WScript.Shell; ${ps}`,
+    ],
+    { windowsHide: true },
+  );
+  console.log(
+    `Installed: ${exe}\nOpen it from the Start menu or the Strategy Lab shortcut on your desktop.`,
+  );
+}
+
+async function installLinux(appDir) {
+  const data = process.env.XDG_DATA_HOME || join(homedir(), ".local", "share");
+  const target = join(data, "strategy-lab");
+  const exe = join(target, "strategy-lab");
+  step(`Installing into ${target}`);
+  await quitRunningCopy(
+    () => spawnSync("pgrep", ["-f", `${target}/strategy-lab`]).status === 0,
+    () => spawnSync("pkill", ["-TERM", "-f", `${target}/strategy-lab`]),
+  );
+  rmSync(target, { recursive: true, force: true });
+  mkdirSync(data, { recursive: true });
+  cpSync(appDir, target, { recursive: true, verbatimSymlinks: true });
+
+  const iconDir = join(data, "icons", "hicolor", "512x512", "apps");
+  mkdirSync(iconDir, { recursive: true });
+  cpSync(join(desktopDir, "assets", "icon.png"), join(iconDir, "strategy-lab.png"));
+  const appsDir = join(data, "applications");
+  mkdirSync(appsDir, { recursive: true });
+  const desktopFile = join(appsDir, "strategy-lab.desktop");
+  writeFileSync(
+    desktopFile,
+    [
+      "[Desktop Entry]",
+      "Type=Application",
+      `Name=${name}`,
+      "Comment=Test trading ideas against history, honestly",
+      `Exec="${exe}"`,
+      "Icon=strategy-lab",
+      "Terminal=false",
+      "Categories=Office;Finance;",
+      "",
+    ].join("\n"),
+  );
+  chmodSync(desktopFile, 0o755);
+  spawnSync("update-desktop-database", [appsDir], { stdio: "ignore" });
+
+  setUpLinuxSandbox(join(target, "chrome-sandbox"));
+  console.log(
+    `Installed: ${exe}\nOpen Strategy Lab from your applications menu (it may take a moment to appear).`,
+  );
+}
+
+/**
+ * Electron's window sandbox needs either unprivileged user namespaces (which
+ * Ubuntu 24.04 and later restrict) or a chrome-sandbox helper owned by root.
+ * Set up the helper if it's needed; it asks for your password once.
+ */
+function setUpLinuxSandbox(helper) {
+  const restricted = (() => {
+    try {
+      return (
+        readFileSync("/proc/sys/kernel/apparmor_restrict_unprivileged_userns", "utf8").trim() ===
+        "1"
+      );
+    } catch {
+      return false;
+    }
+  })();
+  if (!restricted || !existsSync(helper)) return;
+  const st = statSync(helper);
+  if (st.uid === 0 && (st.mode & 0o4000) !== 0) return;
+  const commands = [
+    ["chown", "root:root", helper],
+    ["chmod", "4755", helper],
+  ];
+  console.log(
+    "\nThis Linux restricts the window sandbox Electron uses, so its helper has to be owned by root.",
+  );
+  if (process.stdin.isTTY) {
+    console.log("Setting that up with sudo (it asks for your password):");
+    const ok = commands.every((args) => spawnSync("sudo", args, { stdio: "inherit" }).status === 0);
+    if (ok) return;
+  }
+  console.log("Run these two commands, then open the app:");
+  for (const args of commands)
+    console.log(`  sudo ${args.map((a) => (/\s/.test(a) ? `"${a}"` : a)).join(" ")}`);
 }

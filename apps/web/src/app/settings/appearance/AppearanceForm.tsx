@@ -33,10 +33,10 @@ export function AppearanceForm({ initial }: { initial: AppearanceSettings }) {
 
   return (
     <Stack spacing={3}>
-      <SettingsGroup footer="Light or dark is kept by this browser, so your phone and your Mac can each have their own.">
+      <SettingsGroup footer="Light or dark is kept by this browser, so your phone and your computer can each have their own.">
         <SettingRow
           label="Appearance"
-          description="Automatic follows your Mac: light in the day, dark at night if that's how your Mac is set."
+          description="Automatic follows your computer: light in the day, dark at night if that's how your computer is set."
           control={
             <ToggleButtonGroup
               exclusive

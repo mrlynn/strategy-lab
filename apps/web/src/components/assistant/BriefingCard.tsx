@@ -169,8 +169,8 @@ export function BriefingCard({
                     ? "Working out why the market moved…"
                     : "Writing your briefing…"
                   : kind === "market"
-                    ? "Reading the market and its headlines (written once a day, on your Mac)…"
-                    : "Getting your briefing ready (written once a day, on your Mac)…"}
+                    ? "Reading the market and its headlines (written once a day, on your computer)…"
+                    : "Getting your briefing ready (written once a day, on your computer)…"}
               </Typography>
               <LinearProgress sx={{ mt: 0.5 }} />
             </>

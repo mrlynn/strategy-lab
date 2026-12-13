@@ -43,12 +43,12 @@ export async function answerSource(
   if (localOnly || cloud.provider === "off") return local();
   if (!cloudKeyPresent())
     return local(
-      "The cloud model is switched on, but ANTHROPIC_API_KEY isn't in .env.local, so this was answered on your Mac.",
+      "The cloud model is switched on, but ANTHROPIC_API_KEY isn't in .env.local, so this was answered on your computer.",
     );
   const usage = await getAiUsage(db);
   if (usage.costUsd >= cloud.monthlyCap)
     return local(
-      `This month's cloud limit ($${cloud.monthlyCap.toFixed(2)}) is used up, so this was answered on your Mac. It starts again on the 1st, or you can raise it in Settings.`,
+      `This month's cloud limit ($${cloud.monthlyCap.toFixed(2)}) is used up, so this was answered on your computer. It starts again on the 1st, or you can raise it in Settings.`,
     );
   const total: CloudCost = { costUsd: 0, inputTokens: 0, outputTokens: 0 };
   const which = cloud.provider;

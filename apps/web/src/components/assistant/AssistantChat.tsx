@@ -407,7 +407,7 @@ function TurnView({
             {turn.model
               ? turn.cloud || turn.model.endsWith("(cloud)")
                 ? ` Answered by ${turn.model.replace(/ \(cloud\)$/, "")} in the cloud.`
-                : ` Answered by ${turn.model} on your Mac.`
+                : ` Answered by ${turn.model} on your computer.`
               : ""}{" "}
             <FactsLink turn={turn} />
           </Typography>
@@ -770,7 +770,7 @@ export function AssistantChat({
                   &gt; Ask AI).
                 </>
               ) : (
-                <>Using {status.model} on your Mac.</>
+                <>Using {status.model} on your computer.</>
               )}{" "}
               It looks things up in this app&apos;s own data (prices, everything you own including
               retirement accounts and stock awards, backtests, Congress trades, stored news and

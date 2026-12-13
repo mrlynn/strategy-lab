@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Strategy Lab: first-time setup on a Mac that may have nothing installed yet.
+# Strategy Lab: first-time setup on a Mac or Linux computer that may have
+# nothing installed yet. (On Windows, use scripts\bootstrap.ps1 instead.)
 #
 #   ./scripts/bootstrap.sh
 #
-# Makes sure Homebrew and Node.js 22+ are present (asking before installing
-# either), then hands over to the setup wizard (npm run setup), which does the
-# rest: packages, MongoDB, keys, Ollama, the database and the first prices.
-# Safe to rerun.
+# Makes sure Node.js 22+ is present (on a Mac, via Homebrew; on Linux, via
+# nvm), asking before installing anything, then hands over to the setup wizard
+# (npm run setup), which does the rest: packages, MongoDB, keys, Ollama, the
+# database and the first prices. Safe to rerun.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -51,6 +52,12 @@ node_major() { node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo
 
 if [[ "$(node_major)" -lt 22 ]]; then
   echo "  Strategy Lab needs Node.js 22 or newer (found: $(node -v 2>/dev/null || echo none))."
+  if [[ "$(uname)" != "Darwin" && ! -s "${NVM_DIR:-$HOME/.nvm}/nvm.sh" ]] && command -v curl >/dev/null 2>&1; then
+    echo "  nvm (https://github.com/nvm-sh/nvm) installs Node.js in your home folder, no password needed."
+    if ask "Install nvm now?"; then
+      curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.41.0/install.sh | bash
+    fi
+  fi
   if [[ -s "${NVM_DIR:-$HOME/.nvm}/nvm.sh" ]]; then
     # shellcheck disable=SC1091
     source "${NVM_DIR:-$HOME/.nvm}/nvm.sh"
