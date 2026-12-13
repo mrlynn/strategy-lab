@@ -1,3 +1,4 @@
+import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
 import { loadOnboarding } from "@strategy-lab/db";
 import { cookies } from "next/headers";
@@ -6,6 +7,7 @@ import { RunAction } from "@/components/settings/RunAction";
 import { SectionHeader } from "@/components/settings/SectionHeader";
 import { SettingRow, SettingsGroup } from "@/components/settings/SettingsBlocks";
 import { getDb } from "@/lib/db";
+import { SOURCE_URL, SUPPORT_URL } from "@/lib/support";
 import { HIDDEN_NOTES_COOKIE, parseHiddenNotes } from "@/lib/page-notes";
 import { restartStartHere, showAllPageNotes } from "../actions";
 
@@ -70,6 +72,27 @@ export default async function HelpSettingsPage() {
             <LinkButton href="/strategies" size="small">
               See examples
             </LinkButton>
+          }
+        />
+      </SettingsGroup>
+
+      <SettingsGroup title="About Strategy Lab">
+        <SettingRow
+          label="Free and open source"
+          description="Strategy Lab is free to use, change and share. Ideas, bug reports and fixes are welcome on GitHub."
+          control={
+            <Button href={SOURCE_URL} target="_blank" rel="noopener" size="small">
+              View source
+            </Button>
+          }
+        />
+        <SettingRow
+          label="Support Strategy Lab"
+          description="There's nothing to buy and nothing is locked. If the app helps you, you can chip in once or monthly toward its upkeep. Entirely optional."
+          control={
+            <Button href={SUPPORT_URL} target="_blank" rel="noopener" size="small">
+              Chip in
+            </Button>
           }
         />
       </SettingsGroup>

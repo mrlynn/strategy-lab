@@ -2,7 +2,7 @@ import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import { Providers } from "@/theme/Providers";
 import { SiteHeader } from "@/components/SiteHeader";
-import { DESCRIPTION, REPO_URL, SITE_NAME, SITE_URL, TAGLINE } from "@/lib/site";
+import { DESCRIPTION, REPO_URL, SITE_NAME, SITE_URL, SUPPORT_URL, TAGLINE } from "@/lib/site";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -49,6 +49,7 @@ const FOOT: { title: string; items: { href: string; label: string; ext?: boolean
     items: [
       { href: REPO_URL, label: "Source on GitHub", ext: true },
       { href: `${REPO_URL}/issues`, label: "Report a problem", ext: true },
+      { href: SUPPORT_URL, label: "Support the project", ext: true },
       { href: "/docs/data-sources/", label: "Where the data comes from" },
       { href: "https://govtrades.mlynn.dev", label: "GovTrades, its sister site", ext: true },
     ],

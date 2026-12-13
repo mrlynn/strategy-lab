@@ -71,7 +71,7 @@ export const SETTINGS_NAV: SettingsNavItem[] = [
   {
     id: "help",
     label: "Getting started",
-    blurb: "Bring back the Start here checklist and folded explanations.",
+    blurb: "Bring back the Start here checklist and folded explanations, and about Strategy Lab.",
     icon: "help",
     tint: "#FFCC00",
   },

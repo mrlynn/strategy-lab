@@ -380,6 +380,13 @@ their own database.
 Ideas, bug reports and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). To report
 a security problem privately, see [SECURITY.md](SECURITY.md).
 
+## Support
+
+Strategy Lab is free, and everything in it stays free. If it helps you and you'd like to chip in
+toward its upkeep, you can [sponsor it on GitHub](https://github.com/sponsors/mrlynn), once or
+monthly. The **Sponsor** button at the top of this page goes to the same place. Starring the repo,
+reporting bugs and sharing it help just as much.
+
 ## License
 
 Strategy Lab is free software under the [GNU Affero General Public License v3.0](LICENSE)

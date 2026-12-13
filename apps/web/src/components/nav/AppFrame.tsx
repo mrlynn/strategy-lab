@@ -9,6 +9,7 @@ import CompareArrows from "@mui/icons-material/CompareArrowsRounded";
 import DarkMode from "@mui/icons-material/DarkModeOutlined";
 import Dns from "@mui/icons-material/DnsOutlined";
 import Explore from "@mui/icons-material/ExploreOutlined";
+import FavoriteBorder from "@mui/icons-material/FavoriteBorderRounded";
 import Insights from "@mui/icons-material/InsightsRounded";
 import FactCheck from "@mui/icons-material/FactCheckOutlined";
 import History from "@mui/icons-material/HistoryRounded";
@@ -45,6 +46,7 @@ import Typography from "@mui/material/Typography";
 import NextLink from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { SUPPORT_URL } from "@/lib/support";
 import { SIDEBAR_WIDTH } from "@/theme";
 import { AlertToaster } from "../live/AlertToaster";
 import { StockSearch } from "../research/StockSearch";
@@ -300,6 +302,7 @@ function Sidebar({
           {FOOTER_ITEMS.map((item) => (
             <NavRow key={item.href} item={item} active={active === item.href} />
           ))}
+          <SupportRow />
         </Box>
       </Box>
       <Box sx={(t) => ({ borderTop: `1px solid ${t.vars!.palette.divider}`, p: 1.5 })}>
@@ -375,6 +378,47 @@ function NavRow({ item, active }: { item: NavItem; active: boolean }) {
       >
         <Icon className="nav-icon" />
         <span>{item.label}</span>
+      </ButtonBase>
+    </Tooltip>
+  );
+}
+
+/** A quiet way to chip in: one muted row that opens the sponsor page outside the app. */
+function SupportRow() {
+  return (
+    <Tooltip
+      title="Strategy Lab is free. If it helps you, you can chip in."
+      placement="right"
+      enterDelay={700}
+      enterNextDelay={700}
+    >
+      <ButtonBase
+        component="a"
+        href={SUPPORT_URL}
+        target="_blank"
+        rel="noopener"
+        sx={(t) => ({
+          width: "100%",
+          justifyContent: "flex-start",
+          gap: 1.25,
+          px: 1.25,
+          py: 0.625,
+          my: "1px",
+          borderRadius: "8px",
+          fontSize: 14,
+          fontWeight: 500,
+          color: t.vars!.palette.text.secondary,
+          transition: "background-color 120ms, color 120ms",
+          "&:hover": { bgcolor: t.vars!.palette.action.hover, color: t.vars!.palette.text.primary },
+          "&:hover .nav-icon": { color: "#FF2D55" },
+          "&.Mui-focusVisible": {
+            outline: `3px solid rgba(${t.vars!.palette.primary.mainChannel} / 0.5)`,
+          },
+          "& .nav-icon": { fontSize: 19, color: t.vars!.palette.text.secondary },
+        })}
+      >
+        <FavoriteBorder className="nav-icon" />
+        <span>Support Strategy Lab</span>
       </ButtonBase>
     </Tooltip>
   );
