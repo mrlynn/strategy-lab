@@ -18,6 +18,17 @@ sign in with GitHub in its window the first time.
 `npm run app:build` builds it without installing (into `apps/desktop/dist/`), and `npm run app`
 runs it straight from the code, for working on `apps/desktop` itself.
 
+## Custom app icon
+
+The Mac app uses Strategy Lab's **Chart in a Flask** icon. Its editable SVG, colors,
+usage guidance and export instructions are in the [icon guide](../../apps/desktop/assets/ICON-GUIDE.md).
+
+Run `npm run app:icons` on a Mac to create a standalone icon package without building or
+restarting the app. The ZIP at `apps/desktop/build/Strategy-Lab-Mac-Icons.zip` includes
+the `.icns`, PNG sizes, editable SVG, `.iconset`, Xcode asset catalog and standalone marks.
+`npm run app:build` regenerates these assets automatically; use `npm run app:install`
+to apply the new icon to the copy in Applications.
+
 ## How it behaves
 
 - **It runs the code in your checkout.** It doesn't carry its own copy. After a `git pull`, the

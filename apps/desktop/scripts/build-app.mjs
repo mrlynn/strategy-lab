@@ -8,10 +8,11 @@
 // picked up by the app on its next launch.
 
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildIcons } from "./build-icons.mjs";
 
 const require = createRequire(import.meta.url);
 const here = dirname(fileURLToPath(import.meta.url));
@@ -42,39 +43,9 @@ try {
   process.exit(1);
 }
 
-// 1. Icon: render assets/icon.svg into the sizes macOS wants.
+// 1. Render the Chart in a Flask vector master and its Mac icon representations.
 step("Making the app icon");
-const buildDir = join(desktopDir, "build");
-const iconset = join(buildDir, "icon.iconset");
-rmSync(buildDir, { recursive: true, force: true });
-mkdirSync(iconset, { recursive: true });
-run("qlmanage", ["-t", "-s", "1024", "-o", buildDir, join(desktopDir, "assets", "icon.svg")], {
-  stdio: "ignore",
-});
-const master = join(buildDir, "icon.svg.png");
-for (const size of [16, 32, 128, 256, 512]) {
-  run(
-    "sips",
-    ["-z", `${size}`, `${size}`, master, "--out", join(iconset, `icon_${size}x${size}.png`)],
-    { stdio: "ignore" },
-  );
-  run(
-    "sips",
-    [
-      "-z",
-      `${size * 2}`,
-      `${size * 2}`,
-      master,
-      "--out",
-      join(iconset, `icon_${size}x${size}@2x.png`),
-    ],
-    {
-      stdio: "ignore",
-    },
-  );
-}
-const icns = join(buildDir, "icon.icns");
-run("iconutil", ["-c", "icns", iconset, "-o", icns]);
+const { icns } = await buildIcons();
 
 // 2. Tell the app where the code lives.
 writeFileSync(join(desktopDir, "app-config.json"), JSON.stringify({ repo }, null, 2) + "\n");

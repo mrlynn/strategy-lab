@@ -19,6 +19,7 @@
     "db:setup": "npm run setup -w @strategy-lab/db",
     "build": "npm run build -w @strategy-lab/web",
     "app": "npm start -w @strategy-lab/desktop",
+    "app:icons": "npm run icons -w @strategy-lab/desktop",
     "app:build": "npm run package -w @strategy-lab/desktop",
     "app:install": "npm run install-app -w @strategy-lab/desktop",
     "lint": "eslint .",

@@ -1,16 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#1e88e5"/>
-      <stop offset="1" stop-color="#0d47a1"/>
-    </linearGradient>
-  </defs>
-  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
-  <g stroke="#ffffff" stroke-opacity="0.18" stroke-width="6">
-    <line x1="220" y1="360" x2="804" y2="360"/>
-    <line x1="220" y1="520" x2="804" y2="520"/>
-    <line x1="220" y1="680" x2="804" y2="680"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="title description">
+  <title id="title">Strategy Lab — Chart in a Flask</title>
+  <desc id="description">A mint laboratory flask containing a rising and falling market chart and an apricot discovery bubble, on an indigo rounded square.</desc>
+  <rect id="tile" x="100" y="100" width="824" height="824" rx="185" fill="#343369"/>
+  <g fill="none" stroke="#8BD5BA" stroke-width="58" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M422 258 C438 304 432 334 405 366 L324 452 C277 505 255 547 255 595 C255 666 306 716 377 716 H647 C718 716 769 666 769 595 C769 547 747 505 700 452 L619 366 C592 334 586 304 602 258"/>
+    <path d="M396 256 H628"/>
+    <path d="M344 626 L426 562 L503 600 L603 514 L671 550" stroke-width="34"/>
   </g>
-  <polyline points="220,700 360,590 470,640 600,450 700,500 804,300" fill="none" stroke="#ffffff" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="804" cy="300" r="36" fill="#ffca28"/>
+  <circle cx="548" cy="448" r="30" fill="#F2B18F"/>
 </svg>

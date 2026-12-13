@@ -7,11 +7,13 @@
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
+    "icons": "node scripts/build-icons.mjs",
     "package": "node scripts/build-app.mjs",
     "install-app": "node scripts/build-app.mjs --install"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",
-    "electron": "^45.6.2"
+    "electron": "^45.6.2",
+    "sharp": "^0.35.6"
   }
 }
