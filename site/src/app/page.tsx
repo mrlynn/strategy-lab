@@ -249,6 +249,20 @@ export default function Home() {
         }}
       >
         <Container maxWidth="md">
+          <Box
+            component="img"
+            src="/icon.svg"
+            alt="Strategy Lab logo: a flask holding a market chart"
+            sx={{
+              display: "block",
+              width: { xs: 88, md: 112 },
+              height: { xs: 88, md: 112 },
+              mx: "auto",
+              mb: 3,
+              borderRadius: "22.5%",
+              boxShadow: "0 12px 32px rgba(52, 51, 105, 0.28)",
+            }}
+          />
           <Chip
             label="Free · for tech-minded people new to the markets"
             variant="outlined"

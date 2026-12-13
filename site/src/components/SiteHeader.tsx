@@ -32,7 +32,7 @@ export function SiteHeader() {
             mr: "auto",
           }}
         >
-          <img src="/icon.svg" alt="" width={26} height={26} />
+          <img src="/icon.svg" alt="" width={30} height={30} />
           Strategy Lab
         </Link>
         {NAV.map((n) => (

@@ -1,4 +1,17 @@
-# Strategy Lab
+<p align="center">
+  <img src="docs/media/logo.svg" alt="Strategy Lab logo: a flask holding a market chart" width="128" height="128">
+</p>
+
+<h1 align="center">Strategy Lab</h1>
+
+<p align="center"><strong>Learn markets. Test ideas.</strong></p>
+
+<p align="center">
+  <a href="https://strategy-lab.mlynn.dev">Website</a> ·
+  <a href="docs/media/strategy-lab-demo.mp4">87-second demo</a> ·
+  <a href="docs/setup">Set it up</a>
+</p>
+
 
 A personal lab for trading ideas: define a strategy as explicit rules, backtest it on daily bars with
 realistic costs and no look-ahead, run it forward on paper, and compare what you did against what the
