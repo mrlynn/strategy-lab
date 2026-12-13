@@ -25,8 +25,13 @@ npm run doctor
 
 - **MongoDB**: connects with your `MONGODB_URI` and pings the database.
 - **AUTH_SECRET**: is set and at least 32 characters.
-- **GitHub user**: `ALLOWED_GITHUB_LOGIN` is a real GitHub account.
-- **GitHub OAuth app**: GitHub accepts your Client ID and secret.
+- **Sign-in**: at least one way to sign in is fully set up. Then, only for the ways you use:
+  - **Password sign-in**: `APP_USERNAME` is set and `APP_PASSWORD_HASH` is a hash made by
+    `npm run password`.
+  - **Google email** and **Google sign-in app**: `ALLOWED_GOOGLE_EMAIL` looks like an email, and Google
+    accepts your Client ID and secret.
+  - **GitHub user** and **GitHub OAuth app**: `ALLOWED_GITHUB_LOGIN` is a real GitHub account, and
+    GitHub accepts your Client ID and secret.
 - **Alpaca (prices)**: Alpaca accepts your keys.
 
 **Optional** (only tested if set)

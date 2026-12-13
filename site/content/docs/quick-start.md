@@ -79,7 +79,8 @@ account, asks for the value, and tests it on the spot. You'll go through:
 1. **Tools**: checks Node.js, git and your memory.
 2. **Libraries**: runs `npm install` (about 1 GB, a few minutes).
 3. **Database**: installs and starts MongoDB on your computer, or takes an Atlas connection string.
-4. **Sign-in**: makes a secret, asks your GitHub user name, and walks you through a GitHub OAuth app.
+4. **Sign-in**: makes a secret and sets up how you sign in: a user name and password (quickest),
+   Google or GitHub.
 5. **Prices**: walks you through a free Alpaca account. Optional Tiingo token.
 6. **News and Congress**: SEC contact email, Finnhub and Congress.gov keys, all optional.
 7. **Ask AI**: offers to install Ollama and the model that fits your memory. Optional.
@@ -95,7 +96,7 @@ Press <kbd>Enter</kbd> to skip anything optional; you can rerun the wizard any t
 npm run dev
 ```
 
-Open <http://localhost:3000> and press **Sign in with GitHub**. The app opens on **Start here**, which
+Open <http://localhost:3000> and sign in the way you chose. The app opens on **Start here**, which
 walks you through four short steps: add the stocks you own, start a play-money pot, follow a simple
 rule, and read the routine. See [your first hour](first-hour.md).
 

@@ -74,8 +74,19 @@ callback URL must be exactly `http://localhost:3000/api/auth/callback/github`. E
 <https://github.com/settings/developers>. Also open the app at `http://localhost:3000`, not
 `127.0.0.1`.
 
-**"That GitHub account isn't allowed to use this app."** `ALLOWED_GITHUB_LOGIN` doesn't match the account you signed
-in with. It's your GitHub user name, not your email.
+**"That account isn't allowed to use this app."** The account you signed in with isn't the one in
+`ALLOWED_GITHUB_LOGIN` (your GitHub user name, not your email) or `ALLOWED_GOOGLE_EMAIL`.
+
+**"That user name and password don't match."** Set a new one with `npm run password`, then restart
+the app. After 10 wrong tries in 15 minutes the app makes you wait 15 minutes.
+
+**Google says "Access blocked" or "redirect_uri_mismatch".** In the Google Auth Platform, add your
+email as a test user under **Audience**, and make the client's redirect URI exactly
+`http://localhost:3000/api/auth/callback/google`.
+
+**The app won't start: "No way to sign in is set up" or "… sign-in is half set up".** Fill in at
+least one way to sign in completely (the quickest is `npm run password`), and either finish or clear
+any way that's only partly filled in.
 
 **Signed out after changing `.env.local`.** Changing `AUTH_SECRET` signs everyone out. Just sign in
 again.

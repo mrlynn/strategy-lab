@@ -12,7 +12,8 @@ export async function loadSettings(): Promise<AppSettings> {
   }
 }
 
-export type KeyName = "alpaca" | "tiingo" | "sec" | "finnhub" | "auth" | "github";
+export type KeyName =
+  "alpaca" | "tiingo" | "sec" | "finnhub" | "auth" | "password" | "google" | "github";
 
 export interface KeyStatus {
   name: KeyName;
@@ -75,12 +76,29 @@ export function keyStatuses(env: NodeJS.ProcessEnv = process.env): KeyStatus[] {
       usedFor: "Keeps your sign-in cookie safe",
     },
     {
+      name: "password",
+      label: "Password sign-in",
+      vars: ["APP_USERNAME", "APP_PASSWORD_HASH"],
+      set: has(env.APP_USERNAME) && has(env.APP_PASSWORD_HASH),
+      needed: "optional",
+      usedFor:
+        "Signing in with a user name and password (set it with npm run password). You need at least one way to sign in",
+    },
+    {
+      name: "google",
+      label: "Google sign-in",
+      vars: ["AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET", "ALLOWED_GOOGLE_EMAIL"],
+      set: has(env.AUTH_GOOGLE_ID) && has(env.AUTH_GOOGLE_SECRET) && has(env.ALLOWED_GOOGLE_EMAIL),
+      needed: "optional",
+      usedFor: "Signing in with your Google account. You need at least one way to sign in",
+    },
+    {
       name: "github",
       label: "GitHub sign-in",
       vars: ["AUTH_GITHUB_ID", "AUTH_GITHUB_SECRET", "ALLOWED_GITHUB_LOGIN"],
       set: has(env.AUTH_GITHUB_ID) && has(env.AUTH_GITHUB_SECRET) && has(env.ALLOWED_GITHUB_LOGIN),
-      needed: "required",
-      usedFor: "Signing in to the app",
+      needed: "optional",
+      usedFor: "Signing in with your GitHub account. You need at least one way to sign in",
     },
   ];
 }

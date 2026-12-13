@@ -87,16 +87,35 @@ MONGODB_DB=strategy_lab
 
 ### Sign-in
 
-The app makes you sign in with GitHub and only lets in one GitHub account.
+The app makes you sign in and only lets in one account: yours. Set `AUTH_SECRET`, then at least
+one of the three ways below. Each way is on only when all its lines are filled in, and the app
+refuses to start with none.
 
-1. `AUTH_SECRET`: a random string. Make one with `openssl rand -base64 33`, or on any computer
-   with `node -e "console.log(require('crypto').randomBytes(33).toString('base64'))"`.
-2. `ALLOWED_GITHUB_LOGIN`: your GitHub user name.
-3. Create an OAuth app at <https://github.com/settings/applications/new>:
+`AUTH_SECRET`: a random string. Make one with `openssl rand -base64 33`, or on any computer with
+`node -e "console.log(require('crypto').randomBytes(33).toString('base64'))"`.
+
+**User name and password** (quickest, nothing to sign up for). Run `npm run password`. It asks for
+a user name and a password and writes `APP_USERNAME` and `APP_PASSWORD_HASH` to `.env.local`. Only
+a hash (a scrambled copy) of the password is saved, never the password itself.
+
+**Google.**
+
+1. Open <https://console.cloud.google.com/auth/clients> and pick or create a project. If asked to set
+   up the Google Auth Platform, give it a name, your email, and choose **External**.
+2. Under **Audience**, add your own Google email as a test user.
+3. Under **Clients**, press **Create client**, choose **Web application**, and add the Authorized
+   redirect URI `http://localhost:3000/api/auth/callback/google`.
+4. Copy the **Client ID** into `AUTH_GOOGLE_ID` and the **Client secret** into `AUTH_GOOGLE_SECRET`.
+5. `ALLOWED_GOOGLE_EMAIL`: the Google email you sign in with (several: separate with commas).
+
+**GitHub.**
+
+1. `ALLOWED_GITHUB_LOGIN`: your GitHub user name.
+2. Create an OAuth app at <https://github.com/settings/applications/new>:
    - Application name: `Strategy Lab (local)`
    - Homepage URL: `http://localhost:3000`
    - Authorization callback URL: `http://localhost:3000/api/auth/callback/github`
-4. Press **Register application**, copy the **Client ID** into `AUTH_GITHUB_ID`, then press
+3. Press **Register application**, copy the **Client ID** into `AUTH_GITHUB_ID`, then press
    **Generate a new client secret** and copy it into `AUTH_GITHUB_SECRET`.
 
 ### Prices (Alpaca, free)
@@ -153,7 +172,7 @@ npm run data:check        # optional: compares stored prices with Alpaca (and Ti
 npm run dev               # web app on http://localhost:3000 plus the worker
 ```
 
-Sign in with GitHub. **Start here** walks you through adding your stocks and a first play-money
+Sign in. **Start here** walks you through adding your stocks and a first play-money
 pot. To check the worker, open **System** in the sidebar and press **Queue test job**: its progress
 bar should fill in about five seconds.
 

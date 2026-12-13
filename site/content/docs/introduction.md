@@ -51,7 +51,7 @@ use it, but it helps to know their names when the guides mention them.
 | Node.js 22+ | Runs the web app, the worker and the setup scripts | Yes | [Git and Node.js](git-and-node.md) |
 | npm packages | The libraries the app is built from (about 1 GB) | Yes | [Get the code](get-the-code.md) |
 | MongoDB | The database, on your computer or in MongoDB Atlas | Yes | [MongoDB](mongodb.md) |
-| GitHub sign-in | Keeps the app private to you | Yes | [GitHub sign-in](github-sign-in.md) |
+| Sign-in | Keeps the app private to you: a password, Google or GitHub | Yes | [Sign-in](sign-in.md) |
 | The worker | Background program for downloads and backtests | Yes, starts with the app | [The worker](worker.md) |
 | Alpaca account | Free daily prices and news | Strongly recommended | [Alpaca](alpaca.md) |
 | Ollama + a model | Free local AI for Ask AI and news readings | Optional | [Local AI](ollama.md) |
@@ -64,8 +64,8 @@ All free, all a few minutes each. The wizard opens each sign-up link for you at 
 
 | Account | Why | Time |
 | --- | --- | --- |
-| [GitHub](https://github.com/signup) | To download the code and to sign in to your own copy | 2 min (skip if you have one) |
-| GitHub OAuth app | A small "sign in with GitHub" registration that only your copy uses | 2 min |
+| [GitHub](https://github.com/signup) | Optional: only if you want to sign in with GitHub (the code downloads without an account) | 2 min (skip if you have one) |
+| Google or GitHub OAuth app | Only if you sign in with Google or GitHub instead of a password | 2 to 5 min |
 | [Alpaca](https://app.alpaca.markets/signup) | Daily prices for every US stock and fund since 2016 | 5 min |
 | [MongoDB Atlas](https://www.mongodb.com/cloud/atlas/register) | Only if you'd rather keep the database in the cloud than on your computer | 5 min |
 

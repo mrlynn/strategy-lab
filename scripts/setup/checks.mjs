@@ -111,6 +111,34 @@ export async function checkGitHubOAuth(clientId, clientSecret, fetchImpl = fetch
   return { ok: null, detail: `GitHub gave an unexpected answer (${error ?? `HTTP ${r.status}`})` };
 }
 
+/**
+ * Google OAuth client: trade a made-up sign-in code. Google answers
+ * "invalid_grant" when the ID and secret are right (only the code is wrong) and
+ * "invalid_client" when they aren't.
+ */
+export async function checkGoogleOAuth(clientId, clientSecret, fetchImpl = fetch) {
+  if (!/\.apps\.googleusercontent\.com$/.test(clientId ?? ""))
+    return { ok: false, detail: "a Google client ID ends in .apps.googleusercontent.com" };
+  const r = await request(fetchImpl, "https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: clientId,
+      client_secret: clientSecret,
+      code: "strategy-lab-setup-check",
+      grant_type: "authorization_code",
+      redirect_uri: "http://localhost:3000/api/auth/callback/google",
+    }).toString(),
+  });
+  if (r.status === 0) return offline("Google", r);
+  const error = typeof r.body === "object" && r.body ? r.body.error : undefined;
+  if (error === "invalid_grant")
+    return { ok: true, detail: "Google accepted the client ID and secret" };
+  if (error === "invalid_client" || error === "unauthorized_client")
+    return { ok: false, detail: "Google doesn't recognise that client ID and secret pair" };
+  return { ok: null, detail: `Google gave an unexpected answer (${error ?? `HTTP ${r.status}`})` };
+}
+
 export async function checkGitHubLogin(login, fetchImpl = fetch) {
   if (!/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(login ?? ""))
     return { ok: false, detail: "that isn't a valid GitHub user name" };

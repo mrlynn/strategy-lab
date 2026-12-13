@@ -1,5 +1,17 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
-  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ../docs/media"
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ../docs/media",
+  "redirects": [
+    {
+      "source": "/docs/github-sign-in",
+      "destination": "/docs/sign-in/",
+      "permanent": true
+    },
+    {
+      "source": "/docs/github-sign-in/",
+      "destination": "/docs/sign-in/",
+      "permanent": true
+    }
+  ]
 }
