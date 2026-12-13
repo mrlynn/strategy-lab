@@ -366,3 +366,13 @@ their own database.
 
 Ideas, bug reports and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). To report
 a security problem privately, see [SECURITY.md](SECURITY.md).
+
+## License
+
+Strategy Lab is free software under the [GNU Affero General Public License v3.0](LICENSE)
+(AGPL-3.0-only). You can use, study, change and share it. If you change it and let other people use
+your changed version over a network (for example as a website), you must offer them its source code
+under the same license.
+
+The license covers this code, not the data it downloads: each data source has its own terms (see
+[data sources](docs/setup/data-sources.md)).
