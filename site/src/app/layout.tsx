@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   openGraph: {
     siteName: SITE_NAME,
     type: "website",
-    images: ["/media/strategy-lab-demo-poster.jpg"],
+    images: [{ url: "/media/og.png", width: 1200, height: 630, alt: "Strategy Lab: learn markets, test ideas" }],
   },
   twitter: { card: "summary_large_image" },
   alternates: { canonical: "./" },
