@@ -3,7 +3,7 @@
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Chip from "@mui/material/Chip";
-import CircularProgress from "@mui/material/CircularProgress";
+import { LabLoader } from "@/components/brand/LabMark";
 import Stack from "@mui/material/Stack";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
@@ -417,7 +417,7 @@ export function IntradayChart({
         <Box ref={box} sx={{ position: "absolute", inset: 0 }} />
         {loading && !bars.length && (
           <Box sx={{ position: "absolute", inset: 0, display: "grid", placeItems: "center" }}>
-            <CircularProgress size={28} />
+            <LabLoader size={44} label="Loading the chart" />
           </Box>
         )}
         {!loading && !bars.length && !payload?.noKeys && (

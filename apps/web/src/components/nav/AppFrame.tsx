@@ -51,6 +51,7 @@ import { SIDEBAR_WIDTH } from "@/theme";
 import { AlertToaster } from "../live/AlertToaster";
 import { StockSearch } from "../research/StockSearch";
 import { useGlobalAssistant } from "../assistant/GlobalAssistant";
+import { LAB_MARK_HOVER } from "../brand/LabMark";
 import { AppMark } from "./AppMark";
 import {
   FOOTER_ITEMS,
@@ -227,6 +228,7 @@ function Brand() {
     <Box
       component={NextLink}
       href="/"
+      className={LAB_MARK_HOVER}
       sx={{
         display: "flex",
         alignItems: "center",
@@ -236,7 +238,7 @@ function Brand() {
         borderRadius: 2,
       }}
     >
-      <AppMark />
+      <AppMark hover />
       <Typography sx={{ fontWeight: 700, fontSize: 16, letterSpacing: "-0.01em" }}>
         Strategy Lab
       </Typography>

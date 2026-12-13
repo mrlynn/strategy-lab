@@ -7,6 +7,7 @@ import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Chip from "@mui/material/Chip";
 import LinearProgress from "@mui/material/LinearProgress";
+import { JobProgress } from "@/components/brand/JobProgress";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
@@ -265,12 +266,10 @@ export function HunchTester({
                 </Typography>
               </Stack>
               {jobId && (
-                <Box>
-                  <LinearProgress variant="determinate" value={job?.percent ?? 0} />
-                  <Typography variant="caption" color="text.secondary">
-                    {job?.message ?? "Waiting for the worker (is npm run dev running?)"}
-                  </Typography>
-                </Box>
+                <JobProgress
+                  percent={job ? job.percent : undefined}
+                  caption={job?.message ?? "Waiting for the worker (is npm run dev running?)"}
+                />
               )}
             </Stack>
           </CardContent>

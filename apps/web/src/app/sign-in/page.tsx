@@ -68,7 +68,7 @@ export default async function SignInPage({
       <Card sx={{ width: "100%", maxWidth: 380 }}>
         <CardContent sx={{ p: 4, "&:last-child": { pb: 4 } }}>
           <Stack spacing={2.5} sx={{ alignItems: "center", textAlign: "center" }}>
-            <AppMark size={64} />
+            <AppMark size={64} animation="intro" />
             <div>
               <Typography variant="h1">Strategy Lab</Typography>
               <Typography color="text.secondary">
