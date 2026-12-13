@@ -17,16 +17,10 @@ The repo has an `.nvmrc`, so with nvm, `nvm use` in the folder picks the right N
 
 ## 2. Download the code
 
-The repository is private, so git needs to know who you are. The easiest way is the GitHub CLI:
-
 ```sh
-brew install gh && gh auth login        # once
-gh repo clone mrlynn/strategy-lab ~/code/strategy-lab
+git clone https://github.com/mrlynn/strategy-lab.git ~/code/strategy-lab
 cd ~/code/strategy-lab
 ```
-
-(`git clone https://github.com/mrlynn/strategy-lab.git` or the SSH URL work too, if you've set
-those up.)
 
 ## 3. Install the libraries
 
