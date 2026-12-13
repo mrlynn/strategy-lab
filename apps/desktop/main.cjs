@@ -27,6 +27,11 @@ const IS_WINDOWS = process.platform === "win32";
 const SMOKE = process.env.STRATEGY_LAB_SMOKE === "1";
 
 app.setName(APP_NAME);
+// The window loads http://localhost:<port> (sign-in apps are registered for
+// "localhost"), but our server listens on 127.0.0.1 only. If another dev
+// server later takes the IPv6 side of the same port (::1), "localhost" would
+// lead to it instead, and pages would hang. Point "localhost" at our server.
+app.commandLine.appendSwitch("host-resolver-rules", `MAP localhost ${HOST}`);
 if (SMOKE && process.env.STRATEGY_LAB_SMOKE_DIR) {
   // Keep a test run's settings and logs apart from a real install's.
   app.setPath("userData", path.join(process.env.STRATEGY_LAB_SMOKE_DIR, "data"));
