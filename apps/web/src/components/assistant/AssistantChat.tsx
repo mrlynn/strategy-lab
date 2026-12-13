@@ -5,6 +5,7 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
 import CircularProgress from "@mui/material/CircularProgress";
+import { LabLoader } from "@/components/brand/LabMark";
 import Link from "@mui/material/Link";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
@@ -232,7 +233,7 @@ function Working({ turn }: { turn: Turn }) {
   return (
     <Stack spacing={1.25} sx={{ py: 0.5 }}>
       <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-        <CircularProgress size={14} />
+        <LabLoader size={22} label={status} delayed={false} />
         <Typography variant="caption" color="text.secondary">
           {status}… {secs > 2 ? `${secs} s` : ""}
         </Typography>

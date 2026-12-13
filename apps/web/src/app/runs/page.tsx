@@ -2,7 +2,7 @@ import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Card from "@mui/material/Card";
 import Chip, { type ChipProps } from "@mui/material/Chip";
-import LinearProgress from "@mui/material/LinearProgress";
+import { JobProgress } from "@/components/brand/JobProgress";
 import Stack from "@mui/material/Stack";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
@@ -104,17 +104,14 @@ export default async function RunsPage({
                           Failed: {p.error}
                         </Alert>
                       ) : (
-                        <>
-                          <LinearProgress
-                            variant={p.status === "queued" ? "indeterminate" : "determinate"}
-                            value={p.percent}
-                          />
-                          <Typography variant="caption" color="text.secondary">
-                            {p.status === "queued"
+                        <JobProgress
+                          percent={p.status === "queued" ? undefined : p.percent}
+                          caption={
+                            p.status === "queued"
                               ? "Waiting for the worker"
-                              : `${p.message} · ${Math.round(p.percent)}%`}
-                          </Typography>
-                        </>
+                              : `${p.message} · ${Math.round(p.percent)}%`
+                          }
+                        />
                       )}
                     </TableCell>
                   </TableRow>

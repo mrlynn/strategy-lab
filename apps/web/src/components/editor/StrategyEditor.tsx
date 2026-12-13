@@ -7,7 +7,7 @@ import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Chip from "@mui/material/Chip";
 import Grid from "@mui/material/Grid";
-import LinearProgress from "@mui/material/LinearProgress";
+import { JobProgress } from "@/components/brand/JobProgress";
 import Link from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
 import Tab from "@mui/material/Tab";
@@ -380,18 +380,20 @@ export function StrategyEditor(props: EditorProps) {
                 )}
                 {job && (
                   <Box sx={{ mt: 2 }}>
-                    <LinearProgress
-                      variant={job.status === "queued" ? "indeterminate" : "determinate"}
-                      value={job.percent}
-                      color={job.status === "failed" ? "error" : "primary"}
+                    <JobProgress
+                      percent={job.status === "queued" ? undefined : job.percent}
+                      failed={job.status === "failed"}
+                      done={job.status === "complete"}
+                      caption={
+                        job.status === "queued"
+                          ? "Waiting for the worker to pick it up (is `npm run dev` running?)"
+                          : job.status === "running"
+                            ? `${job.message ?? "Running"} · ${Math.round(job.percent)}%`
+                            : job.status === "complete"
+                              ? "Done. Opening the results…"
+                              : "The backtest stopped."
+                      }
                     />
-                    <Typography variant="caption" color="text.secondary">
-                      {job.status === "queued" &&
-                        "Waiting for the worker to pick it up (is `npm run dev` running?)"}
-                      {job.status === "running" &&
-                        `${job.message ?? "Running"} · ${Math.round(job.percent)}%`}
-                      {job.status === "complete" && "Done. Opening the results…"}
-                    </Typography>
                     {job.status === "failed" && (
                       <Alert severity="error" sx={{ mt: 1 }}>
                         The backtest failed: {job.error}
