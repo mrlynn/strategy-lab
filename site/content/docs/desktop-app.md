@@ -38,7 +38,7 @@ small `chrome-sandbox` helper owned by root. It asks for your password once. If 
 yourself, it prints the two commands.
 :::
 
-Sign in with GitHub in its window the first time, just as in a browser.
+Sign in in its window the first time, the same way as in a browser.
 
 ## How it behaves
 

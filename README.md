@@ -12,7 +12,6 @@
   <a href="docs/setup">Set it up</a>
 </p>
 
-
 A personal lab for trading ideas: define a strategy as explicit rules, backtest it on daily bars with
 realistic costs and no look-ahead, run it forward on paper, and compare what you did against what the
 rules said. It never places live orders.
@@ -30,14 +29,14 @@ prices, holdings and stock awards; the Congress trades are real public filings.
 
 ## Layout
 
-| Path              | What it is                                                                   |
-| ----------------- | ---------------------------------------------------------------------------- |
-| `apps/web`        | Next.js (App Router) + Material UI. GitHub sign-in limited to one login.     |
-| `apps/worker`     | Node worker. Claims job documents from MongoDB, runs them, reports progress. |
-| `apps/desktop`    | Mac app (Electron) that starts the web app and worker. See "Mac app".        |
-| `packages/engine` | Pure TypeScript backtest engine. No I/O, so runs are reproducible.           |
-| `packages/db`     | MongoDB client, collection and index setup, the job queue.                   |
-| `packages/shared` | Types shared by the web app and the worker.                                  |
+| Path              | What it is                                                                                |
+| ----------------- | ----------------------------------------------------------------------------------------- |
+| `apps/web`        | Next.js (App Router) + Material UI. Password, Google or GitHub sign-in, one account only. |
+| `apps/worker`     | Node worker. Claims job documents from MongoDB, runs them, reports progress.              |
+| `apps/desktop`    | Mac app (Electron) that starts the web app and worker. See "Mac app".                     |
+| `packages/engine` | Pure TypeScript backtest engine. No I/O, so runs are reproducible.                        |
+| `packages/db`     | MongoDB client, collection and index setup, the job queue.                                |
+| `packages/shared` | Types shared by the web app and the worker.                                               |
 
 The web app never runs backtests. It inserts a document into `jobs`; the worker claims it with a
 60-second lease, renews the lease while working, and writes progress back to the same document. If
@@ -55,7 +54,7 @@ npm run dev              # web app on http://localhost:3000, plus the worker
 ```
 
 `npm run setup` walks through everything step by step: it installs the libraries, sets up MongoDB
-(on this computer or Atlas), creates the sign-in secret, walks you through the GitHub OAuth app and
+(on this computer or Atlas), sets up your sign-in (a password, Google or GitHub), walks you through
 the free Alpaca account, offers the optional extras (Tiingo, SEC email, Finnhub, Congress.gov,
 Ollama and a model for Ask AI, a Claude key), tests every key as you enter it, writes `.env.local`,
 creates the collections and downloads the first prices. It asks before installing anything and is
@@ -89,7 +88,7 @@ npm run app:install
 ```
 
 Then open **Strategy Lab** from Launchpad, Spotlight, or the Applications folder. The first time,
-sign in with GitHub in its window, just as in a browser.
+sign in in its window, just as in a browser.
 
 - **Updates:** the app runs the code in this folder. After a `git pull`, the next launch rebuilds
   it (about a minute, with a message in the window). Only rerun `npm run app:install` if you move
@@ -359,17 +358,18 @@ the full list.
 
 ## Scripts
 
-| Command                                           | Does                                           |
-| ------------------------------------------------- | ---------------------------------------------- |
-| `npm run setup`                                   | Setup wizard (safe to rerun)                   |
-| `npm run doctor`                                  | Check the setup and every key, change nothing  |
-| `npm run dev`                                     | Web app and worker with reload                 |
-| `npm run db:setup`                                | Create collections and indexes (safe to rerun) |
-| `npm run lint` / `npm run typecheck` / `npm test` | Checks, as CI runs them                        |
-| `npm run build`                                   | Production build of the web app                |
-| `npm run data:backfill`                           | Download daily bars, splits and dividends      |
-| `npm run data:check`                              | Cross-check stored prices with Alpaca / Tiingo |
-| `npm run backtest`                                | Run a strategy, save it, write report and CSVs |
+| Command                                           | Does                                             |
+| ------------------------------------------------- | ------------------------------------------------ |
+| `npm run setup`                                   | Setup wizard (safe to rerun)                     |
+| `npm run doctor`                                  | Check the setup and every key, change nothing    |
+| `npm run password`                                | Set or change the sign-in user name and password |
+| `npm run dev`                                     | Web app and worker with reload                   |
+| `npm run db:setup`                                | Create collections and indexes (safe to rerun)   |
+| `npm run lint` / `npm run typecheck` / `npm test` | Checks, as CI runs them                          |
+| `npm run build`                                   | Production build of the web app                  |
+| `npm run data:backfill`                           | Download daily bars, splits and dividends        |
+| `npm run data:check`                              | Cross-check stored prices with Alpaca / Tiingo   |
+| `npm run backtest`                                | Run a strategy, save it, write report and CSVs   |
 
 `npm test` starts an in-memory MongoDB for the job queue tests, downloading a binary the first
 time. Set `MONGODB_TEST_URI` to use a server you already have instead; the tests create and drop

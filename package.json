@@ -13,6 +13,7 @@
   "scripts": {
     "setup": "node scripts/setup/index.mjs",
     "doctor": "node scripts/setup/index.mjs --check",
+    "password": "node scripts/setup/index.mjs --password",
     "dev": "concurrently -k -n web,worker -c blue,magenta \"npm run dev -w @strategy-lab/web\" \"npm run dev -w @strategy-lab/worker\"",
     "dev:web": "npm run dev -w @strategy-lab/web",
     "dev:worker": "npm run dev -w @strategy-lab/worker",

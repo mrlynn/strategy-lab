@@ -3,6 +3,7 @@
 //
 //   npm run setup            walk through everything, step by step (safe to rerun)
 //   npm run setup -- --check check what's already set up, change nothing (also: npm run doctor)
+//   npm run password         set or change the sign-in user name and password only
 //
 // Plain Node with no dependencies, so it runs before `npm install`. It never
 // prints a secret in full, writes them only to .env.local (git-ignored, mode
@@ -19,7 +20,7 @@ import {
 } from "node:fs";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
-import { totalmem } from "node:os";
+import { totalmem, userInfo } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -30,6 +31,7 @@ import {
   checkFinnhub,
   checkGitHubLogin,
   checkGitHubOAuth,
+  checkGoogleOAuth,
   checkMongo,
   checkOllama,
   checkTiingo,
@@ -39,6 +41,7 @@ import {
   suggestedModel,
 } from "./checks.mjs";
 import { mask, mergeEnv, parseEnv } from "./envfile.mjs";
+import { hashPassword, parsePasswordHash } from "./password.mjs";
 import {
   ask,
   bad,
@@ -374,18 +377,116 @@ async function stepDatabase() {
   save();
 }
 
-async function stepSignIn() {
-  heading(4, TOTAL, "Sign-in (GitHub)");
-  info(
-    "The app asks you to sign in with GitHub, and only lets in the one GitHub account you name here.",
-  );
+// ── sign-in ───────────────────────────────────────────────────────────────────
 
-  if (get("AUTH_SECRET").length >= 32) ok("Session secret (AUTH_SECRET) is set.");
-  else {
-    set("AUTH_SECRET", randomBytes(33).toString("base64"));
-    ok("Made a random session secret (AUTH_SECRET).");
+const SIGN_IN_NAMES = { password: "user name and password", google: "Google", github: "GitHub" };
+
+/** Which ways to sign in are fully set up in .env.local. */
+function signInMethods() {
+  return {
+    password: Boolean(get("APP_USERNAME") && get("APP_PASSWORD_HASH")),
+    google: Boolean(
+      get("AUTH_GOOGLE_ID") && get("AUTH_GOOGLE_SECRET") && get("ALLOWED_GOOGLE_EMAIL"),
+    ),
+    github: Boolean(
+      get("AUTH_GITHUB_ID") && get("AUTH_GITHUB_SECRET") && get("ALLOWED_GITHUB_LOGIN"),
+    ),
+  };
+}
+
+const methodsOn = () =>
+  Object.entries(signInMethods())
+    .filter(([, on]) => on)
+    .map(([k]) => k);
+
+/** Ask for a user name and a password (twice), and save only the password's hash. */
+async function setupPassword() {
+  info("The simplest way: nothing to sign up for. Only a scrambled copy (a hash) of the");
+  info("password is saved, so even someone who reads .env.local can't see the password.");
+  const username = await ask("User name", {
+    current: get("APP_USERNAME") || undefined,
+    fallback: currentUserName(),
+  });
+  set("APP_USERNAME", username);
+  if (get("APP_PASSWORD_HASH") && parsePasswordHash(get("APP_PASSWORD_HASH"))) {
+    if (!(await confirm("A password is already set. Change it?", false))) return;
+  }
+  for (;;) {
+    const first = await ask("Password (at least 8 characters)", { secret: true });
+    if (first.length < 8) {
+      warn("Use at least 8 characters.");
+      continue;
+    }
+    const again = await ask("Type it again", { secret: true });
+    if (first !== again) {
+      warn("Those didn't match. Try again.");
+      continue;
+    }
+    set("APP_PASSWORD_HASH", hashPassword(first));
+    ok(`Password saved (as a hash). Sign in as ${c.bold(username)}.`);
+    return;
+  }
+}
+
+function currentUserName() {
+  try {
+    return userInfo().username || "me";
+  } catch {
+    return "me";
+  }
+}
+
+async function setupGoogle() {
+  const email = await ask("Your Google email (the only one allowed in)", {
+    current: get("ALLOWED_GOOGLE_EMAIL") || undefined,
+  });
+  if (email) {
+    const r = checkEmail(email);
+    report("Google email", r);
+    if (r.ok !== false) set("ALLOWED_GOOGLE_EMAIL", email);
   }
 
+  if (get("AUTH_GOOGLE_ID") && get("AUTH_GOOGLE_SECRET")) {
+    const r = await checkGoogleOAuth(get("AUTH_GOOGLE_ID"), get("AUTH_GOOGLE_SECRET"));
+    report("Google sign-in app", r);
+    if (r.ok !== false && !(await confirm("Change the Google client?", false))) return;
+  }
+  say("");
+  info('You need a free Google "OAuth client" (about five minutes). On the page that opens:');
+  say("      1. Pick or create a project. If Google asks you to set up the Auth Platform,");
+  say(
+    `         give it a name (${c.bold("Strategy Lab")}), your email, and choose ${c.bold("External")}.`,
+  );
+  say(`      2. Under ${c.bold("Audience")}, add your own Google email as a test user.`);
+  say(
+    `      3. Under ${c.bold("Clients")}, press Create client, pick ${c.bold("Web application")}, and add`,
+  );
+  say(
+    `         this Authorized redirect URI: ${c.bold("http://localhost:3000/api/auth/callback/google")}`,
+  );
+  say("      4. Copy the Client ID and Client secret it shows.");
+  await offerPage("Google Auth Platform", "https://console.cloud.google.com/auth/clients");
+  for (;;) {
+    const id = await ask("Client ID", { current: get("AUTH_GOOGLE_ID") || undefined });
+    const secret = await ask("Client secret", {
+      current: get("AUTH_GOOGLE_SECRET") || undefined,
+      secret: true,
+    });
+    if (!id || !secret) {
+      if (await confirm("Both are needed to sign in with Google. Try again?", true)) continue;
+      return;
+    }
+    const r = await checkGoogleOAuth(id, secret);
+    report("Google sign-in app", r);
+    if (r.ok !== false || !(await confirm("Try again?", true))) {
+      set("AUTH_GOOGLE_ID", id);
+      set("AUTH_GOOGLE_SECRET", secret);
+      return;
+    }
+  }
+}
+
+async function setupGitHub() {
   const guess =
     get("ALLOWED_GITHUB_LOGIN") ||
     (has("gh") && capture("gh", ["api", "user", "--jq", ".login"])) ||
@@ -404,7 +505,7 @@ async function stepSignIn() {
   if (get("AUTH_GITHUB_ID") && get("AUTH_GITHUB_SECRET")) {
     const r = await checkGitHubOAuth(get("AUTH_GITHUB_ID"), get("AUTH_GITHUB_SECRET"));
     report("GitHub OAuth app", r);
-    if (r.ok !== false && !(await confirm("Change the OAuth app?", false))) return save();
+    if (r.ok !== false && !(await confirm("Change the OAuth app?", false))) return;
   }
   say("");
   info('You need a GitHub "OAuth app" (free, takes a minute). On the page that opens, fill in:');
@@ -422,18 +523,66 @@ async function stepSignIn() {
       secret: true,
     });
     if (!id || !secret) {
-      if (await confirm("Both are needed to sign in. Try again?", true)) continue;
-      break;
+      if (await confirm("Both are needed to sign in with GitHub. Try again?", true)) continue;
+      return;
     }
     const r = await checkGitHubOAuth(id, secret);
     report("GitHub OAuth app", r);
     if (r.ok !== false || !(await confirm("Try again?", true))) {
       set("AUTH_GITHUB_ID", id);
       set("AUTH_GITHUB_SECRET", secret);
-      break;
+      return;
+    }
+  }
+}
+
+async function stepSignIn() {
+  heading(4, TOTAL, "Sign-in");
+  info("The app is locked behind a sign-in so only you can open it. Pick one way to sign in;");
+  info("you can add more later by running this again.");
+
+  if (get("AUTH_SECRET").length >= 32) ok("Session secret (AUTH_SECRET) is set.");
+  else {
+    set("AUTH_SECRET", randomBytes(33).toString("base64"));
+    ok("Made a random session secret (AUTH_SECRET).");
+  }
+
+  let first = true;
+  for (;;) {
+    const on = methodsOn();
+    if (on.length) {
+      ok(`Sign in with: ${on.map((m) => SIGN_IN_NAMES[m]).join(", ")}.`);
+      const q = first ? "Add or change a way to sign in?" : "Add another way to sign in?";
+      if (!(await confirm(q, false))) break;
+    }
+    first = false;
+    const pick = await choose("How do you want to sign in?", [
+      { label: "A user name and password (quickest, nothing to sign up for)", value: "password" },
+      { label: "Google", value: "google" },
+      { label: "GitHub", value: "github" },
+    ]);
+    if (pick === "password") await setupPassword();
+    else if (pick === "google") await setupGoogle();
+    else await setupGitHub();
+    save();
+    if (!methodsOn().length) {
+      warn("No way to sign in is set up yet, and the app won't start without one.");
+      if (!(await confirm("Try again?", true))) break;
     }
   }
   save();
+}
+
+/** `npm run password`: set or change the user name and password, nothing else. */
+async function passwordOnly() {
+  say(c.bold("Strategy Lab: set your sign-in password"));
+  if (!get("AUTH_SECRET")) {
+    set("AUTH_SECRET", randomBytes(33).toString("base64"));
+    ok("Made a random session secret (AUTH_SECRET).");
+  }
+  await setupPassword();
+  save();
+  info("Restart the app (npm run dev, or quit and reopen the Mac app) to use it.");
 }
 
 async function stepMarketData() {
@@ -720,7 +869,10 @@ async function stepFinish(dbReady) {
   say(c.bold("  All set."));
   if (appInstalled) info("Open the Strategy Lab app, or run: npm run dev");
   else info(`Start it with: ${c.bold("npm run dev")}   then open http://localhost:3000`);
-  info("Sign in with GitHub. The Start here page walks you through the rest.");
+  const on = methodsOn();
+  info(
+    `Sign in with ${on.length ? on.map((m) => SIGN_IN_NAMES[m]).join(" or ") : "the way you set up"}. The Start here page walks you through the rest.`,
+  );
   info(`Check everything any time with: ${c.bold("npm run doctor")}`);
   info("Full guide: docs/setup/README.md");
 }
@@ -776,18 +928,54 @@ async function doctor() {
       ? { ok: true, detail: "set" }
       : { ok: false, detail: "missing or shorter than 32 characters" },
   );
+  const on = methodsOn();
   need(
-    "GitHub user",
-    get("ALLOWED_GITHUB_LOGIN")
-      ? await checkGitHubLogin(get("ALLOWED_GITHUB_LOGIN"))
-      : { ok: false, detail: "ALLOWED_GITHUB_LOGIN not set" },
+    "Sign-in",
+    on.length
+      ? { ok: true, detail: `with ${on.map((m) => SIGN_IN_NAMES[m]).join(", ")}` }
+      : {
+          ok: false,
+          detail: "no way to sign in is set up: run npm run setup (or npm run password)",
+        },
   );
-  need(
-    "GitHub OAuth app",
-    get("AUTH_GITHUB_ID") && get("AUTH_GITHUB_SECRET")
-      ? await checkGitHubOAuth(get("AUTH_GITHUB_ID"), get("AUTH_GITHUB_SECRET"))
-      : { ok: false, detail: "AUTH_GITHUB_ID / AUTH_GITHUB_SECRET not set" },
-  );
+  if (get("APP_PASSWORD_HASH") || get("APP_USERNAME")) {
+    need(
+      "Password sign-in",
+      !get("APP_USERNAME")
+        ? { ok: false, detail: "APP_USERNAME not set" }
+        : !parsePasswordHash(get("APP_PASSWORD_HASH"))
+          ? { ok: false, detail: "APP_PASSWORD_HASH missing or not made by npm run password" }
+          : { ok: true, detail: `user name ${get("APP_USERNAME")}, password saved as a hash` },
+    );
+  }
+  if (get("AUTH_GOOGLE_ID") || get("AUTH_GOOGLE_SECRET") || get("ALLOWED_GOOGLE_EMAIL")) {
+    need(
+      "Google email",
+      get("ALLOWED_GOOGLE_EMAIL")
+        ? checkEmail(get("ALLOWED_GOOGLE_EMAIL"))
+        : { ok: false, detail: "ALLOWED_GOOGLE_EMAIL not set" },
+    );
+    need(
+      "Google sign-in app",
+      get("AUTH_GOOGLE_ID") && get("AUTH_GOOGLE_SECRET")
+        ? await checkGoogleOAuth(get("AUTH_GOOGLE_ID"), get("AUTH_GOOGLE_SECRET"))
+        : { ok: false, detail: "AUTH_GOOGLE_ID / AUTH_GOOGLE_SECRET not set" },
+    );
+  }
+  if (get("AUTH_GITHUB_ID") || get("AUTH_GITHUB_SECRET") || get("ALLOWED_GITHUB_LOGIN")) {
+    need(
+      "GitHub user",
+      get("ALLOWED_GITHUB_LOGIN")
+        ? await checkGitHubLogin(get("ALLOWED_GITHUB_LOGIN"))
+        : { ok: false, detail: "ALLOWED_GITHUB_LOGIN not set" },
+    );
+    need(
+      "GitHub OAuth app",
+      get("AUTH_GITHUB_ID") && get("AUTH_GITHUB_SECRET")
+        ? await checkGitHubOAuth(get("AUTH_GITHUB_ID"), get("AUTH_GITHUB_SECRET"))
+        : { ok: false, detail: "AUTH_GITHUB_ID / AUTH_GITHUB_SECRET not set" },
+    );
+  }
   const alpacaSecret = get("ALPACA_API_SECRET_KEY") || get("ALPACA_API_SECRET");
   need(
     "Alpaca (prices)",
@@ -837,15 +1025,23 @@ async function main() {
     say(
       "npm run setup -- --check  check the setup without changing anything (same as npm run doctor)",
     );
+    say("npm run password          set or change the sign-in user name and password only");
     return;
   }
   if (args.includes("--check")) return doctor();
   if (!process.stdin.isTTY) {
+    if (args.includes("--password")) {
+      say("This asks for a password, so run it in a terminal window: npm run password");
+      process.exitCode = 1;
+      return;
+    }
     say("The setup wizard asks questions, so run it in a terminal window: npm run setup");
     say("To only check the setup: npm run doctor");
     process.exitCode = 1;
     return;
   }
+
+  if (args.includes("--password")) return passwordOnly();
 
   say(c.bold("Strategy Lab setup"));
   say("This walks through everything Strategy Lab needs, one step at a time. Anything already");

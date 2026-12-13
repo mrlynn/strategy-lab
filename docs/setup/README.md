@@ -35,7 +35,7 @@ npm run setup
 Then start it:
 
 ```sh
-npm run dev                # open http://localhost:3000 and sign in with GitHub
+npm run dev                # open http://localhost:3000 and sign in
 ```
 
 Plan on 20 to 30 minutes the first time, most of it spent creating three free accounts (GitHub
@@ -55,7 +55,7 @@ npm run doctor
 | 1. Tools                | Checks Node.js 22+, git, Homebrew (Mac) or winget (Windows), and how much memory the computer has.                                                                                         | Yes                                               |
 | 2. Libraries            | Runs `npm install` (about 1 GB, a few minutes).                                                                                                                                            | Yes                                               |
 | 3. Database             | Uses MongoDB on this computer, or a free MongoDB Atlas cluster. Offers to install and start MongoDB for you (Homebrew on a Mac, winget on Windows, Docker anywhere). Tests the connection. | Yes                                               |
-| 4. Sign-in              | Makes a random `AUTH_SECRET`, asks for your GitHub user name, walks you through creating a GitHub OAuth app, and tests its ID and secret.                                                  | Yes                                               |
+| 4. Sign-in              | Makes a random `AUTH_SECRET`, then sets up how you sign in: a user name and password (quickest), Google or GitHub. Tests Google and GitHub IDs and secrets.                                | Yes                                               |
 | 5. Prices               | Walks you through a free Alpaca paper trading account and tests the keys. Optional Tiingo token.                                                                                           | Strongly recommended: no prices means empty pages |
 | 6. News and Congress    | SEC contact email, Finnhub key, Congress.gov key.                                                                                                                                          | Optional                                          |
 | 7. Ask AI               | Checks Ollama, offers to install it, and suggests (and downloads) the model that fits your memory. Optional paid Claude key.                                                               | Optional                                          |

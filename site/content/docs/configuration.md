@@ -28,9 +28,14 @@ Rules:
 | `MONGODB_URI`          | web, worker | Database connection string. `mongodb://localhost:27017` for MongoDB on your computer, or Atlas's `mongodb+srv://user:password@…`. |
 | `MONGODB_DB`           | web, worker | Database name. Default `strategy_lab`.                                                                                            |
 | `AUTH_SECRET`          | web         | Random string, 32+ characters, that signs your sign-in cookie. `openssl rand -base64 33`. Changing it signs you out.              |
-| `AUTH_GITHUB_ID`       | web         | Client ID of your GitHub OAuth app.                                                                                               |
-| `AUTH_GITHUB_SECRET`   | web         | Client secret of that OAuth app.                                                                                                  |
-| `ALLOWED_GITHUB_LOGIN` | web         | The one GitHub user name allowed in. Everyone else is refused.                                                                    |
+| `APP_USERNAME`         | web         | Password sign-in: your user name. Set it with `npm run password`.                                                                 |
+| `APP_PASSWORD_HASH`    | web         | Password sign-in: a hash of your password made by `npm run password`. Never the password itself.                                  |
+| `AUTH_GOOGLE_ID`       | web         | Google sign-in: Client ID of your Google OAuth client (ends in `.apps.googleusercontent.com`).                                    |
+| `AUTH_GOOGLE_SECRET`   | web         | Google sign-in: Client secret of that client.                                                                                     |
+| `ALLOWED_GOOGLE_EMAIL` | web         | Google sign-in: the Google email allowed in (several: separate with commas).                                                      |
+| `AUTH_GITHUB_ID`       | web         | GitHub sign-in: Client ID of your GitHub OAuth app.                                                                               |
+| `AUTH_GITHUB_SECRET`   | web         | GitHub sign-in: Client secret of that OAuth app.                                                                                  |
+| `ALLOWED_GITHUB_LOGIN` | web         | GitHub sign-in: the one GitHub user name allowed in. Everyone else is refused.                                                    |
 
 ## Prices
 

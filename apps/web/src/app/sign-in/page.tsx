@@ -3,14 +3,21 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
+import Divider from "@mui/material/Divider";
 import Stack from "@mui/material/Stack";
+import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
+import { AuthError } from "next-auth";
+import { redirect } from "next/navigation";
 import { signIn } from "@/auth";
 import { AppMark } from "@/components/nav/AppMark";
+import { signInMethods } from "@/env";
 
 const ERRORS: Record<string, string> = {
-  AccessDenied: "That GitHub account isn't allowed to use this app.",
-  Configuration: "Sign-in is misconfigured. Check the AUTH_* environment variables.",
+  AccessDenied: "That account isn't allowed to use this app.",
+  CredentialsSignin: "That user name and password don't match. Try again.",
+  too_many_tries: "Too many wrong tries. Wait 15 minutes, then try again.",
+  Configuration: "Sign-in is set up wrong. Run npm run doctor to see what's missing.",
 };
 
 /** Keep only the path of a callback URL, so sign-in can never redirect off-site. */
@@ -27,10 +34,35 @@ function sameOriginPath(callbackUrl?: string): string {
 export default async function SignInPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; callbackUrl?: string }>;
+  searchParams: Promise<{ error?: string; code?: string; callbackUrl?: string }>;
 }) {
-  const { error, callbackUrl } = await searchParams;
+  const { error, code, callbackUrl } = await searchParams;
   const redirectTo = sameOriginPath(callbackUrl);
+  const methods = signInMethods();
+  const message = error
+    ? (ERRORS[code ?? ""] ?? ERRORS[error] ?? "Sign-in failed. Try again.")
+    : null;
+
+  async function signInWithPassword(formData: FormData) {
+    "use server";
+    try {
+      await signIn("password", {
+        username: formData.get("username"),
+        password: formData.get("password"),
+        redirectTo,
+      });
+    } catch (err) {
+      // A successful sign-in "throws" a redirect: let that through.
+      if (err instanceof AuthError) {
+        const params = new URLSearchParams({ error: err.type, callbackUrl: redirectTo });
+        const errCode = (err as { code?: unknown }).code;
+        if (typeof errCode === "string") params.set("code", errCode);
+        redirect(`/sign-in?${params}`);
+      }
+      throw err;
+    }
+  }
+
   return (
     <Box sx={{ minHeight: "100vh", display: "grid", placeItems: "center", p: 2 }}>
       <Card sx={{ width: "100%", maxWidth: 380 }}>
@@ -43,20 +75,73 @@ export default async function SignInPage({
                 Test trading ideas with pretend money before risking real money.
               </Typography>
             </div>
-            {error && (
-              <Alert severity="error">{ERRORS[error] ?? "Sign-in failed. Try again."}</Alert>
+            {message && <Alert severity="error">{message}</Alert>}
+            {methods.includes("password") && (
+              <form action={signInWithPassword} style={{ width: "100%" }}>
+                <Stack spacing={1.5}>
+                  <TextField
+                    name="username"
+                    label="User name"
+                    autoComplete="username"
+                    required
+                    fullWidth
+                    autoFocus
+                  />
+                  <TextField
+                    name="password"
+                    label="Password"
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                    fullWidth
+                  />
+                  <Button type="submit" variant="contained" fullWidth size="large">
+                    Sign in
+                  </Button>
+                </Stack>
+              </form>
             )}
-            <form
-              style={{ width: "100%" }}
-              action={async () => {
-                "use server";
-                await signIn("github", { redirectTo });
-              }}
-            >
-              <Button type="submit" variant="contained" fullWidth size="large">
-                Sign in with GitHub
-              </Button>
-            </form>
+            {methods.includes("password") && methods.length > 1 && (
+              <Divider flexItem sx={{ color: "text.secondary", typography: "body2" }}>
+                or
+              </Divider>
+            )}
+            {methods.includes("google") && (
+              <form
+                style={{ width: "100%" }}
+                action={async () => {
+                  "use server";
+                  await signIn("google", { redirectTo });
+                }}
+              >
+                <Button
+                  type="submit"
+                  variant={methods[0] === "google" ? "contained" : "outlined"}
+                  fullWidth
+                  size="large"
+                >
+                  Sign in with Google
+                </Button>
+              </form>
+            )}
+            {methods.includes("github") && (
+              <form
+                style={{ width: "100%" }}
+                action={async () => {
+                  "use server";
+                  await signIn("github", { redirectTo });
+                }}
+              >
+                <Button
+                  type="submit"
+                  variant={methods[0] === "github" ? "contained" : "outlined"}
+                  fullWidth
+                  size="large"
+                >
+                  Sign in with GitHub
+                </Button>
+              </form>
+            )}
           </Stack>
         </CardContent>
       </Card>

@@ -4,6 +4,7 @@ import {
   checkEmail,
   checkGitHubLogin,
   checkGitHubOAuth,
+  checkGoogleOAuth,
   checkMongo,
   checkOllama,
   mongoHostPort,
@@ -121,5 +122,22 @@ describe("checks", () => {
     expect(suggestedModel(16).name).toBe("gemma4:12b");
     expect(suggestedModel(8).name).toBe("gemma4:e4b");
     expect(nodeMajor("v22.1.0")).toBe(22);
+  });
+});
+
+describe("Google sign-in check", () => {
+  const id = "123-abc.apps.googleusercontent.com";
+  it("passes when Google only objects to the made-up code", async () => {
+    const r = await checkGoogleOAuth(id, "s", fakeFetch(400, { error: "invalid_grant" }));
+    expect(r.ok).toBe(true);
+  });
+  it("fails on a wrong ID/secret pair or a malformed ID", async () => {
+    expect((await checkGoogleOAuth(id, "s", fakeFetch(401, { error: "invalid_client" }))).ok).toBe(
+      false,
+    );
+    expect((await checkGoogleOAuth("nope", "s", fakeFetch(400, {}))).ok).toBe(false);
+  });
+  it("can't tell when offline", async () => {
+    expect((await checkGoogleOAuth(id, "s", failingFetch)).ok).toBe(null);
   });
 });

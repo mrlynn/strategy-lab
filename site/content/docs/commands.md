@@ -13,6 +13,7 @@ Run these in the Strategy Lab folder.
 | --- | --- |
 | `npm run setup` | The [setup wizard](setup-wizard.md). Safe to rerun. |
 | `npm run doctor` | [Checks](doctor.md) every setting and key, changes nothing. |
+| `npm run password` | Sets or changes the [sign-in](sign-in.md) user name and password. |
 | `npm install` | Installs or updates the libraries. Safe any time. |
 | `npm run db:setup` | Creates collections and indexes. Safe to rerun; run after updates. |
 

@@ -39,7 +39,7 @@ const FOOT: { title: string; items: { href: string; label: string; ext?: boolean
     title: "Install the stack",
     items: [
       { href: "/docs/mongodb/", label: "MongoDB" },
-      { href: "/docs/github-sign-in/", label: "GitHub sign-in" },
+      { href: "/docs/sign-in/", label: "Sign-in" },
       { href: "/docs/ollama/", label: "Local AI (Ollama)" },
       { href: "/docs/desktop-app/", label: "Desktop app" },
     ],

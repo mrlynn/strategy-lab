@@ -21,7 +21,7 @@ It takes a few minutes, quits a running copy first, and puts the app here:
 | Windows  | `%LOCALAPPDATA%\Programs\Strategy Lab` (no admin rights needed) | the Start menu, or the shortcut on your desktop |
 | Linux    | `~/.local/share/strategy-lab`, plus a menu entry and icon       | your applications menu                          |
 
-Sign in with GitHub in its window the first time.
+Sign in in its window the first time, the same way as in a browser.
 
 `npm run app:build` builds it without installing (into `apps/desktop/dist/`), and `npm run app`
 runs it straight from the code, for working on `apps/desktop` itself.

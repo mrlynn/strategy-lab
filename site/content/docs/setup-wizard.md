@@ -32,7 +32,7 @@ npm run setup
 | 1. Tools | Checks Node.js 22+, git, Homebrew (Mac) or winget (Windows), and how much memory you have | Yes |
 | 2. Libraries | Runs `npm install` (about 1 GB, a few minutes) | Yes |
 | 3. Database | MongoDB on this computer or a free Atlas cluster; offers to install and start it; tests the connection | Yes |
-| 4. Sign-in | Makes `AUTH_SECRET`, asks your GitHub user name, walks you through a GitHub OAuth app, tests it | Yes |
+| 4. Sign-in | Makes `AUTH_SECRET`, then sets up a password, Google or GitHub sign-in and tests it | Yes |
 | 5. Prices | Walks you through a free Alpaca paper trading account and tests the keys; optional Tiingo | Strongly recommended |
 | 6. News and Congress | SEC contact email, Finnhub key, Congress.gov key | Optional |
 | 7. Ask AI | Checks Ollama, offers to install it, suggests and downloads a model for your memory; optional Claude key | Optional |
@@ -64,10 +64,18 @@ Either way it connects and pings the database before going on. See [MongoDB](mon
 
 ### 4. Sign-in
 
-Strategy Lab only lets one GitHub account in: yours. The wizard makes a random `AUTH_SECRET`, asks your
-GitHub user name (and checks it exists), then walks you through registering a GitHub OAuth app and
-pasting its Client ID and secret. It tests them with GitHub before saving. See
-[GitHub sign-in](github-sign-in.md).
+Strategy Lab only lets one account in: yours. The wizard makes a random `AUTH_SECRET`, then asks how
+you want to sign in:
+
+- **A user name and password** (quickest): you type a password twice and only its hash is saved.
+  Change it later with `npm run password`.
+- **Google**: asks your Google email and walks you through a Google OAuth client, testing its ID and
+  secret with Google before saving.
+- **GitHub**: asks your GitHub user name (and checks it exists), then walks you through a GitHub
+  OAuth app, testing its ID and secret with GitHub before saving.
+
+You can add more than one; rerun the wizard to add another later. See
+[Sign-in](sign-in.md).
 
 ### 5. Prices
 

@@ -238,14 +238,14 @@ const INSTALL: Record<string, { refs: Ref[]; minutes: number; note: string }> = 
       "docs:introduction",
       "docs:git-and-node",
       "docs:mongodb",
-      "docs:github-sign-in",
+      "docs:sign-in",
       "docs:worker",
       "docs:configuration",
       "docs:worker-and-jobs",
       "docs:commands",
     ],
     minutes: 20,
-    note: "Prefer to wire it yourself? The manual guides cover every piece: Node 22, MongoDB 8 (local, Docker or Atlas), Auth.js with GitHub, the job-queue worker and every `.env.local` setting. `npm run doctor` checks your work.",
+    note: "Prefer to wire it yourself? The manual guides cover every piece: Node 22, MongoDB 8 (local, Docker or Atlas), Auth.js sign-in (password, Google or GitHub), the job-queue worker and every `.env.local` setting. `npm run doctor` checks your work.",
   },
 };
 
