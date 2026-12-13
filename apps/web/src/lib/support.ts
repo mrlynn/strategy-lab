@@ -1,0 +1,3 @@
+/** Where people can chip in. Change it here and both the sidebar and Settings follow. */
+export const SUPPORT_URL = "https://github.com/sponsors/mrlynn";
+export const SOURCE_URL = "https://github.com/mrlynn/strategy-lab";

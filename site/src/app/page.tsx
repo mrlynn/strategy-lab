@@ -5,7 +5,7 @@ import Container from "@mui/material/Container";
 import Link from "@mui/material/Link";
 import Paper from "@mui/material/Paper";
 import Typography from "@mui/material/Typography";
-import { REPO_URL } from "@/lib/site";
+import { REPO_URL, SUPPORT_URL } from "@/lib/site";
 import { lessons } from "@/lib/learn";
 
 const LESSON_COUNT = lessons.all().length;
@@ -766,6 +766,13 @@ npm run dev        # http://localhost:3000`}
             View on GitHub
           </Button>
         </Box>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 4 }}>
+          Strategy Lab is free, with nothing locked away. If it helps you,{" "}
+          <Link href={SUPPORT_URL} target="_blank" rel="noopener">
+            you can chip in
+          </Link>{" "}
+          toward its upkeep.
+        </Typography>
       </Container>
     </>
   );
