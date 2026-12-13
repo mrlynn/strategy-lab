@@ -2,6 +2,7 @@
   "name": "strategy-lab-site",
   "version": "0.1.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "description": "Marketing site and install guide for Strategy Lab (strategy-lab.mlynn.dev).",
   "scripts": {
     "dev": "next dev",

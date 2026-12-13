@@ -90,6 +90,10 @@ Rules the wizard follows:
 
 | Page                                          | Read it when                                                                                                     |
 | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| [The setup wizard](setup-wizard.md)           | You want to know what each of the nine steps asks for, and how to rerun it safely.                               |
+| [npm run doctor](doctor.md)                   | You want to check your setup, or read what a doctor result means.                                                |
+| [Your first hour](first-hour.md)              | You just signed in for the first time and want a guided tour.                                                    |
+| [Updating](updating.md)                       | You want the latest version.                                                                                     |
 | [Manual setup](manual-setup.md)               | You want to do every step by hand, or the wizard can't (Linux, unusual setups). Also: updating after `git pull`. |
 | [Settings file reference](configuration.md)   | You want to know what a line in `.env.local` does.                                                               |
 | [Data sources](data-sources.md)               | You want to know where each number comes from, what's free, the limits and the terms.                            |

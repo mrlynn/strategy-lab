@@ -2,6 +2,7 @@
   "name": "@strategy-lab/engine",
   "version": "0.0.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "description": "Pure backtest engine: no I/O, deterministic for a given strategy version and bars.",
   "exports": {

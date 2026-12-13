@@ -4,6 +4,10 @@ A personal lab for trading ideas: define a strategy as explicit rules, backtest 
 realistic costs and no look-ahead, run it forward on paper, and compare what you did against what the
 rules said. It never places live orders.
 
+> **Not financial advice.** Strategy Lab is a learning and research tool. It runs the rules you
+> write on past prices and reports what happened; it doesn't recommend trades. Past results don't
+> predict future ones.
+
 ## See it in 87 seconds
 
 [![Strategy Lab in 87 seconds: click to watch the demo video](docs/media/strategy-lab-demo-poster.jpg)](docs/media/strategy-lab-demo.mp4)
@@ -31,7 +35,7 @@ a worker dies, its job is requeued once the lease expires (up to `maxAttempts`, 
 The full guide is in [docs/setup](docs/setup/README.md). The short version:
 
 ```sh
-gh repo clone mrlynn/strategy-lab && cd strategy-lab
+git clone https://github.com/mrlynn/strategy-lab.git && cd strategy-lab
 ./scripts/bootstrap.sh   # new Mac: installs Homebrew and Node 22 if missing, then runs the wizard
 npm run setup            # the setup wizard, if you already have Node 22+
 npm run dev              # web app on http://localhost:3000, plus the worker
@@ -47,6 +51,10 @@ safe to rerun. `npm run doctor` checks the whole setup without changing anything
 | Guide                                                    | Covers                                                 |
 | -------------------------------------------------------- | ------------------------------------------------------ |
 | [Setup overview](docs/setup/README.md)                   | What the wizard does, the pieces and how they fit      |
+| [The setup wizard](docs/setup/setup-wizard.md)           | Each of the nine steps, what it asks, rerunning it     |
+| [npm run doctor](docs/setup/doctor.md)                   | Checking the setup and reading the results             |
+| [Your first hour](docs/setup/first-hour.md)              | A guided tour after you first sign in                  |
+| [Updating](docs/setup/updating.md)                       | Getting the latest version                             |
 | [Manual setup](docs/setup/manual-setup.md)               | Every step by hand; updating after `git pull`          |
 | [Settings file reference](docs/setup/configuration.md)   | Every `.env.local` variable                            |
 | [Data sources](docs/setup/data-sources.md)               | Each feed: what it gives, keys, limits, terms          |
@@ -353,3 +361,18 @@ the full list.
 `npm test` starts an in-memory MongoDB for the job queue tests, downloading a binary the first
 time. Set `MONGODB_TEST_URI` to use a server you already have instead; the tests create and drop
 their own database.
+
+## Contributing and security
+
+Ideas, bug reports and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). To report
+a security problem privately, see [SECURITY.md](SECURITY.md).
+
+## License
+
+Strategy Lab is free software under the [GNU Affero General Public License v3.0](LICENSE)
+(AGPL-3.0-only). You can use, study, change and share it. If you change it and let other people use
+your changed version over a network (for example as a website), you must offer them its source code
+under the same license.
+
+The license covers this code, not the data it downloads: each data source has its own terms (see
+[data sources](docs/setup/data-sources.md)).
