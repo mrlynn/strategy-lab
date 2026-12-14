@@ -1,4 +1,5 @@
 import Alert from "@mui/material/Alert";
+import { FIGURE } from "@/fonts";
 import Box from "@mui/material/Box";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
@@ -312,16 +313,12 @@ function MoverRow({ m }: { m: Mover }) {
           sx={{
             fontWeight: 700,
             color: signColor(m.dayChange),
-            fontVariantNumeric: "tabular-nums",
+            ...FIGURE,
           }}
         >
           {signedPct(m.dayChange, 1)}
         </Typography>
-        <Typography
-          variant="caption"
-          color="text.secondary"
-          sx={{ fontVariantNumeric: "tabular-nums" }}
-        >
+        <Typography variant="caption" color="text.secondary" sx={{ ...FIGURE }}>
           {m.dayGain != null ? `${signedMoney(m.dayGain)} for you` : money(m.close)}
         </Typography>
       </Box>

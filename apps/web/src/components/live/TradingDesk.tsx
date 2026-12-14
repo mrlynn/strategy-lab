@@ -1,6 +1,7 @@
 "use client";
 
 import Alert from "@mui/material/Alert";
+import { FIGURE } from "@/fonts";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
@@ -298,7 +299,7 @@ function QuoteBit({ q }: { q: LiveQuote | undefined }) {
   const p = priceOf(q);
   if (p == null) return null;
   return (
-    <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums" }}>
+    <Typography variant="body2" sx={{ ...FIGURE }}>
       {money(p)}{" "}
       <Box component="span" sx={{ color: tone(q?.changePct), fontWeight: 600 }}>
         {signedPct(q?.changePct, 2)}
@@ -347,14 +348,14 @@ function Watchlist({
                   sx={{ cursor: "pointer", "& td": { py: 0.5 } }}
                 >
                   <TableCell sx={{ fontWeight: 700 }}>{s}</TableCell>
-                  <TableCell align="right" sx={{ fontVariantNumeric: "tabular-nums" }}>
+                  <TableCell align="right" sx={{ ...FIGURE }}>
                     {money(priceOf(q))}
                   </TableCell>
                   <TableCell
                     align="right"
                     sx={{
                       color: tone(q?.changePct),
-                      fontVariantNumeric: "tabular-nums",
+                      ...FIGURE,
                       fontWeight: 600,
                     }}
                   >

@@ -1,6 +1,7 @@
 "use client";
 
 import Box from "@mui/material/Box";
+import { FIGURE } from "@/fonts";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Stack from "@mui/material/Stack";
@@ -56,10 +57,7 @@ export function GoalProgress({
             </Typography>
             {milestone && <MilestoneBadge milestone={milestone} />}
           </Stack>
-          <Typography
-            component="p"
-            sx={{ fontSize: "1.375rem", fontWeight: 600, fontVariantNumeric: "tabular-nums" }}
-          >
+          <Typography component="p" sx={{ fontSize: "1.375rem", fontWeight: 600, ...FIGURE }}>
             <RollingNumber text={money(worth, 0)} />
             <Box
               component="span"

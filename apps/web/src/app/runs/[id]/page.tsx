@@ -1,4 +1,5 @@
 import Accordion from "@mui/material/Accordion";
+import { FIGURE } from "@/fonts";
 import AccordionDetails from "@mui/material/AccordionDetails";
 import AccordionSummary from "@mui/material/AccordionSummary";
 import Alert from "@mui/material/Alert";
@@ -16,6 +17,7 @@ import {
   isFollowed,
   isObjectId,
   listTrades,
+  runNumber,
 } from "@strategy-lab/db";
 import { describeStrategy, drawdownSeries, monthlyReturns } from "@strategy-lab/engine";
 import { notFound } from "next/navigation";
@@ -39,6 +41,9 @@ import { MarketBeatCard } from "@/components/brand/MarketBeat";
 import { RollingNumber } from "@/components/brand/RollingNumber";
 import { toneOf } from "@/components/brand/rollFigures";
 import { marketBeat } from "@/lib/delight";
+import { LabReport } from "@/components/run/LabReport";
+import { ShareResult } from "@/components/run/ShareResult";
+import { runReport } from "@/lib/run-report";
 
 export const dynamic = "force-dynamic";
 
@@ -74,12 +79,14 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
   const db = getDb();
   const run = await getRun(db, id);
   if (!run) notFound();
-  const [strategy, version, tradeDocs, followed] = await Promise.all([
+  const [strategy, version, tradeDocs, followed, number] = await Promise.all([
     getStrategy(db, run.strategyId),
     getStrategyVersion(db, run.strategyVersionId),
     listTrades(db, run._id),
     isFollowed(db, run.strategyVersionId),
+    runNumber(db, run._id),
   ]);
+  const report = runReport(run, number, strategy, version);
   const trades = tradeDocs.map(toTradeItem);
   const equity = run.equity ?? [];
   const dd = drawdownSeries(equity);
@@ -125,7 +132,16 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
               {day(run.snapshotAsOf)}. Run {day(run.createdAt.toISOString())}.
             </>
           }
-          meta={<Chip size="small" label={`Version ${run.strategyVersion}`} />}
+          meta={
+            <>
+              <Chip
+                size="small"
+                label={`Run ${report.label}`}
+                sx={{ ...FIGURE, fontSize: "0.75rem" }}
+              />
+              <Chip size="small" label={`Version ${run.strategyVersion}`} />
+            </>
+          }
           actions={
             <>
               {version &&
@@ -152,6 +168,20 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
           }
         />
         <JumpBar />
+
+        <LabReport
+          label={report.label}
+          fields={report.fields}
+          checks={report.checks}
+          sealed={report.sealed}
+          signedBy={report.signedBy}
+          signedOn={report.signedOn}
+          actions={
+            run.status === "complete" ? (
+              <ShareResult runId={run._id.toHexString()} runLabel={report.label} />
+            ) : undefined
+          }
+        />
 
         {run.verdict && <VerdictBanner verdict={run.verdict} />}
 
@@ -200,7 +230,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
                     sx={{
                       fontSize: "1.75rem",
                       fontWeight: 600,
-                      fontVariantNumeric: "tabular-nums",
+                      ...FIGURE,
                     }}
                   >
                     <RollingNumber text={s.value} tone={toneOf(s.change)} />

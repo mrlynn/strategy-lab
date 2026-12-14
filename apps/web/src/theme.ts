@@ -1,5 +1,20 @@
 import type {} from "@mui/material/themeCssVarsAugmentation";
 import { alpha, createTheme, type Theme } from "@mui/material/styles";
+import { FIGURE, MONO_FONT } from "./fonts";
+
+declare module "@mui/material/styles" {
+  interface TypographyVariants {
+    figure: React.CSSProperties;
+  }
+  interface TypographyVariantsOptions {
+    figure?: React.CSSProperties;
+  }
+}
+declare module "@mui/material/Typography" {
+  interface TypographyPropsVariantOverrides {
+    figure: true;
+  }
+}
 
 /**
  * The look of the whole app, in the spirit of Apple's Human Interface
@@ -105,6 +120,14 @@ export const theme = createTheme({
       letterSpacing: "0.06em",
     },
     button: { textTransform: "none", fontWeight: 500, letterSpacing: 0, fontSize: "0.875rem" },
+    // A reading on an instrument: prices, percentages and metrics.
+    figure: {
+      ...FIGURE,
+      fontSize: "1.375rem",
+      lineHeight: 1.25,
+      fontWeight: 500,
+      letterSpacing: "-0.02em",
+    },
   },
   transitions: {
     easing: {
@@ -146,6 +169,11 @@ export const theme = createTheme({
           },
         },
         a: { color: t.vars?.palette.primary.main },
+        // Chart axes read like the scale on an instrument.
+        ".MuiChartsAxis-tickLabel, .MuiChartsAxis-tickLabel tspan": {
+          fontFamily: FIGURE.fontFamily,
+          fontFeatureSettings: FIGURE.fontFeatureSettings,
+        },
       }),
     },
     MuiPaper: {
@@ -324,6 +352,7 @@ export const theme = createTheme({
       },
     },
     MuiTypography: {
+      defaultProps: { variantMapping: { figure: "div" } },
       styleOverrides: {
         // Pages use the full window width, so cap paragraphs at a comfortable
         // reading length; tables, charts and grids still stretch. A page can
@@ -416,6 +445,10 @@ export const theme = createTheme({
           paddingTop: 10,
           paddingBottom: 10,
         }),
+        // Numbers sit in right-aligned columns: set them in the instrument face.
+        alignRight: {
+          "&.MuiTableCell-body": { ...FIGURE, fontSize: "0.78125rem", letterSpacing: "-0.01em" },
+        },
         head: ({ theme: t }) => ({
           fontSize: "0.75rem",
           fontWeight: 600,
@@ -570,5 +603,4 @@ export const theme = createTheme({
   },
 });
 
-export const MONO_FONT =
-  'ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace';
+export { MONO_FONT };

@@ -1,4 +1,5 @@
 import Box from "@mui/material/Box";
+import { FIGURE } from "@/fonts";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Stack from "@mui/material/Stack";
@@ -76,7 +77,7 @@ function PulseCard({ t }: { t: PulseTile }) {
                 fontSize: "1.5rem",
                 fontWeight: 600,
                 letterSpacing: "-0.02em",
-                fontVariantNumeric: "tabular-nums",
+                ...FIGURE,
                 lineHeight: 1.2,
               }}
             >
@@ -100,10 +101,7 @@ function PulseCard({ t }: { t: PulseTile }) {
               </Typography>
             )}
           </Stack>
-          <Typography
-            variant="body2"
-            sx={{ color, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}
-          >
+          <Typography variant="body2" sx={{ color, fontWeight: 600, ...FIGURE }}>
             {changeText(t)}
             {month && (
               <Typography

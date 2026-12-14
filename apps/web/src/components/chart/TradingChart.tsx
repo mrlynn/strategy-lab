@@ -1,6 +1,7 @@
 "use client";
 
 import Box from "@mui/material/Box";
+import { FIGURE, FIGURE_FONT } from "@/fonts";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
 import Stack from "@mui/material/Stack";
@@ -234,7 +235,7 @@ export function TradingChart({
       layout: {
         background: { type: ColorType.Solid, color: bg },
         textColor: text,
-        fontFamily: theme.typography.fontFamily,
+        fontFamily: FIGURE_FONT,
         panes: { separatorColor: gridColor, enableResize: true },
       },
       grid: { vertLines: { color: gridColor }, horzLines: { color: gridColor } },
@@ -662,7 +663,7 @@ export function TradingChart({
             pointerEvents: "none",
             fontSize: 12,
             lineHeight: 1.5,
-            fontVariantNumeric: "tabular-nums",
+            ...FIGURE,
             bgcolor: `${bg}cc`,
             px: 0.75,
             borderRadius: 1,

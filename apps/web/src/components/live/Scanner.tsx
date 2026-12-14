@@ -1,6 +1,7 @@
 "use client";
 
 import Alert from "@mui/material/Alert";
+import { FIGURE } from "@/fonts";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
@@ -229,7 +230,7 @@ export function Scanner() {
                           </Box>
                         </Stack>
                       </TableCell>
-                      <TableCell align="right" sx={{ fontVariantNumeric: "tabular-nums" }}>
+                      <TableCell align="right" sx={{ ...FIGURE }}>
                         {money(r.price)}
                       </TableCell>
                       <TableCell
@@ -237,18 +238,15 @@ export function Scanner() {
                         sx={{
                           color: tone(r.changePct),
                           fontWeight: 600,
-                          fontVariantNumeric: "tabular-nums",
+                          ...FIGURE,
                         }}
                       >
                         {signedPct(r.changePct)}
                       </TableCell>
-                      <TableCell
-                        align="right"
-                        sx={{ color: tone(r.gapPct), fontVariantNumeric: "tabular-nums" }}
-                      >
+                      <TableCell align="right" sx={{ color: tone(r.gapPct), ...FIGURE }}>
                         {signedPct(r.gapPct)}
                       </TableCell>
-                      <TableCell align="right" sx={{ fontVariantNumeric: "tabular-nums" }}>
+                      <TableCell align="right" sx={{ ...FIGURE }}>
                         {r.relVolume == null ? (
                           "—"
                         ) : (
