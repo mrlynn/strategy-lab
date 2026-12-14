@@ -13,7 +13,7 @@ window, if you build the desktop app).
 
 | | Needed | Better |
 | --- | --- | --- |
-| System | macOS, Windows 10 or 11, or Linux (Ubuntu, Debian, Fedora…) | A Mac with Apple silicon is what it's built and tested on most |
+| System | macOS, Windows 10 or 11, or Linux (Ubuntu, Debian, Fedora…) | Used daily on a Mac with Apple silicon. The setup and the app are tested automatically on Windows and Ubuntu |
 | Memory | 8 GB | 16 GB or more if you want Ask AI; 48 GB runs the best local model |
 | Disk | About 3 GB for the code, libraries and ten years of prices | 40 GB more for the largest AI model |
 | Internet | Any connection; the first price download is small | |
