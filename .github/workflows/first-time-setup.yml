@@ -32,6 +32,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+      - name: Remove GitHub's own MongoDB, so the wizard has to install it (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $apps = Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\* |
+            Where-Object { $_.DisplayName -like 'MongoDB *Server*' -or $_.DisplayName -match '^MongoDB \d' }
+          foreach ($app in $apps) {
+            "Removing $($app.DisplayName) $($app.PSChildName)"
+            $p = Start-Process msiexec -ArgumentList "/x $($app.PSChildName) /qn /norestart" -Wait -PassThru
+            if ($p.ExitCode -notin 0, 3010) { throw "msiexec exit $($p.ExitCode)" }
+          }
+          if (Get-Service MongoDB -ErrorAction SilentlyContinue) { throw "MongoDB is still there" }
       - name: Bootstrap, wizard, doctor, npm run dev
         run: node scripts/ci/setup-smoke.mjs
       - name: Menu entry (Linux)
