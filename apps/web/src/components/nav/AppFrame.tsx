@@ -51,7 +51,10 @@ import { SIDEBAR_WIDTH } from "@/theme";
 import { AlertToaster } from "../live/AlertToaster";
 import { StockSearch } from "../research/StockSearch";
 import { useGlobalAssistant } from "../assistant/GlobalAssistant";
+import { brandGradient } from "../brand/brand";
+import { BrandHairline } from "../brand/BrandRule";
 import { LAB_MARK_HOVER } from "../brand/LabMark";
+import { PageWatermark } from "../brand/PageWatermark";
 import { AppMark } from "./AppMark";
 import {
   FOOTER_ITEMS,
@@ -178,7 +181,18 @@ export function AppFrame({ onboarding, userName, signOutAction, ticker, children
         {sidebar(true)}
       </Drawer>
 
-      <Box component="main" sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+      <BrandHairline />
+      <Box
+        component="main"
+        sx={{
+          flex: 1,
+          minWidth: 0,
+          display: "flex",
+          flexDirection: "column",
+          position: "relative",
+        }}
+      >
+        <PageWatermark />
         {/* Small screens: a slim bar with the menu button. */}
         <Box
           sx={(t) => ({
@@ -206,6 +220,9 @@ export function AppFrame({ onboarding, userName, signOutAction, ticker, children
           id="assistant-page-content"
           sx={{
             width: "100%",
+            // Above the page watermark.
+            position: "relative",
+            zIndex: 1,
             // Every page uses the whole window, like the Trading desk. Long
             // paragraphs stay readable because the theme caps their line
             // length (see MuiTypography in theme.ts); tables, charts and
@@ -216,10 +233,42 @@ export function AppFrame({ onboarding, userName, signOutAction, ticker, children
           }}
         >
           {children}
+          <BrandFooter />
         </Box>
         <AlertToaster />
       </Box>
     </Box>
+  );
+}
+
+/** A quiet sign-off at the foot of every page: whose work this is, and what it is not. */
+function BrandFooter() {
+  return (
+    <Stack
+      component="footer"
+      direction="row"
+      sx={{
+        mt: 8,
+        pt: 2.5,
+        gap: 1.25,
+        alignItems: "center",
+        justifyContent: "center",
+        flexWrap: "wrap",
+        color: "text.secondary",
+        borderTop: "1px solid var(--mui-palette-divider)",
+        "@media print": { display: "none" },
+      }}
+    >
+      <Box sx={{ opacity: 0.85, display: "flex" }}>
+        <AppMark size={16} />
+      </Box>
+      <Typography variant="caption" sx={{ fontWeight: 600, color: "text.primary" }}>
+        Strategy Lab
+      </Typography>
+      <Typography variant="caption">
+        Runs on your own computer · For learning, not financial advice
+      </Typography>
+    </Stack>
   );
 }
 
@@ -361,6 +410,21 @@ function NavRow({ item, active }: { item: NavItem; active: boolean }) {
           py: 0.625,
           my: "1px",
           borderRadius: "8px",
+          position: "relative",
+          // The page you're on gets a small bar in the brand's colors.
+          ...(active && {
+            "&::before": {
+              content: '""',
+              position: "absolute",
+              left: 0,
+              top: 7,
+              bottom: 7,
+              width: 3,
+              borderRadius: 3,
+              backgroundImage: brandGradient("180deg"),
+              ...t.applyStyles("dark", { backgroundImage: brandGradient("180deg", true) }),
+            },
+          }),
           fontSize: 14,
           fontWeight: active ? 600 : 500,
           color: active ? t.vars!.palette.primary.main : t.vars!.palette.text.primary,

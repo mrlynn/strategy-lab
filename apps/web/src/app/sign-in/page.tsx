@@ -10,6 +10,8 @@ import Typography from "@mui/material/Typography";
 import { AuthError } from "next-auth";
 import { redirect } from "next/navigation";
 import { signIn } from "@/auth";
+import { BrandHairline } from "@/components/brand/BrandRule";
+import { PageWatermark } from "@/components/brand/PageWatermark";
 import { AppMark } from "@/components/nav/AppMark";
 import { signInMethods } from "@/env";
 
@@ -65,7 +67,9 @@ export default async function SignInPage({
 
   return (
     <Box sx={{ minHeight: "100vh", display: "grid", placeItems: "center", p: 2 }}>
-      <Card sx={{ width: "100%", maxWidth: 380 }}>
+      <BrandHairline />
+      <PageWatermark />
+      <Card sx={{ width: "100%", maxWidth: 380, position: "relative", zIndex: 1 }}>
         <CardContent sx={{ p: 4, "&:last-child": { pb: 4 } }}>
           <Stack spacing={2.5} sx={{ alignItems: "center", textAlign: "center" }}>
             <AppMark size={64} animation="intro" />

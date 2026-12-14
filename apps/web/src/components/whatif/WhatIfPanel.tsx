@@ -40,6 +40,7 @@ import {
 } from "@/lib/whatif";
 import type { DateWindow } from "@/components/chart/TradingChart";
 import { Stat } from "@/components/Stat";
+import { ChartSignature } from "@/components/brand/ChartSignature";
 
 type TabId = "once" | "monthly" | "drop" | "past";
 
@@ -169,7 +170,9 @@ function ValueChart({
         }
         grid={{ horizontal: true }}
         margin={{ right: 12 }}
-      />
+      >
+        <ChartSignature />
+      </LineChart>
     </Box>
   );
 }

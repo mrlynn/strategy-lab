@@ -41,6 +41,7 @@ import { subscribeQuotes } from "@/components/live/liveBus";
 import type { AlertView } from "@/lib/chart-types";
 import { money, signedPct } from "@/lib/format";
 import type { IntradayPayload } from "@/lib/live/intraday";
+import { ChartSignatureOverlay } from "../brand/ChartSignature";
 
 const UP = "#34C759";
 const DOWN = "#FF3B30";
@@ -415,6 +416,7 @@ export function IntradayChart({
 
       <Box sx={{ position: "relative", width: "100%", height: h }}>
         <Box ref={box} sx={{ position: "absolute", inset: 0 }} />
+        <ChartSignatureOverlay top={10} right={78} compact={compact} />
         {loading && !bars.length && (
           <Box sx={{ position: "absolute", inset: 0, display: "grid", placeItems: "center" }}>
             <LabLoader size={44} label="Loading the chart" />

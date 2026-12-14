@@ -6,6 +6,7 @@ import { useTheme } from "@mui/material/styles";
 import { ChartsReferenceLine } from "@mui/x-charts/ChartsReferenceLine";
 import { LineChart } from "@mui/x-charts/LineChart";
 import { useMemo } from "react";
+import { ChartSignature } from "@/components/brand/ChartSignature";
 
 export interface ChartPoint {
   date: string;
@@ -94,6 +95,7 @@ export function RunCharts({
         ]}
       >
         {testLine}
+        <ChartSignature />
       </LineChart>
 
       <Typography variant="subtitle1" sx={{ fontWeight: 600, mt: 3 }}>
@@ -131,6 +133,7 @@ export function RunCharts({
         sx={{ "& .MuiLineChart-area": { fillOpacity: 0.25 } }}
       >
         {testLine}
+        <ChartSignature />
       </LineChart>
     </Box>
   );

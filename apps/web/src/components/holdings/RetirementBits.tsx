@@ -20,6 +20,7 @@ import {
   deleteRetirementStatementAction,
   renameRetirementAccountAction,
 } from "@/app/holdings/retirement-actions";
+import { ChartSignature } from "@/components/brand/ChartSignature";
 
 const toDate = (d: string) => new Date(`${d}T00:00:00Z`);
 const fmtDay = (d: Date) =>
@@ -95,7 +96,9 @@ export function RetirementHistoryChart({
               valueFormatter: dollars,
             })),
         ]}
-      />
+      >
+        <ChartSignature />
+      </LineChart>
     </Box>
   );
 }

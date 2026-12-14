@@ -29,6 +29,7 @@ import {
 } from "@/lib/risk";
 import { fillForward } from "@/lib/whatif";
 import { RangePicker } from "./RangePicker";
+import { ChartSignature } from "@/components/brand/ChartSignature";
 
 const toDate = (d: string) => new Date(`${d}T00:00:00Z`);
 
@@ -173,7 +174,9 @@ export function RiskView({ data, onShow }: { data: ChartData; onShow: (w: DateWi
             sx={{ "& .MuiLineChart-area": { fillOpacity: 0.3 } }}
             grid={{ horizontal: true }}
             margin={{ right: 12 }}
-          />
+          >
+            <ChartSignature />
+          </LineChart>
         </Box>
       </Box>
 
@@ -211,7 +214,9 @@ export function RiskView({ data, onShow }: { data: ChartData; onShow: (w: DateWi
             ]}
             grid={{ horizontal: true }}
             margin={{ right: 12 }}
-          />
+          >
+            <ChartSignature />
+          </LineChart>
         </Box>
       </Box>
 

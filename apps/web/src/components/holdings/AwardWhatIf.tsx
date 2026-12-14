@@ -26,6 +26,7 @@ import {
 } from "@strategy-lab/shared";
 import { useMemo, useState, type ReactNode } from "react";
 import { day, money, signedPct } from "@/lib/format";
+import { ChartSignature } from "@/components/brand/ChartSignature";
 
 /** "Schedule" and "What if" tabs on a stock award card. */
 export function AwardTabs({ schedule, whatIf }: { schedule: ReactNode; whatIf: ReactNode }) {
@@ -257,7 +258,9 @@ export function AwardWhatIf({
                   valueFormatter: (v) => (v == null ? "" : money(v, 0)),
                 },
               ]}
-            />
+            >
+              <ChartSignature />
+            </LineChart>
           </Box>
 
           <Box sx={{ overflowX: "auto" }}>

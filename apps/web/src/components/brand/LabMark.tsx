@@ -3,6 +3,7 @@
 import { keyframes } from "@emotion/react";
 import Box from "@mui/material/Box";
 import { useId } from "react";
+import { BRAND, CHART_PATH, FLASK_PATH, LIP_PATH } from "./brand";
 import { duration, easing, loaderDelay } from "./motion";
 
 /**
@@ -26,15 +27,10 @@ export type LabMarkAnimation = "none" | "intro" | "brew";
 /** Put this class on a link or button to make a `hover` mark react to it. */
 export const LAB_MARK_HOVER = "LabMark-hoverRoot";
 
-const INDIGO = "#343369";
-const MINT = "#8BD5BA";
-const APRICOT = "#F2B18F";
-const SHEEN = "#E4F7EF";
-
-const FLASK =
-  "M422 258 C438 304 432 334 405 366 L324 452 C277 505 255 547 255 595 C255 666 306 716 377 716 H647 C718 716 769 666 769 595 C769 547 747 505 700 452 L619 366 C592 334 586 304 602 258";
-const LIP = "M396 256 H628";
-const CHART = "M344 626 L426 562 L503 600 L603 514 L671 550";
+const { indigo: INDIGO, mint: MINT, apricot: APRICOT, sheen: SHEEN } = BRAND;
+const FLASK = FLASK_PATH;
+const LIP = LIP_PATH;
+const CHART = CHART_PATH;
 
 /** Liquid surface: an even wave two periods wider than the flask, so it can slide. */
 const WAVE = (() => {
@@ -224,7 +220,9 @@ export function LabMark({
           "& .lm-bubble": {
             transform: "none",
             transition: "none",
-            animation: brewing ? `${bubblePulse} ${d(duration.brew)} ${easing.float} infinite` : "none",
+            animation: brewing
+              ? `${bubblePulse} ${d(duration.brew)} ${easing.float} infinite`
+              : "none",
           },
           "& .lm-fizz, & .lm-sheen": { animation: "none", opacity: 0 },
           [`.${LAB_MARK_HOVER}:hover & .lm-bubble`]: { transform: "none" },
