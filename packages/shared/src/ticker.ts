@@ -12,10 +12,36 @@ export interface TickerSettings {
   flash: boolean;
   /** A tiny chart of the day next to each price. */
   chart: boolean;
+  /** Desktop app only: the same prices in the Mac menu bar (the system tray on Windows and Linux). */
+  menuBar: boolean;
+  /** How the menu bar shows them: sliding past like the strip, or one stock at a time. */
+  menuBarStyle: MenuBarStyle;
+}
+
+/** "scroll" slides the prices past; "cycle" shows one stock at a time. */
+export type MenuBarStyle = "scroll" | "cycle";
+
+export const MENU_BAR_STYLES: { value: MenuBarStyle; label: string; hint: string }[] = [
+  { value: "scroll", label: "Scrolling", hint: "Prices slide past, like the strip in the app" },
+  {
+    value: "cycle",
+    label: "One at a time",
+    hint: "Shows one stock, then the next every few seconds",
+  },
+];
+
+export function isMenuBarStyle(x: unknown): x is MenuBarStyle {
+  return x === "scroll" || x === "cycle";
 }
 
 /** Defaults for the switches added after the ticker first shipped. */
-export const TICKER_SWITCH_DEFAULTS = { live: true, flash: true, chart: true } as const;
+export const TICKER_SWITCH_DEFAULTS = {
+  live: true,
+  flash: true,
+  chart: true,
+  /** Off until you switch it on in Settings. */
+  menuBar: false,
+} as const;
 
 /** Fills in anything missing from older saved settings and drops junk. */
 export function normalizeTickerSettings(input: Partial<TickerSettings>): TickerSettings {
@@ -27,6 +53,8 @@ export function normalizeTickerSettings(input: Partial<TickerSettings>): TickerS
     live: bool(input.live, TICKER_SWITCH_DEFAULTS.live),
     flash: bool(input.flash, TICKER_SWITCH_DEFAULTS.flash),
     chart: bool(input.chart, TICKER_SWITCH_DEFAULTS.chart),
+    menuBar: bool(input.menuBar, TICKER_SWITCH_DEFAULTS.menuBar),
+    menuBarStyle: isMenuBarStyle(input.menuBarStyle) ? input.menuBarStyle : "scroll",
   };
 }
 
@@ -70,6 +98,7 @@ export function defaultTickerSettings(ownSymbols: readonly string[]): TickerSett
     symbols: cleanTickerList([...TICKER_STARTERS, ...ownSymbols]),
     speed: "normal",
     ...TICKER_SWITCH_DEFAULTS,
+    menuBarStyle: "scroll",
   };
 }
 

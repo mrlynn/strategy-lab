@@ -33,6 +33,8 @@ describe("ticker settings", () => {
       live: true,
       flash: true,
       chart: true,
+      menuBar: false,
+      menuBarStyle: "scroll",
     });
   });
 
@@ -44,6 +46,20 @@ describe("ticker settings", () => {
       live: true,
       flash: true,
       chart: true,
+      menuBar: false,
+      menuBarStyle: "scroll",
     });
+  });
+
+  it("keeps the menu bar ticker off unless it was switched on", () => {
+    const old = normalizeTickerSettings({ symbols: ["SPY"] });
+    expect(old.menuBar).toBe(false);
+    expect(old.menuBarStyle).toBe("scroll");
+    const on = normalizeTickerSettings({ menuBar: true, menuBarStyle: "cycle" });
+    expect(on.menuBar).toBe(true);
+    expect(on.menuBarStyle).toBe("cycle");
+    expect(normalizeTickerSettings({ menuBarStyle: "sideways" as never }).menuBarStyle).toBe(
+      "scroll",
+    );
   });
 });

@@ -12,6 +12,7 @@ import { TICKER_STARTERS } from "@strategy-lab/shared";
 import { PageExplainer } from "@/components/PageExplainer";
 import { AutoRefresh } from "@/components/run/AutoRefresh";
 import { getDb } from "@/lib/db";
+import { inDesktopApp } from "@/lib/desktop";
 import { alpacaKeys } from "@/lib/live/alpaca";
 import { finnhubKey } from "@/lib/live/finnhub";
 import { ETF_NAMES } from "@/lib/format";
@@ -88,6 +89,16 @@ export default async function TickerSettingsPage() {
           own={own}
           starters={[...TICKER_STARTERS]}
           liveSources={{ alpaca: alpacaKeys() != null, finnhub: finnhubKey() != null }}
+          desktop={{
+            inApp: inDesktopApp(),
+            // The server runs on the same computer as the app.
+            os:
+              process.platform === "darwin"
+                ? "mac"
+                : process.platform === "win32"
+                  ? "windows"
+                  : "linux",
+          }}
         />
       </Stack>
     </>

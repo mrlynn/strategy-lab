@@ -21,6 +21,7 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { getDb } from "@/lib/db";
 import { HIDDEN_NOTES_COOKIE } from "@/lib/page-notes";
+import { tickerSettingsChanged } from "@/lib/desktop";
 import { requireSession } from "@/lib/session";
 
 export type SettingsOutcome<K extends SettingsSection> =
@@ -106,6 +107,7 @@ export async function saveTicker(input: TickerSettings): Promise<{ downloading: 
   await requireSession();
   const db = getDb();
   const saved = await saveTickerSettings(db, input);
+  tickerSettingsChanged();
   const last = await lastBarDates(db, saved.symbols);
   const missing = saved.symbols.filter((s) => last[s] == null);
   const notFound = new Set(

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="220 216 584 584">
+  <!-- The flask mark in black on clear: macOS recolors it for light and dark menu bars. -->
+  <g fill="none" stroke="#000" stroke-width="64" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M422 258 C438 304 432 334 405 366 L324 452 C277 505 255 547 255 595 C255 666 306 716 377 716 H647 C718 716 769 666 769 595 C769 547 747 505 700 452 L619 366 C592 334 586 304 602 258"/>
+    <path d="M396 256 H628"/>
+    <path d="M344 626 L426 562 L503 600 L603 514 L671 550" stroke-width="44"/>
+  </g>
+  <circle cx="548" cy="448" r="34" fill="#000"/>
+</svg>

@@ -36,8 +36,11 @@ export async function saveTickerSettings(db: Db, input: TickerSettings): Promise
   return ticker;
 }
 
-/** Saved ticker symbols, for the nightly price refresh (empty if never saved or switched off). */
+/**
+ * Saved ticker symbols, for the nightly price refresh (empty if never saved, or
+ * if both the strip and the menu bar ticker are switched off).
+ */
 export async function savedTickerSymbols(db: Db): Promise<string[]> {
   const doc = await appStateCollection(db).findOne({ _id: ID });
-  return doc?.ticker?.enabled ? doc.ticker.symbols : [];
+  return doc?.ticker?.enabled || doc?.ticker?.menuBar ? doc.ticker.symbols : [];
 }
