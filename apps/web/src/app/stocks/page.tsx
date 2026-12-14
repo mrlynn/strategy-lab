@@ -13,6 +13,7 @@ import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import { listMyStocks } from "@strategy-lab/db";
 import { positionOf, sharesText, type MyStockStatus } from "@strategy-lab/shared";
+import { EmptyState } from "@/components/EmptyState";
 import { SignedMoney } from "@/components/holdings/PortfolioSummary";
 import { AppShell } from "@/components/AppShell";
 import { LinkButton, TextLink } from "@/components/links";
@@ -118,9 +119,10 @@ export default async function MyStocksPage() {
         </Card>
 
         {stocks.length === 0 ? (
-          <Alert severity="info">
-            Nothing here yet. Type a ticker above, for example AAPL for Apple.
-          </Alert>
+          <EmptyState title="No stocks on your list yet">
+            Type a ticker above, for example AAPL for Apple, and the lab starts collecting its
+            prices.
+          </EmptyState>
         ) : (
           <Card>
             <Table>

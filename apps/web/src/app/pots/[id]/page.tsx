@@ -15,6 +15,7 @@ import { AGGRESSIVE_EXAMPLES } from "@strategy-lab/engine";
 import { glossaryEntry } from "@strategy-lab/shared";
 import { ObjectId } from "mongodb";
 import { notFound } from "next/navigation";
+import { EmptyState } from "@/components/EmptyState";
 import { ActionButton } from "@/components/ActionButton";
 import { AppShell } from "@/components/AppShell";
 import { TextLink, TickerLink } from "@/components/links";
@@ -28,16 +29,48 @@ import { latestRunsByStrategy, recordLine } from "@/lib/records";
 import { deletePotAction, stopPotAction } from "../actions";
 import { PageHeader } from "@/components/PageHeader";
 import { Stat } from "@/components/Stat";
+import { MilestoneBadge, MilestoneGlow } from "@/components/brand/Milestone";
+import { potMilestone, type Milestone } from "@/lib/delight";
 
 export const dynamic = "force-dynamic";
 
-function Tile({ label, value, sub }: { label: React.ReactNode; value: string; sub?: string }) {
+function Tile({
+  label,
+  value,
+  sub,
+  change,
+  milestone,
+  celebrateId,
+}: {
+  label: React.ReactNode;
+  value: string;
+  sub?: string;
+  change?: number;
+  milestone?: Milestone | null;
+  celebrateId?: string;
+}) {
   return (
-    <Card sx={{ flex: 1 }}>
-      <CardContent>
-        <Stat label={label} value={value} {...(sub ? { sub } : {})} />
-      </CardContent>
-    </Card>
+    <MilestoneGlow milestone={milestone ?? null} celebrateId={celebrateId} sx={{ flex: 1 }}>
+      <Card sx={{ height: "100%" }}>
+        <CardContent>
+          <Stat
+            label={
+              milestone ? (
+                <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                  <span>{label}</span>
+                  <MilestoneBadge milestone={milestone} />
+                </Stack>
+              ) : (
+                label
+              )
+            }
+            value={value}
+            change={change}
+            {...(sub ? { sub } : {})}
+          />
+        </CardContent>
+      </Card>
+    </MilestoneGlow>
   );
 }
 
@@ -57,6 +90,9 @@ export default async function PotPage({ params }: { params: Promise<{ id: string
   const s = pot.latest;
   const days = s?.curve.length ?? 0;
   const diff = s ? s.value - s.benchmarkValue : 0;
+  const milestone = s
+    ? potMilestone({ totalReturn: s.totalReturn, benchmarkReturn: s.benchmarkReturn, days })
+    : null;
   const reasonTerm = (r: string) => glossaryEntry(r)?.term ?? r;
 
   return (
@@ -100,9 +136,9 @@ export default async function PotPage({ params }: { params: Promise<{ id: string
         {pot.error && <Alert severity="error">The last update failed: {pot.error}</Alert>}
 
         {!s ? (
-          <Alert severity="info">
-            Working out the first update… this page refreshes by itself.
-          </Alert>
+          <EmptyState scene="brewing" title="Working out the first update">
+            The lab is replaying the rules over the stored prices. This page refreshes by itself.
+          </EmptyState>
         ) : (
           <>
             {days === 0 && (
@@ -123,6 +159,9 @@ export default async function PotPage({ params }: { params: Promise<{ id: string
               <Tile
                 label="Pot value"
                 value={money(s.value, 0)}
+                change={s.totalReturn}
+                milestone={milestone}
+                celebrateId={milestone ? `pot:${id}:${milestone.id}` : undefined}
                 sub={`${signedPct(s.totalReturn)} since the start`}
               />
               <Tile

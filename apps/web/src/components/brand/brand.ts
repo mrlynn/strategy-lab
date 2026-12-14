@@ -15,6 +15,8 @@ export const BRAND = {
   mint: "#8BD5BA",
   /** Mint deep enough to read as a line on white. */
   mintDeep: "#3E9C7C",
+  /** Mint dark enough for small text on a mint tint (WCAG AA). */
+  mintInk: "#2A7259",
   /** The discovery bubble. */
   apricot: "#F2B18F",
   /** Highlight that runs along the market line while the mark is working. */

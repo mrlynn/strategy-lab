@@ -1,4 +1,3 @@
-import Alert from "@mui/material/Alert";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Chip from "@mui/material/Chip";
@@ -16,6 +15,7 @@ import {
   recentAlertEvents,
   stockNotesCollection,
 } from "@strategy-lab/db";
+import { EmptyState } from "@/components/EmptyState";
 import { ActionButton } from "@/components/ActionButton";
 import { AppShell } from "@/components/AppShell";
 import { PageExplainer } from "@/components/PageExplainer";
@@ -72,10 +72,11 @@ export default async function WatchlistPage() {
               Waiting ({active.length})
             </Typography>
             {active.length === 0 ? (
-              <Alert severity="info">
-                No alerts yet. Open a stock from <TextLink href="/research">Research</TextLink> or{" "}
+              <EmptyState compact scene="search" title="No alerts waiting">
+                Open a stock from <TextLink href="/research">Research</TextLink> or{" "}
                 <TextLink href="/stocks">My stocks</TextLink> and add one under “Alerts and notes”.
-              </Alert>
+                The lab watches the price for you.
+              </EmptyState>
             ) : (
               <Table size="small">
                 <TableHead>
@@ -227,10 +228,10 @@ export default async function WatchlistPage() {
               Recent notes
             </Typography>
             {notes.length === 0 ? (
-              <Typography color="text.secondary">
-                No notes yet. Add them under “Alerts and notes” on any stock&apos;s page; they show
-                as dots on its chart.
-              </Typography>
+              <EmptyState compact title="No notes yet">
+                Add them under “Alerts and notes” on any stock&apos;s page; they show as dots on its
+                chart.
+              </EmptyState>
             ) : (
               <Table size="small">
                 <TableBody>

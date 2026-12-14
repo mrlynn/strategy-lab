@@ -24,12 +24,14 @@ import {
 import { GoalChart, type GoalChartLine } from "@/components/goal/GoalChart";
 import { GoalForm } from "@/components/goal/GoalForm";
 import { GoalMixes, type MixCardData } from "@/components/goal/GoalMixes";
+import { GoalProgress } from "@/components/goal/GoalProgress";
 import { yearsText } from "@/components/goal/years";
 import { JumpBar } from "@/components/JumpBar";
 import { LinkButton, TextLink } from "@/components/links";
 import { PageExplainer } from "@/components/PageExplainer";
 import { PageHeader } from "@/components/PageHeader";
 import { Stat } from "@/components/Stat";
+import { EmptyState } from "@/components/EmptyState";
 import { Term } from "@/components/Term";
 import { day, money, pct, signedPct } from "@/lib/format";
 import { loadGoalView, type GoalPathId, type GoalPathView } from "@/lib/goal";
@@ -311,6 +313,15 @@ export default async function GoalPage() {
           </CardContent>
         </Card>
 
+        {v.owned && (
+          <GoalProgress
+            worth={v.owned.worth}
+            asOf={v.owned.asOf}
+            start={g.start}
+            target={g.target}
+          />
+        )}
+
         <Card sx={{ borderLeft: 4, borderColor: "primary.main" }}>
           <CardContent>
             <Typography variant="h2" gutterBottom data-jump-label="Short version">
@@ -351,9 +362,9 @@ export default async function GoalPage() {
             {lines.length ? (
               <GoalChart lines={lines} years={years} />
             ) : (
-              <Typography color="text.secondary">
-                No fund prices yet. Use the download buttons below.
-              </Typography>
+              <EmptyState compact scene="brewing" title="No fund prices yet">
+                Use the download buttons below; the lines draw themselves once prices arrive.
+              </EmptyState>
             )}
             <TableContainer sx={{ mt: 2 }}>
               <Table size="small">
