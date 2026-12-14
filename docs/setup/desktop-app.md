@@ -43,7 +43,15 @@ Windows SmartScreen may say it "protected your PC". Choose **More info › Run a
 - **Port:** it uses port 3000 when free. If `npm run dev` already has it, the app picks another
   port, so both can run at once.
 - **Closing the window:** on a Mac it keeps running in the background, like Mail; quit with ⌘Q to
-  stop the server and worker. On Windows and Linux, closing the window quits.
+  stop the server and worker. On Windows and Linux, closing the window quits (unless the tray
+  ticker below is on).
+- **Ticker in the menu bar (optional, off by default):** switch it on in **Settings > Price
+  ticker**. On a Mac the ticker's prices slide across the menu bar next to a small flask icon
+  (or show one stock at a time), even with the window closed; click it for every price, pause it,
+  or open a stock. It holds still while the pointer is over it, the screen is locked or the Mac
+  sleeps. Windows and Linux can't show moving text in the tray, so there it's a tray icon: hover
+  for a line of prices, click for the full list, and closing the window keeps the app running in
+  the tray (choose **Quit** there to stop it).
 - **Help menu:** Open in Browser, Show Logs, and Restart Server and Worker (use it after editing
   `.env.local`). Settings is under the app menu on a Mac (⌘,) and under **File** elsewhere
   (Ctrl+,).
