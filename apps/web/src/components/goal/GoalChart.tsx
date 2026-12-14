@@ -2,6 +2,7 @@
 
 import Box from "@mui/material/Box";
 import { LineChart } from "@mui/x-charts/LineChart";
+import { ChartSignature } from "@/components/brand/ChartSignature";
 
 export interface GoalChartLine {
   id: string;
@@ -47,7 +48,9 @@ export function GoalChart({ lines, years }: { lines: GoalChartLine[]; years: num
           valueFormatter: pctText,
         }))}
         grid={{ horizontal: true }}
-      />
+      >
+        <ChartSignature />
+      </LineChart>
     </Box>
   );
 }

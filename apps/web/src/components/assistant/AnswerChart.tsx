@@ -18,6 +18,7 @@ import { LineChart } from "@mui/x-charts/LineChart";
 import { PieChart } from "@mui/x-charts/PieChart";
 import type { ChartDataset, ChartUnit } from "@strategy-lab/shared";
 import { useMemo, useState } from "react";
+import { ChartSignature } from "@/components/brand/ChartSignature";
 
 /**
  * Categorical colors in a fixed order (validated for color-blind separation),
@@ -107,6 +108,7 @@ function Plot({ d, height }: { d: ChartDataset; height: number }) {
             labelStyle={{ fontSize: 11, fill: theme.palette.text.secondary }}
           />
         )}
+        <ChartSignature />
       </LineChart>
     );
   }
@@ -144,6 +146,7 @@ function Plot({ d, height }: { d: ChartDataset; height: number }) {
           {...(d.horizontal ? { x: 0 } : { y: 0 })}
           lineStyle={{ stroke: theme.palette.divider }}
         />
+        <ChartSignature />
       </BarChart>
     );
   }
@@ -171,7 +174,9 @@ function Plot({ d, height }: { d: ChartDataset; height: number }) {
         },
       ]}
       sx={{ "& .MuiPieChart-arcLabel": { fill: "#fff", fontSize: 12, fontWeight: 600 } }}
-    />
+    >
+      <ChartSignature />
+    </PieChart>
   );
 }
 

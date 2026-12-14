@@ -1,6 +1,7 @@
 import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
+import { BrandRule } from "./brand/BrandRule";
 
 /**
  * The top of every page, laid out the same way everywhere: an optional small
@@ -29,6 +30,9 @@ export function PageHeader({
       sx={{ gap: 2, alignItems: { xs: "stretch", sm: "flex-start" } }}
     >
       <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Box sx={{ mb: 1.25 }}>
+          <BrandRule />
+        </Box>
         {eyebrow && (
           <Typography
             variant="overline"
@@ -61,7 +65,7 @@ export function PageHeader({
             alignItems: "center",
             flexShrink: 0,
             // Line the buttons up with the title, not the bottom of the block.
-            mt: { sm: eyebrow ? 3.25 : 0.5 },
+            mt: { sm: eyebrow ? 4.75 : 2 },
           }}
         >
           {actions}

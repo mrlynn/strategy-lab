@@ -35,6 +35,7 @@ import { Term } from "@/components/Term";
 import type { AlertView, ChartData, NoteView } from "@/lib/chart-types";
 import { day, int, money, signedPct } from "@/lib/format";
 import { changeBetween, indexOnOrAfter, indexOnOrBefore } from "@/lib/whatif";
+import { ChartSignatureOverlay } from "../brand/ChartSignature";
 
 export interface DateWindow {
   from: string;
@@ -651,6 +652,7 @@ export function TradingChart({
           ref={box}
           sx={{ position: "absolute", inset: 0, cursor: measureOn ? "crosshair" : "default" }}
         />
+        <ChartSignatureOverlay top={10} right={78} />
         <Box
           sx={{
             position: "absolute",

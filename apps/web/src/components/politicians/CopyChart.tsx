@@ -3,6 +3,7 @@
 import { useTheme } from "@mui/material/styles";
 import { LineChart } from "@mui/x-charts/LineChart";
 import { useMemo } from "react";
+import { ChartSignature } from "@/components/brand/ChartSignature";
 
 const toDate = (d: string) => new Date(`${d}T00:00:00Z`);
 const fmtDay = (d: Date) =>
@@ -50,6 +51,8 @@ export function CopyChart({
           valueFormatter: dollars,
         },
       ]}
-    />
+    >
+      <ChartSignature />
+    </LineChart>
   );
 }

@@ -12,6 +12,7 @@ import { useMemo } from "react";
 import { Term } from "@/components/Term";
 import { pct, signedPct } from "@/lib/format";
 import { growthStats, rebase } from "@/lib/growth";
+import { ChartSignature } from "@/components/brand/ChartSignature";
 
 export interface GrowthLine {
   symbol: string;
@@ -126,6 +127,7 @@ export function GrowthChart({
           margin={{ right: 16 }}
         >
           <ChartsReferenceLine y={0} lineStyle={{ strokeDasharray: "4 4" }} />
+          <ChartSignature />
         </LineChart>
       </Box>
       <Table size="small" sx={{ mt: 1 }}>

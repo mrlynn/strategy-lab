@@ -9,6 +9,7 @@ import { useTheme } from "@mui/material/styles";
 import { LineChart } from "@mui/x-charts/LineChart";
 import { useMemo, useState } from "react";
 import { signedPct } from "@/lib/format";
+import { ChartSignature } from "@/components/brand/ChartSignature";
 
 const RANGES = [
   { key: "1M", label: "1 month", bars: 21 },
@@ -126,7 +127,9 @@ export function QuickLookChart({
             "& .MuiLineChart-area": { fillOpacity: 0.14 },
             "& .MuiLineChart-line": { strokeWidth: 2 },
           }}
-        />
+        >
+          <ChartSignature />
+        </LineChart>
       </Box>
     </Box>
   );
