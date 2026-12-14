@@ -766,10 +766,23 @@ async function startOllama() {
   } else {
     startInBackground(cmd, ["serve"]);
   }
-  for (let i = 0; i < 15; i++) {
-    if ((await checkOllama(get("OLLAMA_HOST"))).ok) return;
+  if (await waitForOllama(15)) return;
+  // Installed, but nothing started it: a Linux without systemd (like some WSL
+  // setups), or a Windows or Mac app that didn't open. Run the server directly.
+  const installed = ollamaCmd();
+  if (!installed) return;
+  startInBackground(installed, ["serve"]);
+  if (await waitForOllama(15))
+    info("Started Ollama for now. If Ask AI can't find it after a restart, run: ollama serve");
+}
+
+/** Wait up to `seconds` for Ollama to answer. */
+async function waitForOllama(seconds) {
+  for (let i = 0; i < seconds; i++) {
+    if ((await checkOllama(get("OLLAMA_HOST"))).ok) return true;
     await new Promise((r) => setTimeout(r, 1000));
   }
+  return false;
 }
 
 async function stepAi() {
