@@ -115,12 +115,13 @@ const [appDir] = await packager({
   overwrite: true,
   asar: false,
   prune: false,
-  // Only main.cjs, loading.html, package.json, app-config.json and the window
-  // icon go in the app.
+  // Only main.cjs (and the menu-bar*.cjs it loads), loading.html, package.json,
+  // app-config.json, the window icon and the menu bar icon go in the app.
   ignore: (file) =>
     /^\/(node_modules|dist|build|scripts)(\/|$)/.test(file) ||
     /^\/README\.md$/.test(file) ||
-    (/^\/assets\/./.test(file) && file !== "/assets/icon.png"),
+    /\.test\.mjs$/.test(file) ||
+    (/^\/assets\/./.test(file) && !/^\/assets\/(icon|trayTemplate(@2x)?)\.png$/.test(file)),
 });
 
 let builtApp = appDir;

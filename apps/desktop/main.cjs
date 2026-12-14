@@ -13,10 +13,12 @@
 
 const { app, BrowserWindow, Menu, shell, nativeTheme } = require("electron");
 const { spawn, execFileSync } = require("node:child_process");
+const { randomBytes } = require("node:crypto");
 const fs = require("node:fs");
 const net = require("node:net");
 const path = require("node:path");
 const util = require("node:util");
+const { createMenuBarTicker } = require("./menu-bar.cjs");
 
 const APP_NAME = "Strategy Lab";
 const PREFERRED_PORT = 3000;
@@ -25,6 +27,9 @@ const IS_MAC = process.platform === "darwin";
 const IS_WINDOWS = process.platform === "win32";
 // CI: start everything, check the server answers and the worker stays up, then quit.
 const SMOKE = process.env.STRATEGY_LAB_SMOKE === "1";
+// Lets the menu bar ticker read prices from our own server without a browser
+// sign-in. New every launch, and only ever passed to the server we start.
+const DESKTOP_TOKEN = randomBytes(32).toString("hex");
 
 app.setName(APP_NAME);
 // The window loads http://localhost:<port> (sign-in apps are registered for
@@ -484,6 +489,7 @@ async function boot() {
       // Sign-in links must point back at this port.
       AUTH_URL: serverUrl,
       AUTH_TRUST_HOST: "true",
+      STRATEGY_LAB_DESKTOP_TOKEN: DESKTOP_TOKEN,
     },
   );
   web.once("exit", (code) => {
@@ -505,6 +511,8 @@ async function boot() {
       path.join(LOG_DIR, "web.log"),
     );
   }
+  // The menu bar ticker (it stays hidden unless it's switched on in Settings).
+  menuBar?.connect(`http://${HOST}:${port}`, DESKTOP_TOKEN);
   if (win && !win.isDestroyed()) await win.loadURL(serverUrl);
   if (SMOKE) smokeCheck();
 }
@@ -523,6 +531,7 @@ function smokeCheck() {
 async function restart() {
   serverUrl = null;
   workerRestarts = 0;
+  menuBar?.disconnect();
   await stopAll();
   // The server may come back on another port, so extra windows would go stale.
   for (const w of extraWindows) w.close();
@@ -737,16 +746,49 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
+// ---------------------------------------------------------------- menu bar
+
+/** @type {ReturnType<typeof createMenuBarTicker> | null} */
+let menuBar = null;
+
+/** Bring the main window forward (reopening it if it was closed), optionally on a page. */
+function showApp(pagePath) {
+  if (IS_MAC) app.focus({ steal: true });
+  if (!win) {
+    createWindow();
+    if (serverUrl) {
+      win.webContents.once("did-finish-load", () => win.loadURL(serverUrl + (pagePath ?? "")));
+    }
+    return;
+  }
+  if (pagePath && serverUrl) win.loadURL(serverUrl + pagePath);
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+function startMenuBar() {
+  if (SMOKE) return;
+  try {
+    menuBar = createMenuBarTicker({
+      openInApp: (p) => showApp(p),
+      showApp: () => showApp(),
+      quit: () => app.quit(),
+      log,
+      stateFile: path.join(app.getPath("userData"), "menu-bar.json"),
+    });
+  } catch (err) {
+    // The app works fine without it.
+    log(`menu bar ticker unavailable: ${err?.stack || err}`);
+  }
+}
+
 // ---------------------------------------------------------------- lifecycle
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
-    if (!win) createWindow();
-    if (win.isMinimized()) win.restore();
-    win.focus();
-  });
+  app.on("second-instance", () => showApp());
 
   app.whenReady().then(() => {
     fs.mkdirSync(LOG_DIR, { recursive: true });
@@ -757,6 +799,7 @@ if (!app.requestSingleInstanceLock()) {
       credits: REPO,
     });
     stopLeftovers();
+    startMenuBar();
     buildMenu();
     createWindow();
     // "Try again" on the problem page.
@@ -770,9 +813,10 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   // On a Mac, closing the window keeps the app running, like other Mac apps;
-  // click the Dock icon to reopen. Elsewhere there's no Dock, so closing quits.
+  // click the Dock icon to reopen. Elsewhere there's no Dock, so closing quits,
+  // unless the ticker is in the system tray: then the app keeps running there.
   app.on("window-all-closed", () => {
-    if (!IS_MAC) app.quit();
+    if (!IS_MAC && !menuBar?.isShowing()) app.quit();
   });
   app.on("activate", () => {
     if (!win) {
@@ -786,6 +830,7 @@ if (!app.requestSingleInstanceLock()) {
     event.preventDefault();
     if (quitting) return;
     quitting = true;
+    menuBar?.stop();
     log("quitting; stopping server and worker");
     stopAll().finally(() => {
       fs.rmSync(PID_FILE(), { force: true });

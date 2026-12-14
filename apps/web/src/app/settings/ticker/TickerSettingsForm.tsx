@@ -20,9 +20,11 @@ import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
 import {
+  MENU_BAR_STYLES,
   TICKER_MAX_SYMBOLS,
   TICKER_SPEEDS,
   cleanTicker,
+  type MenuBarStyle,
   type TickerSettings,
   type TickerSpeed,
 } from "@strategy-lab/shared";
@@ -65,6 +67,7 @@ export function TickerSettingsForm({
   own,
   starters,
   liveSources,
+  desktop,
 }: {
   initial: TickerSettings;
   status: Record<string, SymbolStatus>;
@@ -72,6 +75,8 @@ export function TickerSettingsForm({
   starters: string[];
   /** Which free live-price keys are in .env.local. */
   liveSources: { alpaca: boolean; finnhub: boolean };
+  /** Whether this page is served by the desktop app, and on which kind of computer. */
+  desktop: { inApp: boolean; os: "mac" | "windows" | "linux" };
 }) {
   const router = useRouter();
   const [enabled, setEnabled] = useState(initial.enabled);
@@ -80,6 +85,8 @@ export function TickerSettingsForm({
   const [live, setLive] = useState(initial.live);
   const [flash, setFlash] = useState(initial.flash);
   const [chart, setChart] = useState(initial.chart);
+  const [menuBar, setMenuBar] = useState(initial.menuBar);
+  const [menuBarStyle, setMenuBarStyle] = useState<MenuBarStyle>(initial.menuBarStyle);
   const canLive = liveSources.alpaca || liveSources.finnhub;
   const [savedSymbols, setSavedSymbols] = useState(() => new Set(initial.symbols));
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -94,8 +101,10 @@ export function TickerSettingsForm({
       live !== initial.live ||
       flash !== initial.flash ||
       chart !== initial.chart ||
+      menuBar !== initial.menuBar ||
+      menuBarStyle !== initial.menuBarStyle ||
       symbols.join(",") !== initial.symbols.join(","),
-    [enabled, speed, symbols, live, flash, chart, initial],
+    [enabled, speed, symbols, live, flash, chart, menuBar, menuBarStyle, initial],
   );
   const full = symbols.length >= TICKER_MAX_SYMBOLS;
 
@@ -129,13 +138,24 @@ export function TickerSettingsForm({
   const save = () =>
     start(async () => {
       try {
-        const { downloading } = await saveTicker({ enabled, speed, symbols, live, flash, chart });
+        const { downloading } = await saveTicker({
+          enabled,
+          speed,
+          symbols,
+          live,
+          flash,
+          chart,
+          menuBar,
+          menuBarStyle,
+        });
         setSavedSymbols(new Set(symbols));
         setMessage({
           ok: true,
           text: downloading.length
             ? `Saved. Downloading prices for ${downloading.join(", ")}; they appear in the ticker in a minute or so.`
-            : "Saved. The ticker at the top of the page has been updated.",
+            : menuBar && desktop.inApp
+              ? `Saved. The ticker at the top of the page and in the ${desktop.os === "mac" ? "menu bar" : "system tray"} have been updated.`
+              : "Saved. The ticker at the top of the page has been updated.",
         });
         router.refresh();
       } catch (e) {
@@ -229,7 +249,7 @@ export function TickerSettingsForm({
             )}
           </Box>
 
-          <Box sx={{ opacity: enabled ? 1 : 0.5 }}>
+          <Box sx={{ opacity: enabled || menuBar ? 1 : 0.5 }}>
             <Typography variant="subtitle2" gutterBottom>
               Speed
             </Typography>
@@ -237,7 +257,7 @@ export function TickerSettingsForm({
               exclusive
               size="small"
               value={speed}
-              disabled={!enabled}
+              disabled={!enabled && !menuBar}
               onChange={(_, v: TickerSpeed | null) => v && setSpeed(v)}
               aria-label="Ticker speed"
             >
@@ -254,7 +274,16 @@ export function TickerSettingsForm({
             </Typography>
           </Box>
 
-          <Box sx={{ opacity: enabled ? 1 : 0.5 }}>
+          <MenuBarOptions
+            os={desktop.os}
+            inApp={desktop.inApp}
+            on={menuBar}
+            style={menuBarStyle}
+            onChange={setMenuBar}
+            onStyle={setMenuBarStyle}
+          />
+
+          <Box sx={{ opacity: enabled || menuBar ? 1 : 0.5 }}>
             <Typography variant="subtitle2" gutterBottom>
               Tickers ({symbols.length} of up to {TICKER_MAX_SYMBOLS}), in the order they scroll by
             </Typography>
@@ -384,6 +413,8 @@ export function TickerSettingsForm({
                 setLive(initial.live);
                 setFlash(initial.flash);
                 setChart(initial.chart);
+                setMenuBar(initial.menuBar);
+                setMenuBarStyle(initial.menuBarStyle);
                 setMessage(null);
               }}
             >
@@ -393,5 +424,74 @@ export function TickerSettingsForm({
         </Stack>
       </CardContent>
     </Card>
+  );
+}
+
+/** The optional copy of the ticker in the Mac menu bar (the system tray elsewhere). */
+function MenuBarOptions({
+  os,
+  inApp,
+  on,
+  style,
+  onChange,
+  onStyle,
+}: {
+  os: "mac" | "windows" | "linux";
+  inApp: boolean;
+  on: boolean;
+  style: MenuBarStyle;
+  onChange: (on: boolean) => void;
+  onStyle: (style: MenuBarStyle) => void;
+}) {
+  const mac = os === "mac";
+  return (
+    <Box>
+      <Typography variant="subtitle2" gutterBottom>
+        {mac ? "In the menu bar" : "In the system tray"}
+      </Typography>
+      <Stack spacing={0.5}>
+        <FormControlLabel
+          control={<Switch checked={on} onChange={(e) => onChange(e.target.checked)} />}
+          label={
+            mac
+              ? "Also show these prices in the Mac menu bar"
+              : "Also show these prices in the system tray"
+          }
+        />
+      </Stack>
+      <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
+        {mac
+          ? "The tickers below slide across the menu bar at the top of your screen, next to the clock, even with the Strategy Lab window closed. Click them for every price at once, and pick one to open that stock. It moves at the speed you pick above, and it holds still while your Mac is locked or asleep, so it costs next to nothing."
+          : "A Strategy Lab icon sits in the system tray, by the clock. Hover over it for a quick line of prices, or click it for every price at once. Windows and Linux can't show moving text there, so that's where the ticker lives. While this is on, closing the window keeps Strategy Lab running in the tray; choose Quit in the tray menu to stop it."}
+      </Typography>
+      {mac && (
+        <Box sx={{ mt: 1.5, opacity: on ? 1 : 0.5 }}>
+          <ToggleButtonGroup
+            exclusive
+            size="small"
+            value={style}
+            disabled={!on}
+            onChange={(_, v: MenuBarStyle | null) => v && onStyle(v)}
+            aria-label="How the menu bar shows prices"
+          >
+            {MENU_BAR_STYLES.map((s) => (
+              <ToggleButton key={s.value} value={s.value} title={s.hint}>
+                {s.label}
+              </ToggleButton>
+            ))}
+          </ToggleButtonGroup>
+          <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
+            {MENU_BAR_STYLES.find((s) => s.value === style)?.hint}.
+          </Typography>
+        </Box>
+      )}
+      {!inApp && (
+        <Alert severity="info" sx={{ mt: 1 }}>
+          This shows up in the Strategy Lab desktop app, not in a browser tab. The switch is saved
+          either way, so it starts working the next time you open the app (
+          <code>npm run app:install</code> makes the app).
+        </Alert>
+      )}
+    </Box>
   );
 }
