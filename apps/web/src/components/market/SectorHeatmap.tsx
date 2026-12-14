@@ -1,6 +1,7 @@
 "use client";
 
 import Box from "@mui/material/Box";
+import { FIGURE } from "@/fonts";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Stack from "@mui/material/Stack";
@@ -109,7 +110,7 @@ export function SectorHeatmap({
                     sx={(t) => ({
                       fontWeight: 700,
                       fontSize: "1.125rem",
-                      fontVariantNumeric: "tabular-nums",
+                      ...FIGURE,
                       color:
                         v == null || k < 0.15
                           ? (t.vars ?? t).palette.text.primary

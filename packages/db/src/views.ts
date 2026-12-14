@@ -119,3 +119,12 @@ export async function dataCoverage(db: Db, symbols?: readonly string[]): Promise
     bars: r.n,
   }));
 }
+
+/**
+ * A run's number in the lab book: 1 for the first backtest ever run, counting
+ * up. Runs are never deleted, and ObjectIds grow with time, so the number a run
+ * gets is the number it keeps.
+ */
+export async function runNumber(db: Db, id: ObjectId | string): Promise<number> {
+  return backtestRunsCollection(db).countDocuments({ _id: { $lte: oid(id) } });
+}

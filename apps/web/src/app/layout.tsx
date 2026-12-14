@@ -2,6 +2,10 @@ import InitColorSchemeScript from "@mui/material/InitColorSchemeScript";
 import { AppRouterCacheProvider } from "@mui/material-nextjs/v16-appRouter";
 import type { Metadata, Viewport } from "next";
 import { Providers } from "@/components/Providers";
+// The instrument face for figures (see FIGURE_FONT), served from the app itself.
+import "@fontsource/geist-mono/latin-400.css";
+import "@fontsource/geist-mono/latin-500.css";
+import "@fontsource/geist-mono/latin-600.css";
 
 export const metadata: Metadata = {
   title: "Strategy Lab",

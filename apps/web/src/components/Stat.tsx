@@ -1,4 +1,5 @@
 import Box from "@mui/material/Box";
+import { FIGURE } from "@/fonts";
 import Typography from "@mui/material/Typography";
 import { rollFigures, toneOf } from "@/components/brand/rollFigures";
 
@@ -41,7 +42,7 @@ export function Stat({
           fontSize: size === "large" ? "1.75rem" : "1.375rem",
           lineHeight: 1.25,
           letterSpacing: "-0.015em",
-          fontVariantNumeric: "tabular-nums",
+          ...FIGURE,
           mt: 0.25,
         }}
       >

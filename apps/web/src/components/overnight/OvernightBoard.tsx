@@ -1,6 +1,7 @@
 "use client";
 
 import Alert from "@mui/material/Alert";
+import { FIGURE } from "@/fonts";
 import Box from "@mui/material/Box";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
@@ -101,7 +102,7 @@ function Change({
       sx={{
         color: tone(x),
         fontWeight: 600,
-        fontVariantNumeric: "tabular-nums",
+        ...FIGURE,
         opacity: thin ? 0.55 : 1,
       }}
     >
@@ -441,10 +442,7 @@ function MineTable({ d }: { d: OvernightPayload }) {
                           <Change x={r.quote.change} thin={r.quote.thin} />
                         </Stack>
                       </TableCell>
-                      <TableCell
-                        align="right"
-                        sx={{ color: tone(r.dollarChange), fontVariantNumeric: "tabular-nums" }}
-                      >
+                      <TableCell align="right" sx={{ color: tone(r.dollarChange), ...FIGURE }}>
                         {r.dollarChange != null
                           ? `${r.dollarChange >= 0 ? "+" : "−"}${money(Math.abs(r.dollarChange))}`
                           : ""}
@@ -770,7 +768,7 @@ function CryptoCard({ rows }: { rows: CryptoRow[] }) {
                 <Typography variant="body2" sx={{ fontWeight: 600, flexGrow: 1 }}>
                   {c.name}
                 </Typography>
-                <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums" }}>
+                <Typography variant="body2" sx={{ ...FIGURE }}>
                   {c.price != null ? money(c.price, c.price > 1000 ? 0 : 2) : "—"}
                 </Typography>
                 <Box sx={{ width: 64, textAlign: "right" }}>

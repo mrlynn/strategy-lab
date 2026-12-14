@@ -1,6 +1,7 @@
 "use client";
 
 import Box from "@mui/material/Box";
+import { FIGURE } from "@/fonts";
 import Typography from "@mui/material/Typography";
 import type { LiveFeedStatus, LiveQuote } from "@strategy-lab/shared";
 import NextLink from "next/link";
@@ -195,7 +196,7 @@ export const QuoteItem = memo(function QuoteItem({
         textDecoration: "none",
         whiteSpace: "nowrap",
         fontSize: 12.5,
-        fontVariantNumeric: "tabular-nums",
+        ...FIGURE,
         borderRadius: 1,
         position: "relative",
         transition: "background-color 120ms",

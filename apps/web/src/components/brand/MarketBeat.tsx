@@ -1,6 +1,7 @@
 "use client";
 
 import { keyframes } from "@emotion/react";
+import { FIGURE } from "@/fonts";
 import Box from "@mui/material/Box";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
@@ -214,7 +215,7 @@ export function MarketBeatCard({
               sx={{
                 fontSize: "1.125rem",
                 fontWeight: 600,
-                fontVariantNumeric: "tabular-nums",
+                ...FIGURE,
                 letterSpacing: "-0.01em",
               }}
             >

@@ -1,6 +1,7 @@
 "use client";
 
 import Alert from "@mui/material/Alert";
+import { FIGURE, FIGURE_FONT } from "@/fonts";
 import Box from "@mui/material/Box";
 import Chip from "@mui/material/Chip";
 import { LabLoader } from "@/components/brand/LabMark";
@@ -179,8 +180,8 @@ export function IntradayChart({
   const text = theme.palette.text.secondary;
   const grid = theme.palette.divider;
 
-  const look = useRef({ bg, text, grid, fontFamily: theme.typography.fontFamily });
-  look.current = { bg, text, grid, fontFamily: theme.typography.fontFamily };
+  const look = useRef({ bg, text, grid, fontFamily: FIGURE_FONT });
+  look.current = { bg, text, grid, fontFamily: FIGURE_FONT };
 
   // Only indicator changes rebuild the chart; theme changes update it in place.
   useEffect(() => {
@@ -253,13 +254,13 @@ export function IntradayChart({
       layout: {
         background: { type: ColorType.Solid, color: bg },
         textColor: text,
-        fontFamily: theme.typography.fontFamily,
+        fontFamily: FIGURE_FONT,
       },
       grid: { vertLines: { color: grid }, horzLines: { color: grid } },
       rightPriceScale: { borderColor: grid },
       timeScale: { borderColor: grid },
     });
-  }, [bg, text, grid, theme.typography.fontFamily, extras]);
+  }, [bg, text, grid, extras]);
 
   // Push data into the series.
   useEffect(() => {
@@ -439,7 +440,7 @@ export function IntradayChart({
               pointerEvents: "none",
               fontSize: compact ? 11 : 12,
               lineHeight: 1.5,
-              fontVariantNumeric: "tabular-nums",
+              ...FIGURE,
               bgcolor: `${bg}cc`,
               px: 0.75,
               borderRadius: 1,

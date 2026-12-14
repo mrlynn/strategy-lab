@@ -1,6 +1,7 @@
 "use client";
 
 import Alert from "@mui/material/Alert";
+import { FIGURE } from "@/fonts";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
@@ -177,7 +178,7 @@ function Quote({
           direction="row"
           sx={{ alignItems: "center", justifyContent: "space-between", gap: 1, mt: 0.5 }}
         >
-          <Typography sx={{ fontSize: 22, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
+          <Typography sx={{ fontSize: 22, fontWeight: 600, ...FIGURE }}>
             {value == null ? "—" : money(value)}
           </Typography>
           {quote && <DaySpark q={quote} width={68} height={25} />}
@@ -525,7 +526,7 @@ export function MarketWatch({ initialWatch }: { initialWatch: string[] }) {
       ref={monitor}
       spacing={2}
       sx={{
-        fontVariantNumeric: "tabular-nums",
+        ...FIGURE,
         "&:fullscreen": {
           bgcolor: "background.default",
           p: 2,

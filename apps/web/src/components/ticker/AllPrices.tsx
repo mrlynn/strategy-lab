@@ -1,6 +1,7 @@
 "use client";
 
 import Box from "@mui/material/Box";
+import { FIGURE } from "@/fonts";
 import Link from "@mui/material/Link";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
@@ -77,7 +78,7 @@ export function AllPrices({
                     {s}
                   </Link>
                 </TableCell>
-                <TableCell align="right" sx={{ fontVariantNumeric: "tabular-nums" }}>
+                <TableCell align="right" sx={{ ...FIGURE }}>
                   {q?.price == null ? (
                     "—"
                   ) : (
@@ -95,7 +96,7 @@ export function AllPrices({
                   align="right"
                   sx={{
                     color: toneFor(q?.changePct ?? null),
-                    fontVariantNumeric: "tabular-nums",
+                    ...FIGURE,
                     whiteSpace: "nowrap",
                   }}
                 >
@@ -117,10 +118,7 @@ export function AllPrices({
                   </TableCell>
                 )}
                 {anyExt && (
-                  <TableCell
-                    align="right"
-                    sx={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}
-                  >
+                  <TableCell align="right" sx={{ ...FIGURE, whiteSpace: "nowrap" }}>
                     {q?.ext ? (
                       <>
                         <Typography component="span" variant="caption" color="text.secondary">
