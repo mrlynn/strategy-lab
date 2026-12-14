@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blendCloses, goalHistory, rateNeeded, yearsAtRate } from "./goal";
+import { blendCloses, blendMany, goalHistory, rateNeeded, yearsAtRate } from "./goal";
 
 const days = (n: number) => {
   const out: string[] = [];
@@ -63,5 +63,50 @@ describe("blendCloses", () => {
     );
     expect(out.closes[1]).toBeCloseTo(106);
     expect(out.closes[2]).toBeCloseTo(106 * 1.04);
+  });
+});
+
+describe("blendMany", () => {
+  const n = 600;
+  const dates = days(n);
+  const flat = { dates, closes: Array.from({ length: n }, () => 50) };
+  const up = { dates, closes: Array.from({ length: n }, (_, i) => 10 * 1.001 ** i) };
+
+  it("is the one part when there is only one", () => {
+    const b = blendMany([{ ...up, weight: 1 }]);
+    expect(b.closes[0]).toBe(100);
+    expect(b.closes.at(-1)).toBeCloseTo((100 * up.closes.at(-1)!) / up.closes[0]!, 6);
+  });
+
+  it("matches blendCloses when set back to its split daily", () => {
+    const a = blendMany([
+      { ...up, weight: 70 },
+      { ...flat, weight: 30 },
+    ]);
+    const b = blendCloses(up, flat, 0.7);
+    expect(a.closes.at(-1)).toBeCloseTo(b.closes.at(-1)!, 6);
+  });
+
+  it("lets parts drift between yearly resets", () => {
+    const yearly = blendMany(
+      [
+        { ...up, weight: 50 },
+        { ...flat, weight: 50 },
+      ],
+      { rebalanceEvery: 252 },
+    );
+    // Day 10: no reset yet, so it's simply half in each from day 0.
+    const expected = 50 + 50 * (up.closes[10]! / up.closes[0]!);
+    expect(yearly.closes[10]).toBeCloseTo(expected, 6);
+  });
+
+  it("only keeps days every part has", () => {
+    const late = { dates: dates.slice(100), closes: up.closes.slice(100) };
+    const b = blendMany([
+      { ...flat, weight: 1 },
+      { ...late, weight: 1 },
+    ]);
+    expect(b.dates[0]).toBe(dates[100]);
+    expect(b.dates.length).toBe(n - 100);
   });
 });

@@ -23,6 +23,7 @@ import {
 } from "@/components/goal/GoalCandidates";
 import { GoalChart, type GoalChartLine } from "@/components/goal/GoalChart";
 import { GoalForm } from "@/components/goal/GoalForm";
+import { GoalMixes, type MixCardData } from "@/components/goal/GoalMixes";
 import { yearsText } from "@/components/goal/years";
 import { JumpBar } from "@/components/JumpBar";
 import { LinkButton, TextLink } from "@/components/links";
@@ -201,6 +202,17 @@ export default async function GoalPage() {
     spy: summary(c.spySame),
   }));
 
+  const mixCards: MixCardData[] = v.mix.rows.map((r) => ({
+    split: r.split,
+    label: r.label,
+    shares: r.history ? years.map((y) => shareBy(r.history!, y)) : null,
+    typicalYears: r.history?.typicalYears ?? null,
+    slowYears: r.history?.slowYears ?? null,
+    worstDrop: r.history?.worstDrop ?? null,
+    worstYear: r.history?.worstYear ?? null,
+    cagr: r.history?.cagr ?? null,
+  }));
+
   const neededText = v.needed
     .map((n) => `${n.years} years, ${n.rate == null ? "out of reach" : pct(n.rate, 0)}`)
     .join("; ");
@@ -371,6 +383,30 @@ export default async function GoalPage() {
               Dividends are reinvested; trading costs and taxes are left out. &quot;Not seen&quot;
               means not enough of the past starts got there within the years of prices here.
             </Typography>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent>
+            <Typography variant="h2" gutterBottom data-jump-label="Mix builder">
+              Try a mix: S&amp;P 500 plus your picks
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5 }}>
+              You don&apos;t have to choose between one fund and a few stocks you like. Put part in
+              an S&amp;P 500 fund and part in your own picks, and see how fast each split reached{" "}
+              {money(g.target, 0)} in the past and how far it fell on the way. More in your picks
+              usually means bigger swings both ways (<Term k="diversification">why</Term>).
+            </Typography>
+            <GoalMixes
+              start={g.start}
+              target={g.target}
+              picks={v.mix.picks}
+              suggestedPicks={v.mix.suggestedPicks}
+              splits={v.mix.splits}
+              choices={v.mix.choices}
+              cards={mixCards}
+              window={v.mix.window}
+            />
           </CardContent>
         </Card>
 

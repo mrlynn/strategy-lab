@@ -527,5 +527,36 @@ export async function goalFacts(sheet = new Sheet()): Promise<FactSheet> {
         : "no stored prices yet",
     );
   }
+  const used = v.mix.picks.filter((p) => p.status === "used").map((p) => p.symbol);
+  if (used.length || v.mix.picks.length)
+    sheet.add(
+      "Mix builder picks (share the non-S&P part equally; mix set back to its split once a year)",
+      [
+        used.length ? used.join(", ") : "none usable yet",
+        ...v.mix.picks
+          .filter((p) => p.status !== "used")
+          .map((p) =>
+            p.status === "short"
+              ? `${p.symbol} left out (only ${fixed(p.years ?? 0, 1)} years of prices)`
+              : `${p.symbol} left out (no prices yet)`,
+          ),
+        v.mix.window ? `all mixes replayed over ${v.mix.window.from} to ${v.mix.window.to}` : "",
+      ]
+        .filter(Boolean)
+        .join("; "),
+    );
+  for (const r of v.mix.rows) {
+    const h = r.history;
+    if (!h) continue;
+    sheet.add(
+      `Mix: ${r.label}`,
+      [
+        `half of past starts reached the goal by ${yrs(h.typicalYears)}, 9 in 10 by ${yrs(h.slowYears)}`,
+        `${share(h, 5) ?? "no 5-year windows"}`,
+        `worst fall ${pct(-h.worstDrop, 0)} (${money(g.start, 0)} to ${money(g.start * (1 + h.worstDrop), 0)})`,
+        `worst 12 months ${signedPct(h.worstYear, 0)}, average growth ${pct(h.cagr, 1)} a year`,
+      ].join("; "),
+    );
+  }
   return { title: "My goal", asOf: v.asOf, facts: sheet.facts };
 }
