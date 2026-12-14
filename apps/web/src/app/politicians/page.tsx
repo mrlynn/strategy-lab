@@ -14,6 +14,7 @@ import {
   searchPoliticianTrades,
   type TradeSort,
 } from "@strategy-lab/db";
+import { FlaskIllustration } from "@/components/brand/FlaskIllustration";
 import { ActionButton } from "@/components/ActionButton";
 import { AppShell } from "@/components/AppShell";
 import { PageExplainer } from "@/components/PageExplainer";
@@ -145,6 +146,7 @@ export default async function PoliticiansPage({
           <Card>
             <CardContent>
               <Stack spacing={1.5} sx={{ alignItems: "center", textAlign: "center", py: 6 }}>
+                <FlaskIllustration scene={busy ? "brewing" : "empty"} size={112} />
                 <Typography variant="h2">
                   {busy ? "Your first download is on its way" : "No reports downloaded yet"}
                 </Typography>

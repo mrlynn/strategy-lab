@@ -10,6 +10,7 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import { sharesText } from "@strategy-lab/shared";
+import { EmptyState } from "@/components/EmptyState";
 import { AppShell } from "@/components/AppShell";
 import {
   AddHoldingForm,
@@ -103,20 +104,17 @@ export default async function HoldingsPage() {
         )}
 
         {empty ? (
-          <Card>
-            <CardContent>
-              <Typography variant="h2" gutterBottom>
-                Tell the lab what you own
-              </Typography>
-              <Typography color="text.secondary" sx={{ mb: 2 }}>
-                Two ways. The quickest is to download your portfolio from E*TRADE as a file and
-                import it: the lab walks you through it. Or type each holding in below.
-              </Typography>
+          <EmptyState
+            title="Tell the lab what you own"
+            action={
               <LinkButton variant="contained" href="/holdings/import">
                 Import from E*TRADE
               </LinkButton>
-            </CardContent>
-          </Card>
+            }
+          >
+            Two ways. The quickest is to download your portfolio from E*TRADE as a file and import
+            it: the lab walks you through it. Or type each holding in below.
+          </EmptyState>
         ) : (
           <>
             <Card>

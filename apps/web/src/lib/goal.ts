@@ -138,6 +138,8 @@ export interface GoalView {
   suggested: boolean;
   mix: MixView;
   asOf: string | null;
+  /** What you own today (holdings at the latest close plus cash), null when nothing is entered. */
+  owned: { worth: number; asOf: string | null } | null;
 }
 
 const series = (s: { dates: string[]; adj: { c: number[] } }) => ({
@@ -224,6 +226,10 @@ export async function loadGoalView(): Promise<GoalView> {
     suggested,
     mix,
     asOf: spy?.dates.at(-1) ?? null,
+    owned:
+      pf.rows.length || pf.totals.cash
+        ? { worth: pf.totals.value + pf.totals.cash, asOf: pf.asOf }
+        : null,
   };
 }
 

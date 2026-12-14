@@ -6,7 +6,6 @@ import Grid from "@mui/material/Grid";
 import LinearProgress from "@mui/material/LinearProgress";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import Newspaper from "@mui/icons-material/NewspaperRounded";
 import {
   followedNewsSymbols,
   jobsCollection,
@@ -127,7 +126,7 @@ export default async function NewsPage({
 
         {followed.length === 0 ? (
           <EmptyState
-            icon={<Newspaper />}
+            scene="search"
             title="No stocks to follow yet"
             action={
               <LinkButton variant="contained" href="/stocks">

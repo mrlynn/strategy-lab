@@ -18,6 +18,7 @@ import {
   unseenTriggeredAlerts,
 } from "@strategy-lab/db";
 import { positionOf, sharesText, type SignalRow } from "@strategy-lab/shared";
+import { EmptyState } from "@/components/EmptyState";
 import { PortfolioSummary } from "@/components/holdings/PortfolioSummary";
 import { loadPortfolio } from "@/lib/holdings";
 import { ActionButton } from "@/components/ActionButton";
@@ -177,10 +178,10 @@ export default async function TodayPage() {
               {pickable.length ? (
                 <FollowPicker strategies={pickable} />
               ) : (
-                <Alert severity="info">
-                  No saved strategies yet. Try one on <TextLink href="/stocks">My stocks</TextLink>{" "}
-                  or pick an example on <TextLink href="/strategies">Strategies</TextLink>.
-                </Alert>
+                <EmptyState compact title="No saved strategies yet">
+                  Try one on <TextLink href="/stocks">My stocks</TextLink> or pick an example on{" "}
+                  <TextLink href="/strategies">Strategies</TextLink>.
+                </EmptyState>
               )}
             </CardContent>
           </Card>

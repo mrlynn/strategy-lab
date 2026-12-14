@@ -1,4 +1,3 @@
-import Alert from "@mui/material/Alert";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Grid from "@mui/material/Grid";
@@ -6,6 +5,7 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { listStrategies } from "@strategy-lab/db";
 import { LEARNING_EXAMPLES } from "@strategy-lab/engine";
+import { EmptyState } from "@/components/EmptyState";
 import { AppShell } from "@/components/AppShell";
 import { CardLink, LinkButton } from "@/components/links";
 import { getDb } from "@/lib/db";
@@ -33,10 +33,10 @@ export default async function StrategiesPage() {
         <Stack spacing={2}>
           <Typography variant="h2">Your strategies</Typography>
           {strategies.length === 0 && (
-            <Alert severity="info">
-              None yet. The easiest start is one of the examples below: open it, read the idea,
-              press “Save and run backtest”.
-            </Alert>
+            <EmptyState compact title="None of your own yet">
+              The easiest start is one of the examples below: open it, read the idea, press “Save
+              and run backtest”.
+            </EmptyState>
           )}
           <Grid container spacing={2}>
             {strategies.map((s) => (

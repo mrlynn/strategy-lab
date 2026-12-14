@@ -135,6 +135,7 @@ export function MyMoneyCard({
               />
               <Stat
                 label={<Term k="daysGain">Today</Term>}
+                change={t.dayGain}
                 value={
                   <Box component="span" sx={{ color: signColor(t.dayGain) }}>
                     {signedMoney(t.dayGain)}
@@ -144,6 +145,7 @@ export function MyMoneyCard({
               />
               <Stat
                 label={<Term k="sp500">S&amp;P 500</Term>}
+                change={m.spyDay}
                 value={
                   <Box component="span" sx={{ color: signColor(m.spyDay) }}>
                     {signedPct(m.spyDay, 2)}

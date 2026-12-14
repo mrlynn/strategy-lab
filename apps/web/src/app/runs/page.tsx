@@ -2,6 +2,7 @@ import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Card from "@mui/material/Card";
 import Chip, { type ChipProps } from "@mui/material/Chip";
+import { EmptyState } from "@/components/EmptyState";
 import { JobProgress } from "@/components/brand/JobProgress";
 import Stack from "@mui/material/Stack";
 import Table from "@mui/material/Table";
@@ -122,10 +123,10 @@ export default async function RunsPage({
         )}
 
         {runs.length === 0 ? (
-          <Alert severity="info">
-            No backtests yet. Open <TextLink href="/strategies">Strategies</TextLink>, pick an
-            example and press “Save and run backtest”.
-          </Alert>
+          <EmptyState title="No backtests yet">
+            Open <TextLink href="/strategies">Strategies</TextLink>, pick an example and press “Save
+            and run backtest”. Its report lands here.
+          </EmptyState>
         ) : (
           <Card>
             <Box sx={{ overflowX: "auto" }}>

@@ -1,4 +1,6 @@
 import Box from "@mui/material/Box";
+import { RollingNumber } from "@/components/brand/RollingNumber";
+import { toneOf } from "@/components/brand/rollFigures";
 import Grid from "@mui/material/Grid";
 import type { PortfolioTotals } from "@strategy-lab/shared";
 import { Term } from "@/components/Term";
@@ -11,11 +13,14 @@ export function SignedMoney({
   digits = 0,
   pctValue,
   pctDigits = 1,
+  roll = false,
 }: {
   value: number | null | undefined;
   digits?: number;
   pctValue?: number | null;
   pctDigits?: number;
+  /** Count up and pulse once in mint or apricot (for headline figures, not table cells). */
+  roll?: boolean;
 }) {
   if (value == null || !Number.isFinite(value)) return <>—</>;
   return (
@@ -23,8 +28,17 @@ export function SignedMoney({
       component="span"
       sx={{ color: value > 0 ? "success.main" : value < 0 ? "error.main" : undefined }}
     >
-      {value > 0 ? "+" : ""}
-      {money(value, digits)}
+      {roll ? (
+        <RollingNumber
+          text={`${value > 0 ? "+" : ""}${money(value, digits)}`}
+          tone={toneOf(value)}
+        />
+      ) : (
+        <>
+          {value > 0 ? "+" : ""}
+          {money(value, digits)}
+        </>
+      )}
       {pctValue != null ? ` (${signedPct(pctValue, pctDigits)})` : ""}
     </Box>
   );
@@ -56,7 +70,7 @@ export function PortfolioSummary({
           label={<Term k="daysGain">Today&apos;s change</Term>}
           sub={asOf ? `At the latest close` : undefined}
         >
-          <SignedMoney value={totals.dayGain} pctValue={totals.dayGainPct} pctDigits={2} />
+          <SignedMoney value={totals.dayGain} pctValue={totals.dayGainPct} pctDigits={2} roll />
         </Stat>
       </Grid>
       <Grid size={cols}>
@@ -68,7 +82,7 @@ export function PortfolioSummary({
               : `On ${money(totals.cost, 0)} paid`
           }
         >
-          <SignedMoney value={totals.gain} pctValue={totals.gainPct} />
+          <SignedMoney value={totals.gain} pctValue={totals.gainPct} roll />
         </Stat>
       </Grid>
       <Grid size={cols}>

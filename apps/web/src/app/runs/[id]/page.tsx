@@ -35,6 +35,10 @@ import { toTradeItem } from "@/lib/views";
 import { followStrategyVersion } from "@/app/today/actions";
 import { PageHeader } from "@/components/PageHeader";
 import { JumpBar } from "@/components/JumpBar";
+import { MarketBeatCard } from "@/components/brand/MarketBeat";
+import { RollingNumber } from "@/components/brand/RollingNumber";
+import { toneOf } from "@/components/brand/rollFigures";
+import { marketBeat } from "@/lib/delight";
 
 export const dynamic = "force-dynamic";
 
@@ -99,6 +103,10 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
   }
   const full = run.metrics?.full;
   const benchFull = run.benchmark?.metrics.full;
+  const beat =
+    run.status === "complete"
+      ? marketBeat(run.metrics?.outOfSample, run.benchmark?.metrics.outOfSample)
+      : null;
 
   return (
     <AppShell>
@@ -147,6 +155,15 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
 
         {run.verdict && <VerdictBanner verdict={run.verdict} />}
 
+        {beat && (
+          <MarketBeatCard
+            runId={run._id.toHexString()}
+            benchmark={bench}
+            strategyReturn={beat.strategy}
+            benchmarkReturn={beat.benchmark}
+          />
+        )}
+
         {run.status === "complete" && <AskAiCard runId={run._id.toHexString()} />}
 
         {full && benchFull && (
@@ -156,18 +173,21 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
                 k: "totalReturn",
                 label: "Whole run: strategy",
                 value: pct(full.totalReturn),
+                change: full.totalReturn,
                 sub: `${pct(full.cagr)} a year, worst drop ${pct(full.maxDrawdown)}`,
               },
               {
                 k: "benchmark",
                 label: `Whole run: holding ${bench}`,
                 value: pct(benchFull.totalReturn),
+                change: null,
                 sub: `${pct(benchFull.cagr)} a year, worst drop ${pct(benchFull.maxDrawdown)}`,
               },
               {
                 k: "tradeCount",
                 label: "Trades",
                 value: String(full.tradeCount),
+                change: null,
                 sub: `${pct(full.exposure, 0)} of days invested`,
               },
             ].map((s) => (
@@ -176,7 +196,15 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
                   <Typography variant="body2" color="text.secondary">
                     <Term k={s.k}>{s.label}</Term>
                   </Typography>
-                  <Typography sx={{ fontSize: "1.75rem", fontWeight: 600 }}>{s.value}</Typography>
+                  <Typography
+                    sx={{
+                      fontSize: "1.75rem",
+                      fontWeight: 600,
+                      fontVariantNumeric: "tabular-nums",
+                    }}
+                  >
+                    <RollingNumber text={s.value} tone={toneOf(s.change)} />
+                  </Typography>
                   <Typography variant="body2" color="text.secondary">
                     {s.sub}
                   </Typography>
