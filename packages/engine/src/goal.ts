@@ -199,3 +199,49 @@ export function blendCloses(
   }
   return { dates, closes };
 }
+
+/**
+ * A mix of any number of funds or stocks at fixed weights, on the dates every
+ * one of them has a price. The mix is set back to its weights every
+ * `rebalanceEvery` trading days (252 = once a year, what most people would
+ * actually do); in between each part drifts with its own price. Weights are
+ * scaled to add up to 1. Returns an index that starts at 100.
+ */
+export function blendMany(
+  parts: readonly { dates: readonly string[]; closes: readonly number[]; weight: number }[],
+  opts: { rebalanceEvery?: number } = {},
+): { dates: string[]; closes: number[] } {
+  const used = parts.filter((p) => p.weight > 0 && p.dates.length > 0);
+  if (!used.length) return { dates: [], closes: [] };
+  const total = used.reduce((s, p) => s + p.weight, 0);
+  const weights = used.map((p) => p.weight / total);
+  const maps = used.map((p) => new Map(p.dates.map((d, i) => [d, p.closes[i]!])));
+  // Walk the first part's dates, keeping only days every part has.
+  const base = used[0]!;
+  const every = Math.max(1, Math.round(opts.rebalanceEvery ?? 1));
+  const dates: string[] = [];
+  const closes: number[] = [];
+  let units: number[] | null = null;
+  let sinceRebalance = 0;
+  for (const d of base.dates) {
+    const prices = maps.map((m) => m.get(d));
+    if (prices.some((c) => c == null || !(c > 0))) continue;
+    const px = prices as number[];
+    let value: number;
+    if (units == null) {
+      value = 100;
+      units = px.map((c, k) => (value * weights[k]!) / c);
+      sinceRebalance = 0;
+    } else {
+      value = units.reduce((s, u, k) => s + u * px[k]!, 0);
+      sinceRebalance++;
+      if (sinceRebalance >= every) {
+        units = px.map((c, k) => (value * weights[k]!) / c);
+        sinceRebalance = 0;
+      }
+    }
+    dates.push(d);
+    closes.push(value);
+  }
+  return { dates, closes };
+}

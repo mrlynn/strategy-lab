@@ -591,6 +591,17 @@ export const WHATIF_GLOSSARY = {
     short: "Every day in the past you could have started from, each replayed with your amounts.",
     long: "The goal page pretends you invested your money on a past day (one start every week), adds your monthly amount, and watches whether the balance reached your goal and how long it took. Counting how many of those starts made it by each year shows the range of luck you could have had, not just one average. A start only counts for year N if there are N full years of prices after it.",
   },
+  rebalance: {
+    term: "Setting a mix back to its split",
+    short:
+      "Once a year, selling a little of what grew and buying what lagged so the mix is back to, say, 70/30.",
+    long: "If you put 70% in an S&P 500 fund and 30% in your own stocks, the split drifts as prices move: a great year for your stocks might leave you at 60/40. Setting it back (people call it rebalancing) keeps the risk you chose. The mix builder does this once a year, which is what most people realistically do.",
+  },
+  diversification: {
+    term: "Not all eggs in one basket",
+    short: "Spreading money over many companies so one bad one can't sink the whole goal.",
+    long: "An S&P 500 fund owns 500 companies, so a single one collapsing barely shows. A handful of your own picks can grow faster, but one bad year in one company can take a big bite. Mixing the two is a common middle road: some of the upside of your picks, with a cushion under it. Diversification is the textbook word for it.",
+  },
   bearMarket: {
     term: "Bear market",
     short: "A fall of 20% or more from a recent high in a stock or the whole market.",

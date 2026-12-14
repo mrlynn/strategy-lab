@@ -2,12 +2,20 @@ import "server-only";
 import { getGoal, readyMyStockSymbols } from "@strategy-lab/db";
 import {
   blendCloses,
+  blendMany,
   goalHistory,
   rateNeeded,
   yearsAtRate,
   type GoalHistory,
 } from "@strategy-lab/engine";
-import { DEFAULT_GOAL, normalizeGoal, sp500Member, type GoalSettings } from "@strategy-lab/shared";
+import {
+  DEFAULT_GOAL,
+  DEFAULT_MIX_SPLITS,
+  MAX_MIX_PICKS,
+  normalizeGoal,
+  sp500Member,
+  type GoalSettings,
+} from "@strategy-lab/shared";
 import { getDb } from "./db";
 import { ETF_NAMES } from "./format";
 import { loadPortfolio } from "./holdings";
@@ -78,6 +86,45 @@ export interface CandidateView {
   spySame: GoalHistory | null;
 }
 
+/** Picks need this many years of prices to be part of a mix. */
+export const MIX_MIN_YEARS = 5;
+/** Mixes are set back to their split once a year. */
+const REBALANCE_DAYS = 252;
+
+export interface MixPick {
+  symbol: string;
+  name: string | null;
+  /** used: in the mixes; short: too few years of prices; missing: no prices yet. */
+  status: "used" | "short" | "missing";
+  /** Years of prices the app has for it. */
+  years: number | null;
+}
+
+export interface MixRow {
+  /** Percent in the S&P 500 fund. */
+  split: number;
+  label: string;
+  history: GoalHistory | null;
+}
+
+export interface MixView {
+  picks: MixPick[];
+  /** True when the picks were suggested from what you own and research, not chosen. */
+  suggestedPicks: boolean;
+  splits: number[];
+  /** The years every mix was replayed over (the same for all, so they compare fairly). */
+  window: { from: string; to: string; years: number } | null;
+  rows: MixRow[];
+  /** Tickers offered as quick picks: what you own, your stocks, what you research. */
+  choices: string[];
+}
+
+export function mixLabel(split: number): string {
+  if (split >= 100) return "All S&P 500";
+  if (split <= 0) return "All your picks";
+  return `${split}% S&P 500 + ${100 - split}% your picks`;
+}
+
 export interface GoalView {
   goal: GoalSettings;
   saved: boolean;
@@ -89,6 +136,7 @@ export interface GoalView {
   candidates: CandidateView[];
   /** The candidates that were suggested, not picked (when none are saved). */
   suggested: boolean;
+  mix: MixView;
   asOf: string | null;
 }
 
@@ -115,8 +163,11 @@ export async function loadGoalView(): Promise<GoalView> {
     ? [...new Set([...owned, ...mine])].filter((s) => s !== "SPY").slice(0, 6)
     : goal.candidates;
 
+  const choices = [...new Set([...owned, ...mine, ...candidateSymbols])].filter((s) => s !== "SPY");
   const pathSymbols = GOAL_PATHS.flatMap((p) => p.symbols);
-  const adjusted = await loadAdjusted([...new Set([...pathSymbols, ...candidateSymbols])]);
+  const adjusted = await loadAdjusted([
+    ...new Set([...pathSymbols, ...candidateSymbols, ...(goal.mix?.picks ?? [])]),
+  ]);
   const input = { start: goal.start, target: goal.target, monthly: goal.monthly };
 
   const paths: GoalPathView[] = GOAL_PATHS.map((p) => {
@@ -161,6 +212,8 @@ export async function loadGoalView(): Promise<GoalView> {
     };
   });
 
+  const mix = buildMixes(goal, adjusted, candidateSymbols, choices);
+
   return {
     goal,
     saved: saved != null,
@@ -169,6 +222,83 @@ export async function loadGoalView(): Promise<GoalView> {
     paths,
     candidates,
     suggested,
+    mix,
     asOf: spy?.dates.at(-1) ?? null,
   };
+}
+
+type Adjusted = Awaited<ReturnType<typeof loadAdjusted>>;
+
+const yearsOf = (dates: readonly string[]) =>
+  (Date.parse(dates.at(-1)!) - Date.parse(dates[0]!)) / (365.25 * 86_400_000);
+
+/**
+ * "70% S&P 500 + 30% your picks" and the other splits, each replayed toward the
+ * goal over exactly the same years so they compare fairly. Picks share their
+ * part equally; the mix is set back to its split once a year.
+ */
+export function buildMixes(
+  goal: GoalSettings,
+  adjusted: Adjusted,
+  candidateSymbols: readonly string[],
+  choices: string[],
+): MixView {
+  const suggestedPicks = goal.mix == null;
+  const wanted = goal.mix
+    ? goal.mix.picks
+    : candidateSymbols
+        .filter((s) => {
+          const a = adjusted.get(s);
+          return a && yearsOf(a.dates) >= MIX_MIN_YEARS;
+        })
+        .slice(0, 3);
+  const splits = [...(goal.mix?.splits ?? DEFAULT_MIX_SPLITS)].sort((a, b) => b - a);
+
+  const picks: MixPick[] = wanted.slice(0, MAX_MIX_PICKS).map((symbol) => {
+    const a = adjusted.get(symbol);
+    const years = a ? yearsOf(a.dates) : null;
+    return {
+      symbol,
+      name: ETF_NAMES[symbol] ?? sp500Member(symbol)?.name ?? null,
+      status: years == null ? "missing" : years < MIX_MIN_YEARS ? "short" : "used",
+      years,
+    };
+  });
+  const used = picks.filter((p) => p.status === "used").map((p) => p.symbol);
+  const spy = adjusted.get("SPY");
+  const input = { start: goal.start, target: goal.target, monthly: goal.monthly };
+
+  let window: MixView["window"] = null;
+  const rows: MixRow[] = splits.map((split) => ({ split, label: mixLabel(split), history: null }));
+  if (spy) {
+    // Every mix uses the same years: from the day the youngest pick has prices.
+    const from = [spy, ...used.map((s) => adjusted.get(s)!)]
+      .map((a) => a.dates[0]!)
+      .sort()
+      .at(-1)!;
+    const cut = (a: NonNullable<ReturnType<Adjusted["get"]>>) => {
+      const i = a.dates.findIndex((d) => d >= from);
+      return { dates: a.dates.slice(i), closes: a.adj.c.slice(i) };
+    };
+    const spySeries = cut(spy);
+    const pickSeries = used.map((s) => cut(adjusted.get(s)!));
+    for (const row of rows) {
+      if (row.split < 100 && !pickSeries.length) continue;
+      const blend = blendMany(
+        [
+          { ...spySeries, weight: row.split },
+          ...pickSeries.map((p) => ({ ...p, weight: (100 - row.split) / pickSeries.length })),
+        ],
+        { rebalanceEvery: REBALANCE_DAYS },
+      );
+      row.history = goalHistory(blend.dates, blend.closes, input);
+      if (row.history && !window)
+        window = {
+          from: row.history.firstDate,
+          to: row.history.lastDate,
+          years: row.history.historyYears,
+        };
+    }
+  }
+  return { picks, suggestedPicks, splits, window, rows, choices };
 }
