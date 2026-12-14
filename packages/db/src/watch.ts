@@ -276,7 +276,8 @@ export async function rearmAlert(db: Db, id: ObjectId, afterDate: string): Promi
 /** Something that should pop up while you're in the app: an alert, a rule heads-up, the loss limit. */
 export interface AlertEventDoc {
   _id: ObjectId;
-  kind: "alert" | "rule" | "loss-limit";
+  /** "signal": the evening's buy or sell from a rule you follow on Today. */
+  kind: "alert" | "rule" | "loss-limit" | "signal";
   symbol?: string;
   title: string;
   body: string;

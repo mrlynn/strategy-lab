@@ -25,6 +25,7 @@ import { firedText, alertView } from "@/lib/alerts";
 import { getDb } from "@/lib/db";
 import { day, money, signedPct } from "@/lib/format";
 import { PageHeader } from "@/components/PageHeader";
+import { phoneTableSx } from "@/components/phone-table";
 
 export const dynamic = "force-dynamic";
 
@@ -78,7 +79,7 @@ export default async function WatchlistPage() {
                 The lab watches the price for you.
               </EmptyState>
             ) : (
-              <Table size="small">
+              <Table size="small" sx={phoneTableSx}>
                 <TableHead>
                   <TableRow>
                     <TableCell>Stock</TableCell>
@@ -99,7 +100,7 @@ export default async function WatchlistPage() {
                           <TextLink href={`/stocks/${a.symbol}`}>{a.symbol}</TextLink>
                         </TableCell>
                         <TableCell>{describeAlert(a).replace(/^\S+ /, "")}</TableCell>
-                        <TableCell>
+                        <TableCell data-end>
                           <Chip
                             size="small"
                             variant="outlined"
@@ -107,16 +108,16 @@ export default async function WatchlistPage() {
                             label={a.when === "live" ? "Live" : "At the close"}
                           />
                         </TableCell>
-                        <TableCell align="right">
+                        <TableCell align="right" data-label="Last close">
                           {b ? `${money(b.c)} (${day(b.date)})` : "—"}
                         </TableCell>
-                        <TableCell align="right">
+                        <TableCell align="right" data-label="To go">
                           {b && (a.kind ?? "price") === "price"
                             ? signedPct(a.price / b.c - 1)
                             : "—"}
                         </TableCell>
-                        <TableCell>{a.note ?? ""}</TableCell>
-                        <TableCell align="right">
+                        <TableCell data-wide>{a.note ?? ""}</TableCell>
+                        <TableCell align="right" data-end>
                           <ActionButton
                             size="small"
                             color="error"
@@ -140,7 +141,7 @@ export default async function WatchlistPage() {
               <Typography variant="h2" gutterBottom>
                 Hit
               </Typography>
-              <Table size="small">
+              <Table size="small" sx={phoneTableSx}>
                 <TableHead>
                   <TableRow>
                     <TableCell>Stock</TableCell>
@@ -157,12 +158,12 @@ export default async function WatchlistPage() {
                         <TextLink href={`/stocks/${a.symbol}`}>{a.symbol}</TextLink>
                       </TableCell>
                       <TableCell>{describeAlert(a).replace(/^\S+ /, "")}</TableCell>
-                      <TableCell>
+                      <TableCell data-wide>
                         {firedText(alertView(a))}{" "}
                         {!a.seenAt && <Chip size="small" color="warning" label="New" />}
                       </TableCell>
-                      <TableCell>{a.note ?? ""}</TableCell>
-                      <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                      <TableCell data-wide>{a.note ?? ""}</TableCell>
+                      <TableCell align="right" data-end sx={{ whiteSpace: "nowrap" }}>
                         <ActionButton
                           size="small"
                           action={rearmAlertAction.bind(null, a._id.toHexString())}
@@ -194,8 +195,10 @@ export default async function WatchlistPage() {
               </Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
                 Everything that popped up lately: alerts, rule heads-ups and the daily loss limit.
+                The <TextLink href="/alerts">Alerts</TextLink> page has more, and{" "}
+                <TextLink href="/settings/notify">Notifications</TextLink> sends them to your phone.
               </Typography>
-              <Table size="small">
+              <Table size="small" sx={phoneTableSx}>
                 <TableBody>
                   {events.map((e) => (
                     <TableRow key={e._id.toHexString()}>
@@ -208,7 +211,7 @@ export default async function WatchlistPage() {
                           minute: "2-digit",
                         })}
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-wide>
                         <b>{e.title}</b>
                         <Typography variant="body2" color="text.secondary">
                           {e.body}
@@ -233,7 +236,7 @@ export default async function WatchlistPage() {
                 chart.
               </EmptyState>
             ) : (
-              <Table size="small">
+              <Table size="small" sx={phoneTableSx}>
                 <TableBody>
                   {notes.map((n) => (
                     <TableRow key={n._id.toHexString()}>
@@ -241,7 +244,9 @@ export default async function WatchlistPage() {
                         <TextLink href={`/stocks/${n.symbol}`}>{n.symbol}</TextLink>
                       </TableCell>
                       <TableCell sx={{ width: 130 }}>{day(n.date)}</TableCell>
-                      <TableCell sx={{ whiteSpace: "pre-wrap" }}>{n.text}</TableCell>
+                      <TableCell data-wide sx={{ whiteSpace: "pre-wrap" }}>
+                        {n.text}
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

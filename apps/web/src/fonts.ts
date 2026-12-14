@@ -1,3 +1,7 @@
+/** The system font stack: San Francisco on a Mac, Segoe UI on Windows, Roboto elsewhere. */
+export const SYSTEM_FONT =
+  '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+
 export const MONO_FONT =
   'ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace';
 

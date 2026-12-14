@@ -50,12 +50,13 @@ import { SUPPORT_URL } from "@/lib/support";
 import { SIDEBAR_WIDTH } from "@/theme";
 import { AlertToaster } from "../live/AlertToaster";
 import { StockSearch } from "../research/StockSearch";
-import { useGlobalAssistant } from "../assistant/GlobalAssistant";
+import { openGlobalAssistant, useGlobalAssistant } from "../assistant/GlobalAssistant";
 import { brandGradient } from "../brand/brand";
 import { BrandHairline } from "../brand/BrandRule";
 import { LAB_MARK_HOVER } from "../brand/LabMark";
 import { PageWatermark } from "../brand/PageWatermark";
 import { AppMark } from "./AppMark";
+import { PhoneTabBar } from "./PhoneTabBar";
 import {
   FOOTER_ITEMS,
   NAV_GROUPS,
@@ -214,6 +215,13 @@ export function AppFrame({ onboarding, userName, signOutAction, ticker, children
             <Menu />
           </IconButton>
           <Brand />
+          <IconButton
+            aria-label="Ask AI"
+            onClick={openGlobalAssistant}
+            sx={{ ml: "auto", color: "primary.main" }}
+          >
+            <AutoAwesome />
+          </IconButton>
         </Box>
         {ticker}
         <Box
@@ -229,13 +237,15 @@ export function AppFrame({ onboarding, userName, signOutAction, ticker, children
             // grids take the rest of the room.
             px: { xs: 2, sm: 3, md: 4 },
             pt: { xs: 2.5, md: 4 },
-            pb: 10,
+            // Room for the phone tab bar on small screens.
+            pb: { xs: "calc(96px + env(safe-area-inset-bottom))", md: 10 },
           }}
         >
           {children}
           <BrandFooter />
         </Box>
         <AlertToaster />
+        <PhoneTabBar pathname={pathname} />
       </Box>
     </Box>
   );

@@ -17,6 +17,7 @@ import {
   listStrategies,
   unseenTriggeredAlerts,
 } from "@strategy-lab/db";
+import { phoneTableSx } from "@/components/phone-table";
 import { positionOf, sharesText, type SignalRow } from "@strategy-lab/shared";
 import { EmptyState } from "@/components/EmptyState";
 import { PortfolioSummary } from "@/components/holdings/PortfolioSummary";
@@ -287,7 +288,7 @@ export default async function TodayPage() {
                             are shown, but there&apos;s little reason to act on them.
                           </Alert>
                         )}
-                        <Table size="small">
+                        <Table size="small" sx={phoneTableSx}>
                           <TableHead>
                             <TableRow>
                               <TableCell>Ticker</TableCell>
@@ -322,10 +323,10 @@ export default async function TodayPage() {
                                       )}
                                     </Stack>
                                   </TableCell>
-                                  <TableCell>
+                                  <TableCell data-wide>
                                     <Typography variant="body2">{row.why}</Typography>
                                   </TableCell>
-                                  <TableCell align="right">
+                                  <TableCell align="right" data-label="Last close">
                                     {row.lastClose !== undefined ? money(row.lastClose) : "—"}
                                   </TableCell>
                                 </TableRow>

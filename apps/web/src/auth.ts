@@ -5,6 +5,7 @@ import Google from "next-auth/providers/google";
 import type { Provider } from "next-auth/providers";
 import { emailList, getWebEnv, signInMethods } from "./env";
 import { checkCredentials, clearFailures, recordFailure, tooManyTries } from "./lib/password";
+import { phoneAccess, viaPhone } from "./lib/phone/session";
 
 class TooManyTries extends CredentialsSignin {
   override code = "too_many_tries";
@@ -76,9 +77,26 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => ({
           return false;
       }
     },
+    // Phone sign-ins (Settings > Use on your phone) carry a marker the session can see.
+    session({ session, token }) {
+      if (token.phone === true)
+        (session as typeof session & { phone?: { gen: number } }).phone = {
+          gen: typeof token.pairGen === "number" ? token.pairGen : -1,
+        };
+      return session;
+    },
     // Used by the proxy: unauthenticated requests are sent to /sign-in.
-    authorized({ auth: session }) {
-      return Boolean(session?.user);
+    async authorized({ auth: session, request }) {
+      if (!session?.user) return false;
+      const phone = (session as typeof session & { phone?: { gen: number } }).phone;
+      if (phone) {
+        // A phone sign-in works only through the phone port, while it's on, and
+        // until "Sign out every phone" is pressed.
+        if (!viaPhone(request.headers)) return false;
+        const access = await phoneAccess().catch(() => null);
+        if (!access?.on || access.gen !== phone.gen) return false;
+      }
+      return true;
     },
   },
 }));

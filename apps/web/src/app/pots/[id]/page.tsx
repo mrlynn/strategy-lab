@@ -1,4 +1,5 @@
 import Alert from "@mui/material/Alert";
+import { phoneTableSx } from "@/components/phone-table";
 import Box from "@mui/material/Box";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
@@ -202,7 +203,7 @@ export default async function PotPage({ params }: { params: Promise<{ id: string
                     None. The rules didn&apos;t ask for any trades after the {day(s.asOf)} close.
                   </Typography>
                 ) : (
-                  <Table size="small">
+                  <Table size="small" sx={phoneTableSx}>
                     <TableHead>
                       <TableRow>
                         <TableCell>Order</TableCell>
@@ -225,9 +226,11 @@ export default async function PotPage({ params }: { params: Promise<{ id: string
                           <TableCell sx={{ fontWeight: 700 }}>
                             <TickerLink symbol={o.symbol} />
                           </TableCell>
-                          <TableCell align="right">{int(o.shares)}</TableCell>
-                          <TableCell>{o.sleeve}</TableCell>
-                          <TableCell>
+                          <TableCell align="right" data-label="Shares">
+                            {int(o.shares)}
+                          </TableCell>
+                          <TableCell data-wide>{o.sleeve}</TableCell>
+                          <TableCell data-wide>
                             <Typography variant="body2">{o.why}</Typography>
                           </TableCell>
                         </TableRow>
@@ -254,7 +257,7 @@ export default async function PotPage({ params }: { params: Promise<{ id: string
                 {s.positions.length === 0 ? (
                   <Typography color="text.secondary">All cash right now.</Typography>
                 ) : (
-                  <Table size="small">
+                  <Table size="small" sx={phoneTableSx}>
                     <TableHead>
                       <TableRow>
                         <TableCell>Ticker</TableCell>
@@ -275,20 +278,27 @@ export default async function PotPage({ params }: { params: Promise<{ id: string
                           <TableCell sx={{ fontWeight: 700 }}>
                             <TickerLink symbol={p.symbol} />
                           </TableCell>
-                          <TableCell>{p.sleeve}</TableCell>
-                          <TableCell align="right">{int(p.shares)}</TableCell>
-                          <TableCell>
+                          <TableCell data-wide>{p.sleeve}</TableCell>
+                          <TableCell align="right" data-label="Shares">
+                            {int(p.shares)}
+                          </TableCell>
+                          <TableCell data-label="Bought">
                             {day(p.entryDate)} at {money(p.entryPrice)}
                           </TableCell>
-                          <TableCell align="right">{money(p.lastClose)}</TableCell>
-                          <TableCell align="right">{money(p.value, 0)}</TableCell>
+                          <TableCell align="right" data-label="Last close">
+                            {money(p.lastClose)}
+                          </TableCell>
+                          <TableCell align="right" data-label="Value">
+                            {money(p.value, 0)}
+                          </TableCell>
                           <TableCell
                             align="right"
+                            data-label="Gain"
                             sx={{ color: p.pnl >= 0 ? "success.main" : "error.main" }}
                           >
                             {signedPct(p.pnlPct)}
                           </TableCell>
-                          <TableCell align="right">
+                          <TableCell align="right" data-label="Sells at">
                             {p.stopLevel !== undefined ? money(p.stopLevel) : "rule only"}
                           </TableCell>
                         </TableRow>
@@ -379,7 +389,7 @@ export default async function PotPage({ params }: { params: Promise<{ id: string
               <Typography variant="h2" gutterBottom>
                 Finished trades
               </Typography>
-              <Table size="small">
+              <Table size="small" sx={phoneTableSx}>
                 <TableHead>
                   <TableRow>
                     <TableCell>Ticker</TableCell>
@@ -396,18 +406,19 @@ export default async function PotPage({ params }: { params: Promise<{ id: string
                       <TableCell sx={{ fontWeight: 700 }}>
                         <TickerLink symbol={t.symbol} />
                       </TableCell>
-                      <TableCell>{t.sleeve}</TableCell>
-                      <TableCell>
+                      <TableCell data-wide>{t.sleeve}</TableCell>
+                      <TableCell data-label="Bought">
                         {day(t.entryDate)} at {money(t.entryPrice)}
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label="Sold">
                         {day(t.exitDate)} at {money(t.exitPrice)}
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label="Why sold">
                         <Term k={t.reason}>{reasonTerm(t.reason)}</Term>
                       </TableCell>
                       <TableCell
                         align="right"
+                        data-label="Result"
                         sx={{ color: t.pnl >= 0 ? "success.main" : "error.main" }}
                       >
                         {money(t.pnl, 0)} ({signedPct(t.pnlPct)})

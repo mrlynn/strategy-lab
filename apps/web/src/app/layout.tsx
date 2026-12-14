@@ -10,9 +10,13 @@ import "@fontsource/geist-mono/latin-600.css";
 export const metadata: Metadata = {
   title: "Strategy Lab",
   description: "Define trading rules, backtest them honestly, and keep yourself to them.",
+  // Added to a phone's home screen, it opens full screen like an app.
+  appleWebApp: { capable: true, title: "Strategy Lab", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
+  // Lets the phone tab bar sit above the iPhone's home bar (env(safe-area-inset-bottom)).
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#F5F5F7" },
     { media: "(prefers-color-scheme: dark)", color: "#161618" },

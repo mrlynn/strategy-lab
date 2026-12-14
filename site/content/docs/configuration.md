@@ -53,6 +53,7 @@ Rules:
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `SEC_CONTACT_EMAIL`    | Your email, sent to the SEC in each request (the SEC asks every program for one). Without it, filings and insider trades are skipped; articles still work. |
 | `FINNHUB_API_KEY`      | Optional. Extra headlines and earnings dates.                                                                                                              |
+| `NTFY_TOKEN`           | Optional. Access token for a private ntfy server, for phone alerts (Settings > Notifications).                                                             |
 | `CONGRESS_GOV_API_KEY` | Optional. api.data.gov key for Congress member photos missing from the public-domain set.                                                                  |
 
 ## Ask AI
