@@ -7,6 +7,14 @@
  * Every value has a default, so a missing or half-saved document still works,
  * and cleanSettings() turns anything that came from a form into a valid one.
  */
+import {
+  DEFAULT_NOTIFY,
+  DEFAULT_PHONE,
+  cleanNotify,
+  cleanPhone,
+  type NotifySettings,
+  type PhoneSettings,
+} from "./notify";
 import type { StrategySpec } from "./strategy-spec";
 
 // ---------- Appearance ----------
@@ -216,6 +224,8 @@ export interface AppSettings {
   data: DataSettings;
   testing: TestingDefaults;
   politicians: PoliticianSettings;
+  notify: NotifySettings;
+  phone: PhoneSettings;
 }
 
 export type SettingsSection = keyof AppSettings;
@@ -254,6 +264,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
     potAmount: 10_000,
   },
   politicians: { nightly: true, house: true, senate: true, yearsBack: 1 },
+  notify: DEFAULT_NOTIFY,
+  phone: DEFAULT_PHONE,
 };
 
 /** Nightly download times offered, New York time. Prices settle by 4:30 PM. */
@@ -401,6 +413,10 @@ function cleanSection<K extends SettingsSection>(
       };
       return v as AppSettings[K];
     }
+    case "notify":
+      return cleanNotify(raw) as AppSettings[K];
+    case "phone":
+      return cleanPhone(raw) as AppSettings[K];
     default:
       throw new Error(`Unknown settings section ${String(key)}`);
   }
@@ -413,6 +429,8 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   "data",
   "testing",
   "politicians",
+  "notify",
+  "phone",
 ];
 
 export function isSettingsSection(x: unknown): x is SettingsSection {
@@ -438,6 +456,8 @@ export function cleanSettings(raw: unknown, thisYear = new Date().getUTCFullYear
     data: cleanSection("data", r.data, thisYear),
     testing: cleanSection("testing", r.testing, thisYear),
     politicians: cleanSection("politicians", r.politicians, thisYear),
+    notify: cleanSection("notify", r.notify, thisYear),
+    phone: cleanSection("phone", r.phone, thisYear),
   };
 }
 

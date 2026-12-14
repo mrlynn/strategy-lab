@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from "react";
 
 interface EventView {
   id: string;
-  kind: "alert" | "rule" | "loss-limit";
+  kind: "alert" | "rule" | "loss-limit" | "signal";
   symbol: string | null;
   title: string;
   body: string;
@@ -120,7 +120,8 @@ export function AlertToaster() {
       sx={{
         position: "fixed",
         right: 16,
-        bottom: 16,
+        // Above the phone tab bar on small screens.
+        bottom: { xs: "calc(80px + env(safe-area-inset-bottom))", md: 16 },
         zIndex: (t) => t.zIndex.snackbar,
         width: 380,
         maxWidth: "calc(100vw - 32px)",
@@ -131,7 +132,13 @@ export function AlertToaster() {
           key={e.id}
           elevation={6}
           variant="filled"
-          severity={e.kind === "loss-limit" ? "error" : e.kind === "rule" ? "info" : "warning"}
+          severity={
+            e.kind === "loss-limit"
+              ? "error"
+              : e.kind === "rule" || e.kind === "signal"
+                ? "info"
+                : "warning"
+          }
           action={
             <>
               {e.href && (

@@ -115,4 +115,5 @@ Rules the wizard follows:
 | [Data sources](data-sources.md)               | You want to know where each number comes from, what's free, the limits and the terms.                     |
 | [Worker and nightly jobs](worker-and-jobs.md) | You want to know what runs in the background and when.                                                    |
 | [Desktop app](desktop-app.md)                 | Building, installing and updating the double-click app on Mac, Windows or Linux.                          |
+| [Your phone](phone.md)                        | You want alerts on your phone, or to open the app on it (home Wi-Fi or Tailscale).                        |
 | [Troubleshooting](troubleshooting.md)         | Something doesn't work.                                                                                   |

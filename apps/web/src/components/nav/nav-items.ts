@@ -89,6 +89,7 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Watchlist",
         icon: "watchlist",
         hint: "Your price alerts and chart notes",
+        match: ["/alerts"],
       },
     ],
   },
@@ -227,4 +228,20 @@ export function activeHref(pathname: string, items: NavItem[]): string | null {
     }
   }
   return best;
+}
+
+/** The phone's tab bar, in order. */
+export const PHONE_TABS = [
+  { href: "/market", label: "Market" },
+  { href: "/today", label: "Today" },
+  { href: "/pots", label: "Pots" },
+  { href: "/alerts", label: "Alerts" },
+  { href: "/watchlist", label: "Watchlist" },
+] as const;
+
+/** Which phone tab lights up for a page, if any. */
+export function phoneTab(pathname: string): (typeof PHONE_TABS)[number]["href"] | null {
+  for (const t of PHONE_TABS)
+    if (pathname === t.href || pathname.startsWith(`${t.href}/`)) return t.href;
+  return null;
 }

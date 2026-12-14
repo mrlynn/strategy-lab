@@ -7,6 +7,8 @@ import School from "@mui/icons-material/SchoolRounded";
 import Science from "@mui/icons-material/ScienceRounded";
 import ShowChart from "@mui/icons-material/ShowChartRounded";
 import CloudDownload from "@mui/icons-material/CloudDownloadRounded";
+import NotificationsActive from "@mui/icons-material/NotificationsActiveRounded";
+import PhoneIphone from "@mui/icons-material/PhoneIphoneRounded";
 import Box from "@mui/material/Box";
 import type { SettingsNavItem } from "./sections";
 
@@ -18,6 +20,8 @@ const ICONS = {
   data: CloudDownload,
   testing: Science,
   politicians: AccountBalance,
+  notify: NotificationsActive,
+  phone: PhoneIphone,
   help: School,
   privacy: Lock,
 } as const;

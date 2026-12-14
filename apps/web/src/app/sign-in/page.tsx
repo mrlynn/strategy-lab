@@ -8,12 +8,14 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { AuthError } from "next-auth";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { signIn } from "@/auth";
 import { BrandHairline } from "@/components/brand/BrandRule";
 import { PageWatermark } from "@/components/brand/PageWatermark";
 import { AppMark } from "@/components/nav/AppMark";
 import { signInMethods } from "@/env";
+import { viaPhone } from "@/lib/phone/session";
 
 const ERRORS: Record<string, string> = {
   AccessDenied: "That account isn't allowed to use this app.",
@@ -40,13 +42,18 @@ export default async function SignInPage({
 }) {
   const { error, code, callbackUrl } = await searchParams;
   const redirectTo = sameOriginPath(callbackUrl);
-  const methods = signInMethods();
+  // On a phone, sign-in is by the QR code from the computer's Settings: the
+  // usual sign-in links point back at the computer, and a password box open to
+  // the whole home network is a door worth keeping shut.
+  const onPhone = viaPhone(await headers());
+  const methods = onPhone ? [] : signInMethods();
   const message = error
     ? (ERRORS[code ?? ""] ?? ERRORS[error] ?? "Sign-in failed. Try again.")
     : null;
 
   async function signInWithPassword(formData: FormData) {
     "use server";
+    if (viaPhone(await headers())) redirect("/sign-in");
     try {
       await signIn("password", {
         username: formData.get("username"),
@@ -80,6 +87,13 @@ export default async function SignInPage({
               </Typography>
             </div>
             {message && <Alert severity="error">{message}</Alert>}
+            {onPhone && (
+              <Alert severity="info" sx={{ textAlign: "left" }}>
+                To use Strategy Lab on this phone, go to your computer and open{" "}
+                <b>Settings &gt; Use on your phone</b>. Press <b>Pair a phone</b> and scan the code
+                with this phone&apos;s camera.
+              </Alert>
+            )}
             {methods.includes("password") && (
               <form action={signInWithPassword} style={{ width: "100%" }}>
                 <Stack spacing={1.5}>

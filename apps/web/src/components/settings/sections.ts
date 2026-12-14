@@ -12,6 +12,8 @@ export interface SettingsNavItem {
     | "data"
     | "testing"
     | "politicians"
+    | "notify"
+    | "phone"
     | "help"
     | "privacy";
   /** The tile color behind the icon, like macOS System Settings. */
@@ -67,6 +69,22 @@ export const SETTINGS_NAV: SettingsNavItem[] = [
     blurb: "Checking for new trade reports from members of Congress.",
     icon: "politicians",
     tint: "#5856D6",
+  },
+  {
+    id: "notify",
+    label: "Notifications",
+    blurb:
+      "Send a one-line message to your phone when an alert goes off or a rule says buy or sell.",
+    icon: "notify",
+    tint: "#FF2D55",
+  },
+  {
+    id: "phone",
+    label: "Use on your phone",
+    blurb:
+      "Open the app on your phone over your home Wi-Fi or Tailscale. Nothing goes on the internet.",
+    icon: "phone",
+    tint: "#007AFF",
   },
   {
     id: "help",

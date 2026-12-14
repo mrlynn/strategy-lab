@@ -88,6 +88,8 @@ function GlobalAssistant({ active }: { active: boolean }) {
     <>
       <Box
         sx={{
+          // Phones have the tab bar here instead, and an Ask AI button at the top.
+          display: { xs: "none", md: "block" },
           position: "fixed",
           bottom: 0,
           left: { xs: 0, md: SIDEBAR_WIDTH },

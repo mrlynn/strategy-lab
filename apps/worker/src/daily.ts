@@ -1,5 +1,6 @@
 import type { Db } from "mongodb";
 import {
+  addAlertEvent,
   checkAlerts,
   getStrategyVersion,
   listFollows,
@@ -19,6 +20,7 @@ import type {
   PotPosition,
   PotSnapshot,
   PotTrade,
+  SignalRow,
   StrategySpec,
 } from "@strategy-lab/shared";
 import { runCopySleeve } from "./politicians/copy";
@@ -44,6 +46,40 @@ export async function loadFor(db: Db, spec: StrategySpec, now: Date, extra: stri
 }
 
 /**
+ * One pop-up (and, if switched on, one phone message) per rule per evening
+ * when it says buy or sell. Long-term holdings are left out: their signals are
+ * for information only.
+ */
+export async function addSignalEvent(
+  db: Db,
+  follow: Pick<FollowDoc, "_id" | "name">,
+  asOf: string,
+  rows: SignalRow[],
+  now: Date,
+): Promise<boolean> {
+  // Old prices (a first look at a new rule, a long gap) aren't news.
+  if (now.getTime() - Date.parse(`${asOf}T21:00:00Z`) > 4 * 86_400_000) return false;
+  const moves = rows.filter((r) => (r.action === "buy" || r.action === "sell") && !r.longTerm);
+  if (!moves.length) return false;
+  const buys = moves.filter((r) => r.action === "buy").map((r) => r.symbol);
+  const sells = moves.filter((r) => r.action === "sell").map((r) => r.symbol);
+  const list = (xs: string[]) =>
+    xs.length <= 4 ? xs.join(", ") : `${xs.slice(0, 4).join(", ")} and ${xs.length - 4} more`;
+  const parts = [buys.length ? `buy ${list(buys)}` : "", sells.length ? `sell ${list(sells)}` : ""]
+    .filter(Boolean)
+    .join(", ");
+  return addAlertEvent(db, {
+    kind: "signal",
+    ...(moves.length === 1 ? { symbol: moves[0]!.symbol } : {}),
+    title: `"${follow.name}" says ${parts} at the next open`,
+    body: "From the evening update on the Today page. It's what your rules say, not advice.",
+    href: "/today",
+    dedupeKey: `signal:${follow._id.toHexString()}:${asOf}`,
+    at: now,
+  });
+}
+
+/**
  * Replays a followed strategy over all stored history up to the latest close
  * and saves what it says for each ticker now, plus its test-period record.
  */
@@ -61,6 +97,7 @@ export async function computeFollowSignals(db: Db, follow: FollowDoc, now: Date 
     forward: true,
   });
   const rows = signalRows(spec, result, await longTermSymbols(db));
+  const asOf = result.endState!.asOf;
   await saveDailySignals(db, {
     followId: follow._id,
     strategyId: follow.strategyId,
@@ -72,7 +109,8 @@ export async function computeFollowSignals(db: Db, follow: FollowDoc, now: Date 
     trust: ruleTrust(result),
     rows,
   });
-  return { asOf: result.endState!.asOf, rows: rows.length };
+  await addSignalEvent(db, follow, asOf, rows, now);
+  return { asOf, rows: rows.length };
 }
 
 /**

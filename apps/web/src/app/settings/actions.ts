@@ -2,6 +2,7 @@
 
 import {
   clearNewsReadings,
+  getAppSettings,
   clearOldJobs,
   enqueueJob,
   lastBarDates,
@@ -12,6 +13,7 @@ import {
   stockProfilesCollection,
 } from "@strategy-lab/db";
 import {
+  DEFAULT_PHONE,
   isSettingsSection,
   type AppSettings,
   type SettingsSection,
@@ -22,6 +24,8 @@ import { cookies } from "next/headers";
 import { getDb } from "@/lib/db";
 import { HIDDEN_NOTES_COOKIE } from "@/lib/page-notes";
 import { tickerSettingsChanged } from "@/lib/desktop";
+import { applyPhoneSettings } from "@/lib/phone/gateway";
+import { forgetPhoneAccessCache } from "@/lib/phone/session";
 import { requireSession } from "@/lib/session";
 
 export type SettingsOutcome<K extends SettingsSection> =
@@ -35,7 +39,15 @@ export async function saveSettings<K extends SettingsSection>(
   await requireSession();
   if (!isSettingsSection(section)) return { ok: false, error: "Unknown settings section." };
   try {
-    const saved = await saveSettingsSection(getDb(), section, value);
+    let input: unknown = value;
+    // "Sign out every phone" moves this number on; a form can't move it back.
+    if (section === "phone")
+      input = { ...(value as object), pairGen: (await getAppSettings(getDb())).phone.pairGen };
+    const saved = await saveSettingsSection(getDb(), section, input);
+    if (section === "phone") {
+      forgetPhoneAccessCache();
+      await applyPhoneSettings({ on: saved.phone.on, port: saved.phone.port });
+    }
     revalidatePath("/", "layout");
     return { ok: true, value: saved[section] };
   } catch (e) {
@@ -49,6 +61,15 @@ export async function resetSettings<K extends SettingsSection>(
 ): Promise<SettingsOutcome<K>> {
   await requireSession();
   if (!isSettingsSection(section)) return { ok: false, error: "Unknown settings section." };
+  if (section === "phone") {
+    // Keep the "Sign out every phone" number: going back to it would let old phones back in.
+    const pairGen = (await getAppSettings(getDb())).phone.pairGen;
+    const saved = await saveSettingsSection(getDb(), "phone", { ...DEFAULT_PHONE, pairGen });
+    forgetPhoneAccessCache();
+    await applyPhoneSettings({ on: saved.phone.on, port: saved.phone.port });
+    revalidatePath("/", "layout");
+    return { ok: true, value: saved[section] };
+  }
   const saved = await resetSettingsSection(getDb(), section);
   revalidatePath("/", "layout");
   return { ok: true, value: saved[section] };
