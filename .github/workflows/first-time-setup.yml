@@ -1,0 +1,75 @@
+name: First-time setup
+
+# Follows the setup guide on clean Windows and Linux machines: bootstrap, wizard
+# (really installing MongoDB, Ollama and the desktop app), doctor, npm run dev,
+# then the installed app. Slower than CI and it depends on outside downloads,
+# so it runs when setup or the app changes, and once a week.
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/first-time-setup.yml"
+      - "scripts/**"
+      - "apps/desktop/**"
+      - ".nvmrc"
+      - ".env.example"
+  schedule:
+    - cron: "17 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Bootstrap, wizard, doctor, npm run dev
+        run: node scripts/ci/setup-smoke.mjs
+      - name: Menu entry (Linux)
+        if: runner.os == 'Linux'
+        run: desktop-file-validate ~/.local/share/applications/strategy-lab.desktop || { sudo apt-get install -y desktop-file-utils && desktop-file-validate ~/.local/share/applications/strategy-lab.desktop; }
+      - name: Shortcuts (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          foreach ($folder in 'Programs', 'Desktop') {
+            $link = Join-Path ([Environment]::GetFolderPath($folder)) 'Strategy Lab.lnk'
+            $target = (New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath
+            if (-not (Test-Path $target)) { throw "$link points to '$target', which isn't there" }
+            "$link -> $target"
+          }
+      - name: Launch the installed app (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a node scripts/ci/desktop-smoke.mjs --installed
+      - name: Launch the installed app (Windows)
+        if: runner.os == 'Windows'
+        run: node scripts/ci/desktop-smoke.mjs --installed
+
+  # A Linux with no Node.js at all: the bootstrap script has to install it.
+  no-node:
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["ubuntu:24.04", "debian:13", "fedora:latest"]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bootstrap on ${{ matrix.image }}
+        run: |
+          docker run --rm -v "$PWD:/src:ro" ${{ matrix.image }} bash -c '
+            set -e
+            if command -v apt-get >/dev/null; then apt-get update -qq && apt-get install -yqq git curl ca-certificates >/dev/null
+            else dnf install -yq git curl >/dev/null; fi
+            cp -r /src /strategy-lab && cd /strategy-lab
+            ./scripts/bootstrap.sh --check | tee /tmp/out || true
+            grep -E "✓ Node.js: v(2[2-9]|[3-9][0-9])" /tmp/out'
