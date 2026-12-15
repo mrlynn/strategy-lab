@@ -28,3 +28,4 @@ export * from "./desk";
 export * from "./goal";
 export * from "./notify";
 export * from "./phone-address";
+export * from "./taxes";

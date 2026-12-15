@@ -22,6 +22,7 @@ import Newspaper from "@mui/icons-material/NewspaperRounded";
 import Bedtime from "@mui/icons-material/BedtimeOutlined";
 import Notifications from "@mui/icons-material/NotificationsNoneRounded";
 import AccountBalanceWallet from "@mui/icons-material/AccountBalanceWalletOutlined";
+import ReceiptLong from "@mui/icons-material/ReceiptLongOutlined";
 import Savings from "@mui/icons-material/SavingsOutlined";
 import Science from "@mui/icons-material/ScienceOutlined";
 import Search from "@mui/icons-material/SearchRounded";
@@ -78,6 +79,7 @@ const ICONS: Record<NavIcon, React.ElementType> = {
   desk: CandlestickChart,
   scanner: Radar,
   holdings: AccountBalanceWallet,
+  taxes: ReceiptLong,
   awards: CardGiftcard,
   stocks: ViewList,
   research: Search,
