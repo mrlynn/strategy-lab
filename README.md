@@ -134,7 +134,7 @@ records a data snapshot time, so rerunning an old backtest gives the same trades
 ## Look and navigation
 
 Every page sits in one frame (`components/nav/AppFrame.tsx`): a sidebar on the left, grouped into
-**Every day** (Today, Play money, Watchlist), **My money** (What I own, Stock awards, My stocks),
+**Every day** (Today, Play money, Watchlist), **My money** (What I own, Stock awards, Taxes, My stocks),
 **Research** (Look up & screen, Thinking of buying?, Compare, Politicians' trades, Ask AI),
 **Backtest lab** (Lab, Strategies, Past tests) and **Help & settings** (Glossary, Settings, System).
 The page list lives in `components/nav/nav-items.ts`. On narrow screens the sidebar becomes a
@@ -234,6 +234,23 @@ stocks appear first in the ticker picker, with "Add all my stocks" and "Only my 
 
 One stock's history is a small sample, so treat single-stock results as anecdotes, and the lab
 reports what rules would have done; it doesn't recommend trades.
+
+## Taxes on what you own
+
+`/taxes` adds up the tax side of your investments for a year: gains and losses on shares you sold,
+split into short term (held a year or less, taxed like pay) and long term (lower rates), and the pay
+you're taxed on when stock awards vest (that day's close, which also becomes those shares' price
+paid). Import E*TRADE's Gains & Losses download (the stock plan's "Expanded" .xlsx works as is) or
+any trade history at `/taxes/import`; re-importing skips rows already saved. Sales with no price paid
+are matched to your earliest buys (first in, first out).
+
+It checks the wash-sale rule across all accounts (a buy or an award vest within 30 days of a loss
+sale), warns before a vest or recent buy would catch a loss sale, and lists holdings below what you
+paid. A rough estimate (federal brackets, long-term rates, 3.8% net investment income tax, a flat
+state rate, $3,000 loss limit and carryover) shows the extra tax from selling and whether the usual
+22% withholding on vests falls short. Yearly IRS figures live in `packages/shared/src/tax-rules.ts`
+with their sources. Exports: a Form 8949-style CSV, a Markdown summary for a preparer, and JSON. It's
+an estimate to plan with, not tax advice; your 1099-B and W-2 are the official numbers.
 
 ## Research
 

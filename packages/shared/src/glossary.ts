@@ -220,6 +220,33 @@ export const CONCEPT_GLOSSARY = {
     short: "Tuning rules so closely to past data that they stop working on new data.",
     long: "With enough tweaks, any rule set can look brilliant on history. The tell is a big drop from in-sample to out-of-sample results.",
   },
+  settingsGrid: {
+    term: "Settings grid (parameter sweep)",
+    short:
+      "Running the same rules many times, once for each combination of a couple of their numbers.",
+    long: "For a 50/200-day golden cross you might try every short average from 20 to 80 and every long average from 100 to 300. Each square of the heatmap is one full backtest. It shows whether the idea works across many settings (a broad hill of good squares) or only at one lucky spot (a lone peak).",
+    goodBad:
+      "Read the test-period heatmap, not the practice one. Good: the best practice square still sits among good squares in the test period. Bad: the best practice square is surrounded by poor ones, or turns red in the test.",
+  },
+  heatmap: {
+    term: "Heatmap",
+    short:
+      "A grid of colored squares, one per combination of settings, colored by how well it did.",
+    long: "Green squares made money, red squares lost it; the stronger the color, the bigger the number. Look for big smooth patches of the same color. A single bright square in a sea of red is almost always luck.",
+  },
+  walkForward: {
+    term: "Walk-forward test",
+    short:
+      "Replaying history one year at a time: pick the best setting from the years before, then see how it did the year after.",
+    long: "It copies what you'd really do: you can only choose settings from the past, then you have to live with the next year. If walk-forward results are far below what the best square on the heatmap shows, the heatmap was flattering you. It's the most honest number on the page.",
+    goodBad:
+      "Good: it still beats just holding SPY and keeps most of what the picks showed when they were picked. Bad: it trails SPY, or the picks keep changing every year (no setting is reliably best).",
+  },
+  practicePeriod: {
+    term: "Practice years (walk-forward)",
+    short: "How many past years each walk-forward pick looks at.",
+    long: "With 3 practice years, the pick for 2022 is the setting that did best in 2019 to 2021. More years means steadier picks that react slower; fewer means quicker but jumpier picks.",
+  },
   lookAhead: {
     term: "Look-ahead bias",
     short: "Accidentally using information the strategy couldn't have known at the time.",
@@ -1058,6 +1085,58 @@ export const RETIREMENT_GLOSSARY = {
   },
 } as const satisfies Record<string, GlossaryEntry>;
 
+export const TAX_GLOSSARY = {
+  realizedGain: {
+    term: "Realized gain or loss",
+    short: "The profit or loss on shares you actually sold. Only sold shares are taxed.",
+    long: "Bought 10 shares for $1,000 and sold them for $1,400: a $400 realized gain. Shares you still own can be up or down, but that's on paper (unrealized) and isn't taxed until you sell.",
+  },
+  shortTermGain: {
+    term: "Short term",
+    short: "Shares held one year or less when sold. The gain is taxed like your pay.",
+    long: "Bought 3 Mar 2026 and sold 3 Mar 2027 is still short term: it has to be more than a year, so 4 Mar 2027 would be long term. Short-term gains go on top of your salary at your normal rate, which for many people is 22% to 35% federal.",
+  },
+  longTermGain: {
+    term: "Long term",
+    short: "Shares held more than a year when sold. Taxed at lower rates: 0%, 15% or 20% federal.",
+    long: "Most people pay 15% federal on long-term gains. Waiting past the one-year mark before selling a winner can cut the federal tax on it by half or more. Pennsylvania taxes both kinds the same (3.07%).",
+  },
+  washSale: {
+    term: "Wash sale",
+    short:
+      "Selling at a loss and buying the same stock within 30 days before or after. The loss doesn't count yet.",
+    long: "Sell 100 shares at a $500 loss on 1 June, then buy 100 again on 10 June, and the IRS sets the loss aside: it's added to the price paid for the new shares, so it comes back when you sell those. Brokers only catch this within one account, but the rule covers all your accounts, including IRAs (where the loss is lost for good) and stock award vests, which count as buying.",
+  },
+  lossCarryover: {
+    term: "Loss carried forward",
+    short:
+      "Losses bigger than your gains: up to $3,000 a year comes off your other income, the rest waits for next year.",
+    long: "Lose $10,000 net in a year with no gains, and $3,000 lowers this year's taxable income. The other $7,000 carries to next year, where it can cancel gains or take another $3,000 off income. Your tax return (Schedule D) says how much carried over.",
+  },
+  vestIncome: {
+    term: "Stock award pay",
+    short: "When RSUs vest, their value that day counts as pay, just like salary.",
+    long: "1,000 shares vesting at $50 adds $50,000 to your W-2. Your employer withholds tax, usually by keeping back some shares. That $50 also becomes those shares' price paid, so if you sell later at $60 you're only taxed again on the $10 rise.",
+  },
+  supplementalWithholding: {
+    term: "22% withholding on vests",
+    short:
+      "Employers usually hold back a flat 22% federal tax on stock award pay, whatever your real rate is.",
+    long: "If your income puts you in the 32% or 35% bracket, 22% isn't enough, and the difference is due when you file (and can bring an underpayment penalty). Over $1 million of such pay in a year, the rate is 37%. Many people with large vests make an estimated tax payment or raise their withholding.",
+  },
+  niit: {
+    term: "Net investment income tax",
+    short: "An extra 3.8% federal tax on investment gains for higher incomes.",
+    long: "It applies to the smaller of your net investment income and how far your income is above $200,000 (single) or $250,000 (married filing jointly). Those thresholds don't rise with inflation. Stock award pay isn't investment income, but it can push your income over the line.",
+  },
+  taxLossHarvesting: {
+    term: "Tax-loss harvesting",
+    short:
+      "Selling something that's down to use the loss against gains, then not buying it back for 31 days.",
+    long: "Selling a stock that's $2,000 below what you paid creates a $2,000 loss that can cancel $2,000 of gains this year. To keep the loss, don't buy the same stock (or let an award of it vest) in the 30 days either side of the sale.",
+  },
+} as const satisfies Record<string, GlossaryEntry>;
+
 export const GLOSSARY_SECTIONS = [
   { title: "The basics", entries: BASICS_GLOSSARY },
   { title: "The markets", entries: MARKET_GLOSSARY },
@@ -1071,6 +1150,7 @@ export const GLOSSARY_SECTIONS = [
   { title: "Day trading", entries: DAY_TRADING_GLOSSARY },
   { title: "What-ifs", entries: WHATIF_GLOSSARY },
   { title: "Retirement accounts", entries: RETIREMENT_GLOSSARY },
+  { title: "Taxes on investments", entries: TAX_GLOSSARY },
   { title: "Politicians' trades", entries: POLITICIAN_GLOSSARY },
   { title: "News and filings", entries: NEWS_GLOSSARY },
 ] as const;

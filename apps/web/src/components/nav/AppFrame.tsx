@@ -14,6 +14,7 @@ import Insights from "@mui/icons-material/InsightsRounded";
 import FactCheck from "@mui/icons-material/FactCheckOutlined";
 import History from "@mui/icons-material/HistoryRounded";
 import Lightbulb from "@mui/icons-material/LightbulbOutlined";
+import GridOn from "@mui/icons-material/GridOnOutlined";
 import LightMode from "@mui/icons-material/LightModeOutlined";
 import Logout from "@mui/icons-material/LogoutRounded";
 import Menu from "@mui/icons-material/MenuRounded";
@@ -22,6 +23,7 @@ import Newspaper from "@mui/icons-material/NewspaperRounded";
 import Bedtime from "@mui/icons-material/BedtimeOutlined";
 import Notifications from "@mui/icons-material/NotificationsNoneRounded";
 import AccountBalanceWallet from "@mui/icons-material/AccountBalanceWalletOutlined";
+import ReceiptLong from "@mui/icons-material/ReceiptLongOutlined";
 import Savings from "@mui/icons-material/SavingsOutlined";
 import Science from "@mui/icons-material/ScienceOutlined";
 import Search from "@mui/icons-material/SearchRounded";
@@ -78,6 +80,7 @@ const ICONS: Record<NavIcon, React.ElementType> = {
   desk: CandlestickChart,
   scanner: Radar,
   holdings: AccountBalanceWallet,
+  taxes: ReceiptLong,
   awards: CardGiftcard,
   stocks: ViewList,
   research: Search,
@@ -87,6 +90,7 @@ const ICONS: Record<NavIcon, React.ElementType> = {
   assistant: AutoAwesome,
   lab: Science,
   ideas: Lightbulb,
+  grids: GridOn,
   strategies: TuneRounded,
   runs: History,
   glossary: MenuBook,
