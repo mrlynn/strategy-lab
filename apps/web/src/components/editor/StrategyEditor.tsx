@@ -25,6 +25,7 @@ import { MONO_FONT } from "@/fonts";
 import { day } from "@/lib/format";
 import type { JobView } from "@/lib/jobs";
 import { RuleBuilder, type MyStockOption } from "./RuleBuilder";
+import { ShareStrategy } from "./ShareStrategy";
 import { looksLikeSpec } from "./spec-helpers";
 
 export interface EditorProps {
@@ -372,6 +373,13 @@ export function StrategyEditor(props: EditorProps) {
                   >
                     Save only
                   </Button>
+                  <Box sx={{ flexGrow: 1 }} />
+                  <ShareStrategy
+                    name={name}
+                    notes={description}
+                    spec={spec}
+                    disabled={!check.ok || !!jsonError}
+                  />
                 </Stack>
                 {message && (
                   <Alert severity={message.kind} sx={{ mt: 2, whiteSpace: "pre-line" }}>
