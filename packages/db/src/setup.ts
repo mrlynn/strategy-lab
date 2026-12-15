@@ -58,6 +58,20 @@ const INDEXES: Record<string, IndexDef[]> = {
   [COLLECTIONS.brokerAccounts]: [{ key: { name: 1 }, options: { unique: true } }],
   [COLLECTIONS.holdingImports]: [{ key: { importedAt: -1 } }],
   [COLLECTIONS.rsuGrants]: [{ key: { symbol: 1 } }],
+  [COLLECTIONS.taxSales]: [
+    { key: { sold: 1 } },
+    {
+      key: { key: 1 },
+      options: { unique: true, partialFilterExpression: { key: { $type: "string" } } },
+    },
+  ],
+  [COLLECTIONS.taxBuys]: [
+    { key: { symbol: 1, date: 1 } },
+    {
+      key: { key: 1 },
+      options: { unique: true, partialFilterExpression: { key: { $type: "string" } } },
+    },
+  ],
   [COLLECTIONS.retirementAccounts]: [{ key: { name: 1 } }],
   [COLLECTIONS.retirementStatements]: [
     { key: { accountId: 1, asOf: 1 }, options: { unique: true } },

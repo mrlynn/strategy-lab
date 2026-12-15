@@ -14,6 +14,8 @@ describe("activeHref", () => {
     ["/holdings", "/holdings"],
     ["/holdings/import", "/holdings"],
     ["/holdings/awards", "/holdings/awards"],
+    ["/taxes", "/taxes"],
+    ["/taxes/import", "/taxes"],
     ["/stocks/AAPL", "/stocks"],
     ["/stocks/compare", "/stocks"],
     ["/research", "/research"],

@@ -15,6 +15,7 @@ export type NavIcon =
   | "desk"
   | "scanner"
   | "holdings"
+  | "taxes"
   | "awards"
   | "stocks"
   | "research"
@@ -132,6 +133,13 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Stock awards",
         icon: "awards",
         hint: "Shares your employer grants you over time (RSUs)",
+      },
+      {
+        href: "/taxes",
+        label: "Taxes",
+        icon: "taxes",
+        hint: "Tax on shares you sold and stock awards, wash-sale warnings, export for tax time",
+        match: ["/taxes/import"],
       },
       {
         href: "/stocks",
