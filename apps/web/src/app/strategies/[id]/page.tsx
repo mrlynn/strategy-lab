@@ -9,6 +9,7 @@ import { loadCoverage } from "@/lib/coverage";
 import { loadMyStockOptions } from "@/lib/my-stocks";
 import { getDb } from "@/lib/db";
 import { PageHeader } from "@/components/PageHeader";
+import { LinkButton } from "@/components/links";
 import { loadSettings } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +30,17 @@ export default async function StrategyPage({ params }: { params: Promise<{ id: s
   return (
     <AppShell>
       <Stack spacing={3}>
-        <PageHeader eyebrow="Strategy" title={strategy.name} />
+        <PageHeader
+          eyebrow="Strategy"
+          title={strategy.name}
+          actions={
+            latest ? (
+              <LinkButton variant="outlined" href={`/grids/new?strategy=${id}`}>
+                Try many settings
+              </LinkButton>
+            ) : undefined
+          }
+        />
         <StrategyEditor
           strategyId={id}
           name={strategy.name}
