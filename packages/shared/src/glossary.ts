@@ -299,6 +299,38 @@ export const INDICATOR_GLOSSARY = {
     short: "The highest value over the last N days, including today.",
     long: "Used for breakouts: a close above yesterday's 20-day high means the price just hit a new 20-day high. Compare against yesterday's value (offset 1), or the rule can never be true.",
   },
+  stochastic: {
+    term: "Stochastic",
+    short:
+      "0 to 100: where today's close sits between the highest and lowest prices of the last 14 days.",
+    long: "100 means it closed at the top of that two-week range, 0 at the bottom. Over 80 is often read as 'stretched up', under 20 as 'stretched down'. Traders also watch the fast line (%K) crossing the slow one (%D) as a sign momentum is turning. In a strong trend it can sit above 80 for weeks, so it's a clue, not a sell signal.",
+  },
+  adx: {
+    term: "ADX (average directional index)",
+    short: "How strong the trend is, 0 to 100, whether it's going up or down.",
+    long: "Under 20 the price is mostly drifting sideways; over 25 there's a real trend; over 40 it's a strong one. ADX doesn't say which way: the green +DI line above the red −DI line means the push is upward, the other way round means downward. Useful for deciding whether trend-following rules (like moving-average crosses) are worth trusting right now.",
+  },
+  obv: {
+    term: "OBV (on-balance volume)",
+    short: "A running total of volume: up days add their volume, down days take it away.",
+    long: "The number itself means nothing; its direction does. OBV rising while the price goes sideways suggests buyers are quietly piling in. The price making new highs while OBV doesn't suggests fewer people are behind the move.",
+  },
+  supertrend: {
+    term: "Supertrend",
+    short:
+      "A line that follows the price: green below it in an uptrend, red above it in a downtrend.",
+    long: "It sits three 'typical daily swings' (ATR) away from the price and only moves in the trend's direction, so it works like a trailing stop. When the price closes through it, it flips color: that's when the trend is said to have changed. It's slow on purpose, so it ignores small wiggles but also reacts late.",
+  },
+  psar: {
+    term: "Parabolic SAR",
+    short: "Dots that trail the price and flip sides when the trend turns.",
+    long: "Dots under the price mean an uptrend, dots above it a downtrend. The dots creep closer the longer a trend runs, so a pause soon touches them and flips them. Many people use the dots as a trailing stop. It works best in clear trends and flips a lot when the price goes sideways.",
+  },
+  donchian: {
+    term: "Donchian channel (20-day high and low)",
+    short: "The highest high and lowest low of the last 20 days, with the middle between them.",
+    long: "A close above the top line is a new 20-day high, which is the classic 'breakout' signal used by trend followers; a close below the bottom is a breakdown. The channel's width shows how much the stock has been moving.",
+  },
   lowest: {
     term: "Lowest (rolling low)",
     short: "The lowest value over the last N days, including today.",
@@ -555,6 +587,21 @@ export const CHART_GLOSSARY = {
     term: "Measure",
     short: "Pick two days on the chart and see how much the price changed between them.",
     long: "Turn on Measure, click a starting day, then an ending day. You get the change in percent and dollars, the number of days, and the S&P 500's change over the same days for comparison.",
+  },
+  trendLine: {
+    term: "Trend line",
+    short: "A straight line you draw through two turning points of the price.",
+    long: "Draw it through two lows in a rising stock, or two highs in a falling one. If the price keeps bouncing off it, people treat it as the trend's floor (or ceiling); a close through it hints the trend may be over. It's your own drawing, so it only means what you put into it.",
+  },
+  priceLevel: {
+    term: "Price level (support and resistance)",
+    short: "A flat line at a price where the stock turned before.",
+    long: "Prices often stall near old highs (called resistance) and old lows (called support), because many people remember those prices and buy or sell there. Mark them to see how the price behaves when it gets back to them.",
+  },
+  fibonacci: {
+    term: "Fibonacci retracement",
+    short: "Lines at 23.6%, 38.2%, 50%, 61.8% and 78.6% of a big move.",
+    long: "After a big rise, the price usually gives some back before going on. Traders watch these levels for where that pullback might stop; 38.2% to 61.8% is the zone people watch most. The numbers come from a famous math sequence, and they work mostly because so many people watch them. Treat them as places to look, not predictions.",
   },
   splitAdjusted: {
     term: "Split-adjusted price",

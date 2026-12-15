@@ -19,6 +19,8 @@ import {
   getSymbolInfo,
   listAlerts,
   listNotes,
+  listDrawings,
+  drawingView,
   listStrategies,
   readyMyStockSymbols,
   listPoliticianTrades,
@@ -132,26 +134,38 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
   }
 
   const others = (await readyMyStockSymbols(db)).filter((s) => s !== symbol);
-  const [adjusted, strategies, runs, profile, dirInfo, notes, alerts, pf, awards, congress] =
-    await Promise.all([
-      loadAdjusted([symbol, ...COMPARE_FUNDS.map((f) => f.symbol), ...others]),
-      listStrategies(db),
-      backtestRunsCollection(db)
-        .find(
-          { "benchmark.symbol": symbol, status: "complete" },
-          { projection: { equity: 0, notes: 0 } },
-        )
-        .sort({ createdAt: -1 })
-        .limit(20)
-        .toArray(),
-      getStockProfile(db, symbol),
-      getSymbolInfo(db, symbol),
-      listNotes(db, symbol),
-      listAlerts(db, symbol),
-      loadPortfolio(),
-      loadAwards(symbol),
-      listPoliticianTrades(db, { symbol, copyableOnly: true, limit: 40 }),
-    ]);
+  const [
+    adjusted,
+    strategies,
+    runs,
+    profile,
+    dirInfo,
+    notes,
+    alerts,
+    pf,
+    awards,
+    congress,
+    drawings,
+  ] = await Promise.all([
+    loadAdjusted([symbol, ...COMPARE_FUNDS.map((f) => f.symbol), ...others]),
+    listStrategies(db),
+    backtestRunsCollection(db)
+      .find(
+        { "benchmark.symbol": symbol, status: "complete" },
+        { projection: { equity: 0, notes: 0 } },
+      )
+      .sort({ createdAt: -1 })
+      .limit(20)
+      .toArray(),
+    getStockProfile(db, symbol),
+    getSymbolInfo(db, symbol),
+    listNotes(db, symbol),
+    listAlerts(db, symbol),
+    loadPortfolio(),
+    loadAwards(symbol),
+    listPoliticianTrades(db, { symbol, copyableOnly: true, limit: 40 }),
+    listDrawings(db, symbol),
+  ]);
   const series = adjusted.get(symbol);
   const pos = positionOf(pf, symbol);
   if (!series) return <LookUpView symbol={symbol} />;
@@ -368,6 +382,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
           }
           notes={notes.map((n) => ({ id: n._id.toHexString(), date: n.date, text: n.text }))}
           alerts={alerts.map(alertView)}
+          drawings={drawings.map(drawingView)}
         />
 
         <StockExplorer data={explorer} />

@@ -223,6 +223,10 @@ with holding that same stock. Runs you've tried are listed underneath.
 
 The stock page also has a time range picker (1, 3, 5 years or all), indicators you can tick on and
 off (50- and 200-day averages, Bollinger Bands, RSI), each with a one-line explanation, and a
+trading chart with 15 indicators (moving averages, Bollinger Bands, Supertrend, Parabolic SAR,
+20-day high/low, RSI, MACD, Stochastic, ADX, ATR, OBV; hover any of them for what it means) and
+drawing tools: trend lines, price levels and Fibonacci retracements, saved per stock in MongoDB, with
+"alert me at this price" on any level. There's also a
 percent-change chart (every line starts at 0% on the first day shown) against market and sector funds (S&P 500, Dow, Nasdaq 100, small companies,
 sector ETFs) or your other stocks. **Compare them with the market** on the My stocks page puts all
 of your stocks and the funds you pick on one chart, with a table of return and worst drop. In the strategy editor your
