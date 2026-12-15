@@ -164,6 +164,14 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
                   Edit rules and rerun
                 </LinkButton>
               )}
+              {strategy && (
+                <LinkButton
+                  variant="outlined"
+                  href={`/grids/new?strategy=${strategy._id.toHexString()}`}
+                >
+                  Try many settings
+                </LinkButton>
+              )}
             </>
           }
         />
