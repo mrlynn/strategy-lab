@@ -6,3 +6,4 @@ export * from "./macd";
 export * from "./atr";
 export * from "./bbands";
 export * from "./rolling";
+export * from "./chart-extras";

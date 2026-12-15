@@ -43,6 +43,7 @@ const INDEXES: Record<string, IndexDef[]> = {
   [COLLECTIONS.stockProfiles]: [{ key: { symbol: 1 }, options: { unique: true } }],
   [COLLECTIONS.stockNotes]: [{ key: { symbol: 1, date: 1 } }],
   [COLLECTIONS.priceAlerts]: [{ key: { status: 1, symbol: 1 } }],
+  [COLLECTIONS.chartDrawings]: [{ key: { symbol: 1, createdAt: 1 } }],
   [COLLECTIONS.alertEvents]: [
     { key: { at: -1 } },
     {

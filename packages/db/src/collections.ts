@@ -37,6 +37,7 @@ export const COLLECTIONS = {
   stockProfiles: "stock_profiles",
   stockNotes: "stock_notes",
   priceAlerts: "price_alerts",
+  chartDrawings: "chart_drawings",
   holdings: "holdings",
   brokerAccounts: "broker_accounts",
   holdingImports: "holding_imports",

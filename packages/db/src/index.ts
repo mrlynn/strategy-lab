@@ -28,5 +28,6 @@ export * from "./desk";
 export * from "./goal";
 export * from "./notify";
 export * from "./phone-address";
+export * from "./drawings";
 export * from "./sweeps";
 export * from "./taxes";

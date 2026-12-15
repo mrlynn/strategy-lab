@@ -18,6 +18,7 @@ import {
 import { IntradayChart } from "@/components/chart/IntradayChart";
 import { Term } from "@/components/Term";
 import { WhatIfPanel, type OwnedPosition } from "@/components/whatif/WhatIfPanel";
+import type { ChartDrawing } from "@strategy-lab/shared";
 import type { AlertView, ChartData, NoteView } from "@/lib/chart-types";
 import { RiskView } from "./RiskView";
 import { StockWatch } from "./StockWatch";
@@ -92,11 +93,14 @@ export function StockResearch({
   data,
   notes,
   alerts,
+  drawings = [],
   owned = null,
 }: {
   data: ChartData;
   notes: NoteView[];
   alerts: AlertView[];
+  /** Lines you drew on this stock's chart. */
+  drawings?: ChartDrawing[];
   /** Your real position in this stock, if you own it. */
   owned?: OwnedPosition | null;
 }) {
@@ -138,6 +142,7 @@ export function StockResearch({
                 onWindowChange={setShown}
                 notes={notes}
                 alerts={alerts}
+                drawings={drawings}
               />
               <OnScreen data={data} w={shown} />
             </Stack>
