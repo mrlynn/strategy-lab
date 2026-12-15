@@ -39,6 +39,18 @@ Hover any dotted-underlined word for a one-line explanation. **Glossary** in the
   one-click rules to try on it.
 - **Thinking of buying?** checks a ticker and an amount against its own history and what you already own.
 
+## Share a strategy (or open one you were sent)
+
+On any strategy, **Share** (next to "Save only") gives you a link, a share code or a
+`.strategy.json` file. Only the rules and the name go in (your notes only if you tick the box). Your
+results, starting money, holdings and settings never do, and nothing is uploaded: you send it
+yourself.
+
+Whoever gets it opens the link in their own Strategy Lab, or pastes the code or picks the file on
+**Strategies › Open a shared one**. The rules are checked first (bad or look-ahead rules are refused
+with the reason), then open in the editor with their own Settings. Nothing is saved until they save
+or run it.
+
 ## Ask AI (if you set it up)
 
 Open **Ask AI** and try "How did SPY do after big drops?" or "Test this: buy SPY after it drops 10% in a

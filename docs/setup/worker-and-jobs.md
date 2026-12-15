@@ -49,13 +49,14 @@ Anything that fires goes to the `alert_events` collection; every open page polls
 
 ## Jobs you start from the app
 
-| Job                   | Started by                                                                   |
-| --------------------- | ---------------------------------------------------------------------------- |
-| `backtest`            | **Save and run backtest**, one-click rule tries on stock pages, Test a hunch |
-| `add-stocks`          | Adding tickers on **My stocks** (looks them up and downloads their history)  |
-| `look-up-stock`       | Opening a stock page the first time                                          |
-| `refresh-politicians` | **Check for new reports** on Politicians' trades                             |
-| `echo`                | **Queue test job** on System                                                 |
+| Job                   | Started by                                                                                     |
+| --------------------- | ---------------------------------------------------------------------------------------------- |
+| `backtest`            | **Save and run backtest**, one-click rule tries on stock pages, Test a hunch                   |
+| `sweep`               | **Run backtests** on **Settings grid** (one backtest per square, then the walk-forward replay) |
+| `add-stocks`          | Adding tickers on **My stocks** (looks them up and downloads their history)                    |
+| `look-up-stock`       | Opening a stock page the first time                                                            |
+| `refresh-politicians` | **Check for new reports** on Politicians' trades                                               |
+| `echo`                | **Queue test job** on System                                                                   |
 
 ## Command-line scripts
 

@@ -220,6 +220,33 @@ export const CONCEPT_GLOSSARY = {
     short: "Tuning rules so closely to past data that they stop working on new data.",
     long: "With enough tweaks, any rule set can look brilliant on history. The tell is a big drop from in-sample to out-of-sample results.",
   },
+  settingsGrid: {
+    term: "Settings grid (parameter sweep)",
+    short:
+      "Running the same rules many times, once for each combination of a couple of their numbers.",
+    long: "For a 50/200-day golden cross you might try every short average from 20 to 80 and every long average from 100 to 300. Each square of the heatmap is one full backtest. It shows whether the idea works across many settings (a broad hill of good squares) or only at one lucky spot (a lone peak).",
+    goodBad:
+      "Read the test-period heatmap, not the practice one. Good: the best practice square still sits among good squares in the test period. Bad: the best practice square is surrounded by poor ones, or turns red in the test.",
+  },
+  heatmap: {
+    term: "Heatmap",
+    short:
+      "A grid of colored squares, one per combination of settings, colored by how well it did.",
+    long: "Green squares made money, red squares lost it; the stronger the color, the bigger the number. Look for big smooth patches of the same color. A single bright square in a sea of red is almost always luck.",
+  },
+  walkForward: {
+    term: "Walk-forward test",
+    short:
+      "Replaying history one year at a time: pick the best setting from the years before, then see how it did the year after.",
+    long: "It copies what you'd really do: you can only choose settings from the past, then you have to live with the next year. If walk-forward results are far below what the best square on the heatmap shows, the heatmap was flattering you. It's the most honest number on the page.",
+    goodBad:
+      "Good: it still beats just holding SPY and keeps most of what the picks showed when they were picked. Bad: it trails SPY, or the picks keep changing every year (no setting is reliably best).",
+  },
+  practicePeriod: {
+    term: "Practice years (walk-forward)",
+    short: "How many past years each walk-forward pick looks at.",
+    long: "With 3 practice years, the pick for 2022 is the setting that did best in 2019 to 2021. More years means steadier picks that react slower; fewer means quicker but jumpier picks.",
+  },
   lookAhead: {
     term: "Look-ahead bias",
     short: "Accidentally using information the strategy couldn't have known at the time.",

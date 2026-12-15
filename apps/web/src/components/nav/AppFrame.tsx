@@ -14,6 +14,7 @@ import Insights from "@mui/icons-material/InsightsRounded";
 import FactCheck from "@mui/icons-material/FactCheckOutlined";
 import History from "@mui/icons-material/HistoryRounded";
 import Lightbulb from "@mui/icons-material/LightbulbOutlined";
+import GridOn from "@mui/icons-material/GridOnOutlined";
 import LightMode from "@mui/icons-material/LightModeOutlined";
 import Logout from "@mui/icons-material/LogoutRounded";
 import Menu from "@mui/icons-material/MenuRounded";
@@ -89,6 +90,7 @@ const ICONS: Record<NavIcon, React.ElementType> = {
   assistant: AutoAwesome,
   lab: Science,
   ideas: Lightbulb,
+  grids: GridOn,
   strategies: TuneRounded,
   runs: History,
   glossary: MenuBook,

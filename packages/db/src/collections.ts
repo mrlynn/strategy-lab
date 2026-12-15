@@ -62,6 +62,7 @@ export const COLLECTIONS = {
   marketCalendar: "market_calendar",
   alertEvents: "alert_events",
   dayTrades: "day_trades",
+  sweeps: "sweeps",
 } as const;
 
 /** A daily bar. Prices are raw (unadjusted); adjustments are applied on read. */

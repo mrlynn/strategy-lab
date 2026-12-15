@@ -24,9 +24,14 @@ export default async function StrategiesPage() {
           title="Strategies"
           subtitle="Sets of buy and sell rules. Start from an example or write your own, then test it on past prices."
           actions={
-            <LinkButton variant="contained" href="/strategies/new">
-              New strategy
-            </LinkButton>
+            <Stack direction="row" spacing={1}>
+              <LinkButton variant="outlined" href="/strategies/import">
+                Open a shared one
+              </LinkButton>
+              <LinkButton variant="contained" href="/strategies/new">
+                New strategy
+              </LinkButton>
+            </Stack>
           }
         />
 

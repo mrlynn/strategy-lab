@@ -21,6 +21,8 @@ describe("activeHref", () => {
     ["/research", "/research"],
     ["/research/check", "/research/check"],
     ["/runs/123", "/runs"],
+    ["/grids/abc", "/grids"],
+    ["/grids/new", "/grids"],
     ["/strategies/new", "/strategies"],
     ["/start", "/start"],
     ["/settings", "/settings"],

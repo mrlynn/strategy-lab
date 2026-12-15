@@ -30,6 +30,7 @@ const INDEXES: Record<string, IndexDef[]> = {
     { key: { createdAt: -1 } },
   ],
   [COLLECTIONS.trades]: [{ key: { runId: 1, "entry.date": 1 } }],
+  [COLLECTIONS.sweeps]: [{ key: { strategyId: 1, createdAt: -1 } }, { key: { createdAt: -1 } }],
   [COLLECTIONS.myStocks]: [{ key: { symbol: 1 }, options: { unique: true } }],
   [COLLECTIONS.follows]: [{ key: { strategyVersionId: 1 }, options: { unique: true } }],
   [COLLECTIONS.dailySignals]: [

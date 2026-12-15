@@ -25,6 +25,7 @@ export type NavIcon =
   | "assistant"
   | "lab"
   | "ideas"
+  | "grids"
   | "strategies"
   | "runs"
   | "glossary"
@@ -192,6 +193,12 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Idea to test",
         icon: "ideas",
         hint: "Describe an idea in plain words: the AI writes the rules, tests them and checks for overfitting",
+      },
+      {
+        href: "/grids",
+        label: "Settings grid",
+        icon: "grids",
+        hint: "Try many versions of a strategy's numbers at once, plus a year-by-year walk-forward test",
       },
       {
         href: "/strategies",
