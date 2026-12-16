@@ -62,6 +62,13 @@ Rules:
 | `AI_KEEP_ALIVE`     | How long the model stays loaded after a question, so the next one starts fast. Default `30m`.                                      |
 | `ANTHROPIC_API_KEY` | Optional, paid. Lets Ask AI and the morning briefing use Claude. Off until switched on in Settings › Ask AI, with a monthly limit. |
 
+## Use it from Claude (MCP)
+
+| Variable           | What it is                                                                                                                    |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `MCP_HIDE_AMOUNTS` | `1` hides your dollar amounts and share counts from Claude, `0` shows them. Default: follows Settings › AI › Hide my amounts. |
+| `MCP_APP_URL`      | Where links in Claude's results point. Default `http://localhost:3000`.                                                       |
+
 ## Worker and desktop app
 
 | Variable            | What it is                                                                                                                                                                                                    |

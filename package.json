@@ -33,7 +33,9 @@
     "data:sp500": "npm run data:sp500 -w @strategy-lab/worker",
     "data:photos": "npm run data:photos -w @strategy-lab/worker --",
     "backtest": "npm run backtest -w @strategy-lab/worker --",
-    "ai:bench": "tsx --conditions=react-server apps/web/scripts/ai-bench.mts"
+    "ai:bench": "tsx --conditions=react-server apps/web/scripts/ai-bench.mts",
+    "mcp": "tsx --conditions=react-server apps/web/scripts/mcp.mts",
+    "mcp:config": "node scripts/setup/mcp-config.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
