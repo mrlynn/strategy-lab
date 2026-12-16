@@ -8,7 +8,7 @@
 
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, posix, resolve, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const SERVER_NAME = "strategy-lab";
@@ -37,7 +37,7 @@ export function desktopConfigPath(
 export function serverEntry({ repo, nodeBin, platform = process.platform }) {
   const win = platform === "win32";
   const sep = win ? ";" : ":";
-  const npm = join(nodeBin, win ? "npm.cmd" : "npm");
+  const npm = (win ? win32 : posix).join(nodeBin, win ? "npm.cmd" : "npm");
   const basePath = win ? "C:\\Windows\\System32" : "/usr/bin:/bin";
   return {
     command: npm,
