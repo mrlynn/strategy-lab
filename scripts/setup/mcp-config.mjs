@@ -19,6 +19,8 @@ export function desktopConfigPath(
   env = process.env,
   home = homedir(),
 ) {
+  // Paths for the system asked about, whatever this one is (tests run everywhere).
+  const join = platform === "win32" ? win32.join : posix.join;
   if (platform === "darwin")
     return join(home, "Library", "Application Support", "Claude", "claude_desktop_config.json");
   if (platform === "win32")
