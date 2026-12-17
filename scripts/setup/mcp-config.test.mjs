@@ -4,6 +4,7 @@ import {
   desktopConfigPath,
   mergeDesktopConfig,
   serverEntry,
+  stableNodeBin,
 } from "./mcp-config.mjs";
 
 describe("mcp-config", () => {
@@ -49,6 +50,18 @@ describe("mcp-config", () => {
     });
     expect(claudeCodeCommand(e)).toBe(
       "claude mcp add --scope user strategy-lab -e PATH=/usr/local/bin:/usr/bin:/bin -- /usr/local/bin/npm run --silent --prefix '/Users/me/my code/strategy-lab' mcp",
+    );
+  });
+
+  it("swaps Homebrew's versioned Node folder for its stable bin folder", () => {
+    const has = (p) => p === "/opt/homebrew/bin/npm";
+    expect(stableNodeBin("/opt/homebrew/Cellar/node/26.12.1_1/bin", has)).toBe("/opt/homebrew/bin");
+    expect(stableNodeBin("/opt/homebrew/Cellar/node@22/22.9.0/bin", has)).toBe("/opt/homebrew/bin");
+    expect(stableNodeBin("/usr/local/Cellar/node/26.1.0/bin", has)).toBe(
+      "/usr/local/Cellar/node/26.1.0/bin",
+    );
+    expect(stableNodeBin("/Users/me/.nvm/versions/node/v22.9.0/bin", has)).toBe(
+      "/Users/me/.nvm/versions/node/v22.9.0/bin",
     );
   });
 });
