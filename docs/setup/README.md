@@ -116,4 +116,5 @@ Rules the wizard follows:
 | [Worker and nightly jobs](worker-and-jobs.md) | You want to know what runs in the background and when.                                                    |
 | [Desktop app](desktop-app.md)                 | Building, installing and updating the double-click app on Mac, Windows or Linux.                          |
 | [Your phone](phone.md)                        | You want alerts on your phone, or to open the app on it (home Wi-Fi or Tailscale).                        |
+| [Use it from Claude](claude-mcp.md)           | You want Claude Desktop or Claude Code to look things up in the app and run backtests (MCP).              |
 | [Troubleshooting](troubleshooting.md)         | Something doesn't work.                                                                                   |

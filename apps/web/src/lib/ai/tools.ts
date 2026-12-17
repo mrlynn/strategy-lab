@@ -1484,7 +1484,8 @@ export function findTool(name: string): AiTool | undefined {
   return BY_NAME.get(name);
 }
 
-function jsonSchema(schema: z.ZodType): object {
+/** A tool's inputs as plain JSON Schema (no $schema line), for Ollama and MCP clients. */
+export function jsonSchema(schema: z.ZodType): object {
   const { $schema, ...rest } = z.toJSONSchema(schema, { io: "input" }) as Record<string, unknown>;
   void $schema;
   return rest;

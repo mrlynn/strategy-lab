@@ -72,6 +72,7 @@ safe to rerun. `npm run doctor` checks the whole setup without changing anything
 | [Data sources](docs/setup/data-sources.md)               | Each feed: what it gives, keys, limits, terms          |
 | [Worker and nightly jobs](docs/setup/worker-and-jobs.md) | What runs in the background and when                   |
 | [Desktop app](docs/setup/desktop-app.md)                 | Building, installing and updating the double-click app |
+| [Use it from Claude](docs/setup/claude-mcp.md)           | Claude Desktop / Claude Code as an MCP server          |
 | [Troubleshooting](docs/setup/troubleshooting.md)         | Common problems and fixes                              |
 
 After signing in, open **System** and press **Queue test job**: the worker picks it up and the
@@ -279,6 +280,10 @@ How it stays honest:
 - "Idea to test" (`/ideas`, also the "Test an idea" tab) asks the model to write the idea in a small rule vocabulary (`IdeaCondition` in `shared/assistant.ts`, constrained by a JSON Schema). The app compiles it into the real rule format (`engine/ideas.ts`) with its own costs, sizing and benchmark, shows the exact rules and the model's guesses, and only then tests it (see below).
 - Every fact carries where it came from: a page in the app or, for news and filings, the original article. Citation chips and the "Sources" line under an answer link there.
 - One lookup, `everything_i_own`, adds up stocks, cash, retirement accounts and unvested stock awards and names the biggest single-company bets across all of them. `everything_about_ticker` joins what you own, awards, your notes and alerts, pots, strategies and backtests, Congress trades and the news reading for one ticker. `my_retirement` reads the imported statements, including each annuity segment's cap, buffer and what it would credit at today's index level. When the paid cloud model is on with "Hide my dollar amounts", retirement amounts are hidden like holdings.
+
+### Use it from Claude (MCP)
+
+Strategy Lab is also an MCP server, so Claude Desktop, Claude Code or any other MCP assistant can use it: "what do I own?", "run a backtest of my trend filter and explain it", "what does the buy check say about $2,000 of NVDA?". It offers the same read-only lookups as Ask AI plus `list_strategies`, `run_backtest` and `backtest_status`, and has no tool that trades. `npm run mcp:config -- --install` adds it to Claude Desktop; inside this folder Claude Code picks it up from `.mcp.json`. What Claude reads goes into your Claude chat, so "Hide my dollar amounts" applies here too. Guide: [docs/setup/claude-mcp.md](docs/setup/claude-mcp.md).
 
 ### Idea to test: is it overfit?
 

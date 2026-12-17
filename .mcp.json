@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "strategy-lab": {
+      "command": "npm",
+      "args": ["run", "--silent", "mcp"]
+    }
+  }
+}
