@@ -33,7 +33,7 @@ export default async function IdeasPage({
           <Term k="overfitting">overfitting</Term>. So after the test, the app looks at the idea
           from five angles: the later years it wasn&apos;t tuned on, whether there were enough
           trades, whether slightly different numbers still work, whether one lucky year carried it,
-          and whether it works on other tickers. Everything runs on your Mac.
+          and whether it works on other tickers. Everything runs on your computer.
         </PageExplainer>
         <Card>
           <CardContent>

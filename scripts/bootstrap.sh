@@ -59,9 +59,15 @@ if [[ "$(node_major)" -lt 22 ]]; then
     fi
   fi
   if [[ -s "${NVM_DIR:-$HOME/.nvm}/nvm.sh" ]]; then
+    # nvm isn't written for this script's strict mode, and loading it here
+    # returns an error when the version in .nvmrc isn't installed yet.
+    set +eu
     # shellcheck disable=SC1091
     source "${NVM_DIR:-$HOME/.nvm}/nvm.sh"
     if ask "Install Node 22 with nvm?"; then nvm install 22 && nvm use 22; fi
+    set -eu
+    # The terminal this was started from can't see the new Node; the wizard says so at the end.
+    export STRATEGY_LAB_NEW_NODE=1
   elif command -v brew >/dev/null 2>&1; then
     if ask "Install Node 22 with Homebrew?"; then
       brew install node@22
@@ -71,6 +77,10 @@ if [[ "$(node_major)" -lt 22 ]]; then
     fi
   else
     echo "  Install Node 22 from https://nodejs.org, then run this again."
+    if [[ "$(uname)" != "Darwin" ]] && ! command -v curl >/dev/null 2>&1; then
+      echo "  Or install curl (sudo apt install curl, or sudo dnf install curl) and run this again:"
+      echo "  it can then install Node for you."
+    fi
   fi
 fi
 

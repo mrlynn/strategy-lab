@@ -27,7 +27,7 @@ import {
 } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
-import { delimiter, dirname, join, resolve } from "node:path";
+import { delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildIcons } from "./build-icons.mjs";
 
@@ -168,6 +168,16 @@ async function quitRunningCopy(isRunning, askToQuit, forceQuit) {
   if (isRunning() && forceQuit) forceQuit();
 }
 
+/** Installing replaces the target folder, so make sure the code itself isn't in there. */
+function refuseToReplaceRepo(target) {
+  const inside = relative(target, repo);
+  if (inside.startsWith("..") || isAbsolute(inside)) return;
+  console.error(
+    `The app installs into ${target}, and your copy of the code is in there too.\nMove the code somewhere else (like a "code" folder), then run npm run app:install again.`,
+  );
+  process.exit(1);
+}
+
 async function installMac(appPath) {
   step("Installing into /Applications");
   const target = `/Applications/${name}.app`;
@@ -195,6 +205,7 @@ async function installWindows(appDir) {
   const exe = join(target, `${name}.exe`);
   step(`Installing into ${target}`);
   const image = `${name}.exe`;
+  refuseToReplaceRepo(target);
   await quitRunningCopy(
     () =>
       spawnSync("tasklist", ["/FI", `IMAGENAME eq ${image}`, "/NH"], {
@@ -210,33 +221,29 @@ async function installWindows(appDir) {
   cpSync(appDir, target, { recursive: true });
 
   // Start menu and desktop shortcuts, made with Windows' own scripting object.
-  const startMenu = join(
-    process.env.APPDATA ?? "",
-    "Microsoft",
-    "Windows",
-    "Start Menu",
-    "Programs",
-  );
-  const shortcuts = [join(startMenu, `${name}.lnk`), join(homedir(), "Desktop", `${name}.lnk`)];
-  const ps = shortcuts
-    .map(
-      (lnk) =>
-        `$s = $sh.CreateShortcut('${lnk.replace(/'/g, "''")}'); ` +
-        `$s.TargetPath = '${exe.replace(/'/g, "''")}'; ` +
-        `$s.WorkingDirectory = '${target.replace(/'/g, "''")}'; ` +
-        `$s.Description = 'Strategy Lab'; $s.Save()`,
-    )
-    .join("; ");
-  run(
-    "powershell",
-    [
-      "-NoProfile",
-      "-NonInteractive",
-      "-Command",
-      `$sh = New-Object -ComObject WScript.Shell; ${ps}`,
-    ],
-    { windowsHide: true },
-  );
+  // Windows says where those folders are: OneDrive often moves the desktop.
+  const script = `
+    $ErrorActionPreference = 'Stop'
+    $shell = New-Object -ComObject WScript.Shell
+    foreach ($folder in 'Programs', 'Desktop') {
+      try {
+        $dir = [Environment]::GetFolderPath($folder)
+        if (-not $dir) { throw 'Windows has no such folder for this account' }
+        $link = $shell.CreateShortcut((Join-Path $dir 'Strategy Lab.lnk'))
+        $link.TargetPath = $env:SL_EXE
+        $link.WorkingDirectory = $env:SL_DIR
+        $link.Description = 'Strategy Lab'
+        $link.Save()
+        Write-Output "Shortcut: $($link.FullName)"
+      } catch {
+        Write-Output "Couldn't make the $folder shortcut: $_"
+      }
+    }`;
+  run("powershell", ["-NoProfile", "-NonInteractive", "-Command", script], {
+    windowsHide: true,
+    // Passed as variables so any user name works, whatever characters it has.
+    env: { ...process.env, SL_EXE: exe, SL_DIR: target },
+  });
   console.log(
     `Installed: ${exe}\nOpen it from the Start menu or the Strategy Lab shortcut on your desktop.`,
   );
@@ -246,6 +253,7 @@ async function installLinux(appDir) {
   const data = process.env.XDG_DATA_HOME || join(homedir(), ".local", "share");
   const target = join(data, "strategy-lab");
   const exe = join(target, "strategy-lab");
+  refuseToReplaceRepo(target);
   step(`Installing into ${target}`);
   await quitRunningCopy(
     () => spawnSync("pgrep", ["-f", `${target}/strategy-lab`]).status === 0,
@@ -290,16 +298,17 @@ async function installLinux(appDir) {
  * Set up the helper if it's needed; it asks for your password once.
  */
 function setUpLinuxSandbox(helper) {
-  const restricted = (() => {
+  const setting = (name) => {
     try {
-      return (
-        readFileSync("/proc/sys/kernel/apparmor_restrict_unprivileged_userns", "utf8").trim() ===
-        "1"
-      );
+      return readFileSync(`/proc/sys/${name}`, "utf8").trim();
     } catch {
-      return false;
+      return null; // this Linux doesn't have that setting
     }
-  })();
+  };
+  const restricted =
+    setting("kernel/apparmor_restrict_unprivileged_userns") === "1" ||
+    setting("kernel/unprivileged_userns_clone") === "0" ||
+    setting("user/max_user_namespaces") === "0";
   if (!restricted || !existsSync(helper)) return;
   const st = statSync(helper);
   if (st.uid === 0 && (st.mode & 0o4000) !== 0) return;
@@ -310,7 +319,8 @@ function setUpLinuxSandbox(helper) {
   console.log(
     "\nThis Linux restricts the window sandbox Electron uses, so its helper has to be owned by root.",
   );
-  if (process.stdin.isTTY) {
+  const noPasswordNeeded = spawnSync("sudo", ["-n", "true"], { stdio: "ignore" }).status === 0;
+  if (process.stdin.isTTY || noPasswordNeeded) {
     console.log("Setting that up with sudo (it asks for your password):");
     const ok = commands.every((args) => spawnSync("sudo", args, { stdio: "inherit" }).status === 0);
     if (ok) return;

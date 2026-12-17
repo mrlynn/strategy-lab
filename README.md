@@ -33,7 +33,7 @@ prices, holdings and stock awards; the Congress trades are real public filings.
 | ----------------- | ----------------------------------------------------------------------------------------- |
 | `apps/web`        | Next.js (App Router) + Material UI. Password, Google or GitHub sign-in, one account only. |
 | `apps/worker`     | Node worker. Claims job documents from MongoDB, runs them, reports progress.              |
-| `apps/desktop`    | Mac app (Electron) that starts the web app and worker. See "Mac app".                     |
+| `apps/desktop`    | Desktop app (Electron; Mac, Windows, Linux) that starts the web app and worker.           |
 | `packages/engine` | Pure TypeScript backtest engine. No I/O, so runs are reproducible.                        |
 | `packages/db`     | MongoDB client, collection and index setup, the job queue.                                |
 | `packages/shared` | Types shared by the web app and the worker.                                               |
@@ -47,11 +47,15 @@ a worker dies, its job is requeued once the lease expires (up to `maxAttempts`, 
 The full guide is in [docs/setup](docs/setup/README.md). The short version:
 
 ```sh
-git clone https://github.com/mrlynn/strategy-lab.git && cd strategy-lab
-./scripts/bootstrap.sh   # new Mac: installs Homebrew and Node 22 if missing, then runs the wizard
-npm run setup            # the setup wizard, if you already have Node 22+
+git clone https://github.com/mrlynn/strategy-lab.git
+cd strategy-lab
+./scripts/bootstrap.sh   # Mac and Linux: installs Node 22 if missing, then runs the setup wizard
 npm run dev              # web app on http://localhost:3000, plus the worker
 ```
+
+On Windows, in PowerShell, the third line is
+`powershell -ExecutionPolicy Bypass -File scripts\bootstrap.ps1`. If you already have Node 22 or
+newer, `npm run setup` starts the wizard directly on any of them.
 
 `npm run setup` walks through everything step by step: it installs the libraries, sets up MongoDB
 (on this computer or Atlas), sets up your sign-in (a password, Google or GitHub), walks you through
@@ -78,31 +82,32 @@ safe to rerun. `npm run doctor` checks the whole setup without changing anything
 After signing in, open **System** and press **Queue test job**: the worker picks it up and the
 progress bar fills over about five seconds.
 
-## Mac app
+## Desktop app
 
-Strategy Lab can also run as a normal Mac app: double-click it and it starts the web app and the
-worker, opens its own window, and stops both when you quit. To build it and put it in
-**Applications**:
+Strategy Lab can also run as a normal app on a Mac, Windows or Linux: double-click it and it starts
+the web app and the worker, opens its own window, and stops both when you quit. To build it and
+install it:
 
 ```sh
 npm run app:install
 ```
 
-Then open **Strategy Lab** from Launchpad, Spotlight, or the Applications folder. The first time,
-sign in in its window, just as in a browser.
+Then open **Strategy Lab** from Applications or Spotlight on a Mac, the Start menu or desktop
+shortcut on Windows, or the applications menu on Linux. The first time, sign in in its window, just
+as in a browser.
 
 - **Updates:** the app runs the code in this folder. After a `git pull`, the next launch rebuilds
   it (about a minute, with a message in the window). Only rerun `npm run app:install` if you move
   this folder or change `apps/desktop`.
-- **MongoDB** has to be running (`brew services start mongodb-community`). If it isn't, the app
-  says so and offers **Try again**.
+- **MongoDB** has to be running. If it isn't, the app says how to start it on your computer and
+  offers **Try again**.
 - **Port:** the app uses port 3000 when it's free. If `npm run dev` already has it, the app picks
   another free port, so both can run at once.
-- **Closing the window** keeps the app running, like Mail or Notes. Quit with ⌘Q to stop the server
-  and the worker.
-- **Help menu:** _Open in Browser_, _Show Logs_ (`~/Library/Logs/Strategy Lab`), and _Restart
-  Server and Worker_.
+- **Closing the window** keeps the app running on a Mac (quit with ⌘Q), and quits it on Windows and
+  Linux.
 - `npm run app` runs it without building, for working on `apps/desktop` itself.
+
+More, including where the logs are: [Desktop app](docs/setup/desktop-app.md).
 
 ## Getting market data
 
@@ -264,12 +269,12 @@ an estimate to plan with, not tax advice; your 1099-B and W-2 are the official n
 
 ## Ask AI (local research assistant)
 
-`/assistant`, plus an "Ask AI" panel on every stock page and backtest result. It runs on a free local model through [Ollama](https://ollama.com), so nothing leaves your Mac and there's no bill.
+`/assistant`, plus an "Ask AI" panel on every stock page and backtest result. It runs on a free local model through [Ollama](https://ollama.com), so nothing leaves your computer and there's no bill.
 
-1. Install and open Ollama, then pull a model that fits your Mac's memory: `qwen4` with 48 GB or more, `gemma4:26b` with 24 to 47 GB, `gemma4:12b` with 16 GB, `gemma4:e4b` with 8 GB. Settings > Ask AI suggests one and warns when the chosen model is too big.
+1. Install and open Ollama, then pull a model that fits your computer's memory: `qwen4` with 48 GB or more, `gemma4:26b` with 24 to 47 GB, `gemma4:12b` with 16 GB, `gemma4:e4b` with 8 GB. Settings > Ask AI suggests one and warns when the chosen model is too big.
 2. Optional in `.env.local`: `AI_MODEL` (defaults to the best installed model, Qwen 4 first), `OLLAMA_HOST` (default `http://localhost:11434`), `AI_THINK=true` for slower, more careful answers, `AI_CONTEXT` to change how much it reads at once (default 32K tokens, 16K under 24 GB), `AI_KEEP_ALIVE` for how long the model stays loaded after a question (default `30m`).
 
-**While it works:** the page loads the model as soon as you open it, and if the main model is big (12 GB or more) a small one you already have (such as `qwen3:8b`) looks things up and writes a short "quick take" in a few seconds while the main model writes the full answer. You also see a timer, the facts found so far and a line of the model's thinking. Turn it off or pick the small model in Settings > Ask AI > Quick take. The facts behind each answer sit behind a small "N facts behind this" link that opens a side panel. 3. Optional and paid: Settings > Ask AI > Cloud model can switch Ask AI and the morning briefing to Claude Haiku 5.5 (less than 1¢ a question) or Claude Sonnet 5.5 (about 5¢). It's off by default, needs `ANTHROPIC_API_KEY` in `.env.local`, stops at a monthly limit (default $5, spend kept in `ai_usage`) and goes back to the Mac after that. Answers show a "Used the cloud" badge. Account-number-like digits are never sent, and "Hide my dollar amounts" (on by default) replaces the value and share counts of what you own with "(hidden)". Hunch tests and the news reading always stay local.
+**While it works:** the page loads the model as soon as you open it, and if the main model is big (12 GB or more) a small one you already have (such as `qwen3:8b`) looks things up and writes a short "quick take" in a few seconds while the main model writes the full answer. You also see a timer, the facts found so far and a line of the model's thinking. Turn it off or pick the small model in Settings > Ask AI > Quick take. The facts behind each answer sit behind a small "N facts behind this" link that opens a side panel. 3. Optional and paid: Settings > Ask AI > Cloud model can switch Ask AI and the morning briefing to Claude Haiku 5.5 (less than 1¢ a question) or Claude Sonnet 5.5 (about 5¢). It's off by default, needs `ANTHROPIC_API_KEY` in `.env.local`, stops at a monthly limit (default $5, spend kept in `ai_usage`) and goes back to the local model after that. Answers show a "Used the cloud" badge. Account-number-like digits are never sent, and "Hide my dollar amounts" (on by default) replaces the value and share counts of what you own with "(hidden)". Hunch tests and the news reading always stay local.
 
 **Test bench:** `npm run ai:bench` asks 30 fixed questions on your own data and scores the model on picking the right lookups, valid citations, no made-up numbers, no advice, and seconds per answer. Use `-- --model gemma4:12b` to try another local model or `-- --cloud haiku` for the paid one (it prints the cost). Reports go to `out/ai-bench/`.
 

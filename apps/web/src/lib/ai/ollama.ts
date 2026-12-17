@@ -5,7 +5,7 @@ import { ANSWER_LENGTHS, type AiSettings } from "@strategy-lab/shared";
 import { loadSettings } from "../settings";
 
 /**
- * A local language model through Ollama's HTTP API (free, runs on this Mac,
+ * A local language model through Ollama's HTTP API (free, runs on this computer,
  * nothing leaves the machine). The model, "think first" and answer length are
  * chosen on Settings > Ask AI. .env.local still works as the fallback:
  *   OLLAMA_HOST  default http://localhost:11434
@@ -108,8 +108,8 @@ export function suggestedModel(memoryGb: number): { name: string; why: string } 
     return { name: "qwen4", why: "the best local model for Ask AI; it needs about 40 GB free" };
   if (memoryGb >= 24)
     return { name: "gemma4:26b", why: "a strong mid-size model that fits in 24 to 47 GB" };
-  if (memoryGb >= 16) return { name: "gemma4:12b", why: "the best fit for a 16 GB Mac" };
-  return { name: "gemma4:e4b", why: "small enough for an 8 GB Mac; answers are simpler" };
+  if (memoryGb >= 16) return { name: "gemma4:12b", why: "the best fit for 16 GB of memory" };
+  return { name: "gemma4:e4b", why: "small enough for 8 GB of memory; answers are simpler" };
 }
 
 /**

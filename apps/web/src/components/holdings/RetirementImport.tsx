@@ -355,7 +355,7 @@ export function RetirementImport({ accounts }: { accounts: RetirementAccount[] }
               {read.layout
                 ? "The lab recognised this statement's layout and copied the numbers exactly. "
                 : "ai" in read && "model" in read.ai
-                  ? `The lab copied what it recognised and the local AI (${read.ai.model}, on this Mac) read the rest. `
+                  ? `The lab copied what it recognised and the local AI (${read.ai.model}, on this computer) read the rest. `
                   : "The lab copied what it recognised. "}
               {"skipped" in read.ai && !read.layout && (
                 <>The AI didn&apos;t help: {read.ai.skipped} </>

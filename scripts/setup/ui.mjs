@@ -159,8 +159,14 @@ function viaShell(cmd, args) {
 export function run(cmd, args, opts = {}) {
   say(c.dim(`  $ ${[cmd, ...args].join(" ")}`));
   const [file, argv, extra] = viaShell(cmd, args);
+  // Let go of the keyboard first, or the wizard and the command would both read
+  // it: a password typed for sudo would lose letters and show on screen.
+  closePrompts();
+  // The automated test pipes the answers in; those are for the wizard only (and
+  // on Windows, a command sharing a pipe the wizard is reading never starts).
+  const stdin = process.stdin.isTTY ? "inherit" : "ignore";
   return new Promise((resolve) => {
-    const child = spawn(file, argv, { stdio: "inherit", ...extra, ...opts });
+    const child = spawn(file, argv, { stdio: [stdin, "inherit", "inherit"], ...extra, ...opts });
     child.on("error", () => resolve(127));
     child.on("exit", (code) => resolve(code ?? 1));
   });
