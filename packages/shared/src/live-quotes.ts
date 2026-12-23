@@ -235,6 +235,18 @@ export function sparkLength(day: TradingDay): number {
   return Math.ceil((hhmmToMinutes(day.close) - hhmmToMinutes(day.open)) / SPARK_MINUTES);
 }
 
+/**
+ * The newest trading day whose official close should be stored by now: today
+ * from half an hour after the bell, otherwise the trading day before.
+ */
+export function lastSettledDay(nowMs: number, calendar: readonly TradingDay[] | null): string {
+  const ny = nyClock(nowMs);
+  const today = tradingDayOn(ny.date, calendar);
+  // Downloads start at 4:30 PM even on half days.
+  if (today && ny.minutes >= hhmmToMinutes("16:30")) return today.date;
+  return stepTradingDay(ny.date, -1, calendar).date;
+}
+
 // ---------------------------------------------------------------- quotes
 
 /** Where a price came from, shown in the tooltip. */
