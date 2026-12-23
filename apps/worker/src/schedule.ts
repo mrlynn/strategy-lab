@@ -36,13 +36,18 @@ export function nyClock(now: Date): NyClock {
 }
 
 /**
- * The trading date to refresh now, or null if it isn't time yet. `after` is the
- * Settings page's start time (minutes after midnight, New York); it never goes
- * earlier than 4:30 PM, when the day's prices have settled.
+ * The newest weekday whose close is ready to download. In the evening that's
+ * today; the rest of the time it's the last weekday before today, so a computer
+ * that was asleep or off in the evening catches up as soon as it's back. The
+ * job's dedupeKey keeps a day that was already done from running again.
+ *
+ * `after` is the Settings page's start time (minutes after midnight, New York);
+ * it never goes earlier than 4:30 PM, when the day's prices have settled.
  */
-export function refreshDue(now: Date, after = REFRESH_AFTER_MINUTES): string | null {
+export function refreshDue(now: Date, after = REFRESH_AFTER_MINUTES): string {
   const clock = nyClock(now);
-  const isWeekday = clock.weekday >= 1 && clock.weekday <= 5;
-  if (!isWeekday || clock.minutes < Math.max(after, REFRESH_AFTER_MINUTES)) return null;
-  return clock.date;
+  const d = new Date(`${clock.date}T00:00:00Z`);
+  if (clock.minutes < Math.max(after, REFRESH_AFTER_MINUTES)) d.setUTCDate(d.getUTCDate() - 1);
+  while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
 }

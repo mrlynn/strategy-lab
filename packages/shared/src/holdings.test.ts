@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  withLivePrices,
   csvRows,
   maskAccount,
   parseAmount,
@@ -254,5 +255,31 @@ describe("parsePortfolioCsv: E*TRADE stock plan (RSU) download", () => {
       ].join("\n"),
     );
     expect(q.error).toMatch(/no shares you can sell/);
+  });
+});
+
+describe("live prices over stored closes", () => {
+  const stored = new Map([
+    ["AAA", { close: 100, date: "2026-12-17", dayChange: 0.01 }],
+    ["BBB", { close: 50, date: "2026-12-22", dayChange: 0 }],
+  ]);
+
+  it("uses a live price from the same day or later, and never an older one", () => {
+    const now = withLivePrices(stored, [
+      { symbol: "AAA", day: "2026-12-23", price: 110, changePct: 0.02 },
+      { symbol: "BBB", day: "2026-12-21", price: 40, changePct: -0.1 },
+      { symbol: "CCC", day: "2026-12-23", price: 7, changePct: null },
+    ]);
+    expect(now.get("AAA")).toEqual({ close: 110, date: "2026-12-23", dayChange: 0.02 });
+    expect(now.get("BBB")).toEqual(stored.get("BBB"));
+    expect(now.get("CCC")?.close).toBe(7);
+    expect(stored.get("AAA")?.close).toBe(100);
+  });
+
+  it("keeps the stored close when the live quote has no price yet", () => {
+    const now = withLivePrices(stored, [
+      { symbol: "AAA", day: "2026-12-23", price: null, changePct: null },
+    ]);
+    expect(now.get("AAA")).toEqual(stored.get("AAA"));
   });
 });

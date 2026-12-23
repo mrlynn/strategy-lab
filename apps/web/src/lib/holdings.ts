@@ -51,6 +51,8 @@ export interface PortfolioView extends OwnedPortfolio {
   accounts: BrokerAccount[];
   /** The newest price date among holdings, for "as of" labels. */
   asOf: string | null;
+  /** The stored prices behind the values, so the page can lay live ones over them. */
+  prices: [string, PriceNow][];
   lastImport: { at: string; fileName: string; broker: string; fileAsOf: string | null } | null;
 }
 
@@ -74,6 +76,7 @@ export async function loadPortfolio(): Promise<PortfolioView> {
     ...pf,
     accounts,
     asOf,
+    prices: [...prices],
     lastImport: last
       ? {
           at: last.importedAt.toISOString(),

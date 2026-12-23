@@ -36,7 +36,9 @@ the time or switch it off), the worker queues `refresh-bars`. When that finishes
 Missing keys don't break anything: a job without what it needs skips that part and says so.
 
 The computer has to be awake with Strategy Lab running for the nightly download to happen. If it
-wasn't, the worker catches up the next time it starts.
+wasn't, the worker catches up as soon as it's running again, at any hour: it downloads every day it
+missed. A download that fails (no internet yet after waking up, say) is tried again every 15 minutes,
+up to ten times.
 
 ## Live checks during the day
 
