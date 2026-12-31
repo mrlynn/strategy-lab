@@ -122,8 +122,8 @@ export default async function RetirementPage() {
             Nowhere outside your computer. The PDF is read in memory and thrown away; only the
             numbers you check are saved, in your own local database. Your name and address are never
             saved, and account numbers are cut to their last four digits. When the lab needs AI to
-            read a statement, it uses the local model on this Mac (Ollama), never a cloud model,
-            even if you&apos;ve switched one on for Ask AI.
+            read a statement, it uses the local model on this computer (Ollama), never a cloud
+            model, even if you&apos;ve switched one on for Ask AI.
           </Typography>
         </Alert>
       </Stack>

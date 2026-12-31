@@ -5,11 +5,14 @@
 //   npm run app:build
 //   node scripts/ci/desktop-smoke.mjs
 //
+// With --installed, it launches the copy npm run app:install put on this
+// computer instead, with the real .env.local and MongoDB (after setup-smoke.mjs).
+//
 // On Linux, run it under xvfb-run (there's no screen on a CI machine).
 
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { MongoMemoryServer } from "mongodb-memory-server";
@@ -17,6 +20,7 @@ import { MongoMemoryServer } from "mongodb-memory-server";
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const name = "Strategy Lab";
 const { platform, arch } = process;
+const installed = process.argv.includes("--installed");
 const dist = join(
   repo,
   "apps",
@@ -24,33 +28,45 @@ const dist = join(
   "dist",
   `${platform === "linux" ? "strategy-lab" : name}-${platform}-${arch}`,
 );
-const exe =
+const installedExe = {
+  darwin: `/Applications/${name}.app/Contents/MacOS/${name}`,
+  win32: join(process.env.LOCALAPPDATA ?? "", "Programs", name, `${name}.exe`),
+  linux: join(
+    process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"),
+    "strategy-lab",
+    "strategy-lab",
+  ),
+}[platform];
+const builtExe =
   platform === "darwin"
     ? join(dist, `${name}.app`, "Contents", "MacOS", name)
     : platform === "win32"
       ? join(dist, `${name}.exe`)
       : join(dist, "strategy-lab");
+const exe = installed ? installedExe : builtExe;
 const smokeDir = mkdtempSync(join(tmpdir(), "strategy-lab-smoke-"));
 const logDir = join(smokeDir, "logs");
 
 if (!existsSync(exe)) {
-  console.error(`No packaged app at ${exe}. Run npm run app:build first.`);
+  console.error(`No app at ${exe}. Run npm run ${installed ? "app:install" : "app:build"} first.`);
   process.exit(1);
 }
 
-const mongo = await MongoMemoryServer.create();
-console.log(`MongoDB for the test: ${mongo.getUri()}`);
+const mongo = installed ? null : await MongoMemoryServer.create();
+console.log(`MongoDB for the test: ${mongo ? mongo.getUri() : "the one in .env.local"}`);
 
 const env = {
   ...process.env,
   STRATEGY_LAB_SMOKE: "1",
   STRATEGY_LAB_SMOKE_DIR: smokeDir,
-  MONGODB_URI: mongo.getUri(),
-  MONGODB_DB: "strategy_lab_smoke",
-  AUTH_SECRET: "smoke-test-secret-smoke-test-secret-0123456789",
-  AUTH_GITHUB_ID: "smoke",
-  AUTH_GITHUB_SECRET: "smoke",
-  ALLOWED_GITHUB_LOGIN: "octocat",
+  ...(mongo && {
+    MONGODB_URI: mongo.getUri(),
+    MONGODB_DB: "strategy_lab_smoke",
+    AUTH_SECRET: "smoke-test-secret-smoke-test-secret-0123456789",
+    AUTH_GITHUB_ID: "smoke",
+    AUTH_GITHUB_SECRET: "smoke",
+    ALLOWED_GITHUB_LOGIN: "octocat",
+  }),
 };
 
 const started = Date.now();
@@ -69,7 +85,7 @@ const code = await new Promise((resolveExit) => {
     resolveExit(c ?? 1);
   });
 });
-await mongo.stop();
+await mongo?.stop();
 
 for (const file of ["app.log", "web.log", "worker.log", "build.log"]) {
   const p = join(logDir, file);

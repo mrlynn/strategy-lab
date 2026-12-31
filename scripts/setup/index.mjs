@@ -269,16 +269,23 @@ async function startMongoWithBrew() {
 
 /** Windows: MongoDB's installer sets it up as a service that starts with Windows. */
 async function startMongoWithWinget() {
-  const installed = capture("winget", ["list", "--id", "MongoDB.Server", "-e"]).includes(
+  const installed = capture("winget", [
+    "list",
+    "--id",
     "MongoDB.Server",
-  );
+    "-e",
+    "--source",
+    "winget",
+  ]).includes("MongoDB.Server");
   if (!installed) {
     info(
       "MongoDB isn't installed. winget can install the free Community Edition as a Windows service, so it starts with Windows.",
     );
     info("Windows asks for permission to install it (a User Account Control prompt).");
     if (!(await confirm("Install MongoDB with winget now?", true))) return;
-    if ((await run("winget", ["install", "--id", "MongoDB.Server", "-e"])) !== 0)
+    if (
+      (await run("winget", ["install", "--id", "MongoDB.Server", "-e", "--source", "winget"])) !== 0
+    )
       return bad("winget install failed. See the messages above.");
     if (await waitForMongo(20)) return;
   } else {
@@ -582,7 +589,7 @@ async function passwordOnly() {
   }
   await setupPassword();
   save();
-  info("Restart the app (npm run dev, or quit and reopen the Mac app) to use it.");
+  info("Restart the app (npm run dev, or quit and reopen the desktop app) to use it.");
 }
 
 async function stepMarketData() {
@@ -726,7 +733,10 @@ async function startOllama() {
       await run("brew", ["services", "start", "ollama"]);
     } else if (isWindows && has("winget")) {
       if (!(await confirm("Install Ollama with winget?", true))) return;
-      if ((await run("winget", ["install", "--id", "Ollama.Ollama", "-e"])) !== 0)
+      if (
+        (await run("winget", ["install", "--id", "Ollama.Ollama", "-e", "--source", "winget"])) !==
+        0
+      )
         return bad("winget install failed.");
       const app = join(process.env.LOCALAPPDATA ?? "", "Programs", "Ollama", "ollama app.exe");
       if (existsSync(app)) startInBackground(app);
@@ -756,10 +766,23 @@ async function startOllama() {
   } else {
     startInBackground(cmd, ["serve"]);
   }
-  for (let i = 0; i < 15; i++) {
-    if ((await checkOllama(get("OLLAMA_HOST"))).ok) return;
+  if (await waitForOllama(15)) return;
+  // Installed, but nothing started it: a Linux without systemd (like some WSL
+  // setups), or a Windows or Mac app that didn't open. Run the server directly.
+  const installed = ollamaCmd();
+  if (!installed) return;
+  startInBackground(installed, ["serve"]);
+  if (await waitForOllama(15))
+    info("Started Ollama for now. If Ask AI can't find it after a restart, run: ollama serve");
+}
+
+/** Wait up to `seconds` for Ollama to answer. */
+async function waitForOllama(seconds) {
+  for (let i = 0; i < seconds; i++) {
+    if ((await checkOllama(get("OLLAMA_HOST"))).ok) return true;
     await new Promise((r) => setTimeout(r, 1000));
   }
+  return false;
 }
 
 async function stepAi() {
@@ -867,6 +890,11 @@ async function stepFinish(dbReady) {
 
   say("");
   say(c.bold("  All set."));
+  if (process.env.STRATEGY_LAB_NEW_NODE) {
+    const window = isWindows ? "PowerShell window" : "terminal window";
+    info(`Node.js was just installed, so open a new ${window} (in this folder) first:`);
+    info("this one can't find npm yet.");
+  }
   if (appInstalled) info("Open the Strategy Lab app, or run: npm run dev");
   else info(`Start it with: ${c.bold("npm run dev")}   then open http://localhost:3000`);
   const on = methodsOn();
@@ -1029,7 +1057,8 @@ async function main() {
     return;
   }
   if (args.includes("--check")) return doctor();
-  if (!process.stdin.isTTY) {
+  // STRATEGY_LAB_SETUP_PIPED is for the automated test (scripts/ci/setup-smoke.mjs), which types the answers.
+  if (!process.stdin.isTTY && process.env.STRATEGY_LAB_SETUP_PIPED !== "1") {
     if (args.includes("--password")) {
       say("This asks for a password, so run it in a terminal window: npm run password");
       process.exitCode = 1;

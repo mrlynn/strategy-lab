@@ -36,6 +36,9 @@ winget install MongoDB.Server
 This installs MongoDB as a Windows service that starts with Windows (Windows asks for permission). If
 it isn't running afterwards, open **Services**, find **MongoDB Server**, press **Start**, and set its
 startup type to **Automatic**.
+
+MongoDB only makes an Intel/AMD (x64) version for Windows. On an ARM PC, or Windows in a virtual
+machine on an Apple silicon Mac, use [MongoDB Atlas](#in-the-cloud-with-mongodb-atlas) if the local one won't start.
 @linux
 Follow [MongoDB's install guide for Linux](https://www.mongodb.com/docs/manual/administration/install-on-linux/)
 for your distribution (it adds MongoDB's own package repository), then:

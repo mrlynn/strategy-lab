@@ -10,7 +10,7 @@ import { z } from "zod";
 import { chatJson } from "./ollama";
 
 /**
- * Asks the local model (Ollama, on this Mac) to read a retirement statement.
+ * Asks the local model (Ollama, on this computer) to read a retirement statement.
  * Never sent to a cloud model, whatever Settings > Ask AI says: statements
  * hold names, addresses and balances.
  */

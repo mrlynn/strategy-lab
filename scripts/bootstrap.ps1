@@ -37,7 +37,7 @@ if (-not $haveWinget) {
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
   Write-Host "  Git isn't installed. It's used to download Strategy Lab updates (git pull)."
   if ($haveWinget -and (Ask "Install Git with winget?")) {
-    winget install --id Git.Git -e
+    winget install --id Git.Git -e --source winget
     Update-Path
   }
 }
@@ -47,8 +47,10 @@ if ((Node-Major) -lt 22) {
   try { $found = node -v } catch { }
   Write-Host "  Strategy Lab needs Node.js 22 or newer (found: $found)."
   if ($haveWinget -and (Ask "Install Node.js (the current long-term support version) with winget?")) {
-    winget install --id OpenJS.NodeJS.LTS -e
+    winget install --id OpenJS.NodeJS.LTS -e --source winget
     Update-Path
+    # The window this was started from can't see the new Node; the wizard says so at the end.
+    $env:STRATEGY_LAB_NEW_NODE = "1"
   } elseif (-not $haveWinget) {
     Write-Host "  Install Node.js 22 or newer from https://nodejs.org, then run this again."
   }

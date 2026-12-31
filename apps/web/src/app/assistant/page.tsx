@@ -28,7 +28,7 @@ export default async function AssistantPage({
       <Stack spacing={3}>
         <PageHeader
           title="Ask AI"
-          subtitle="A market advisor that runs on your Mac. It looks things up in your data, explains what the numbers show, and tests your hunches on past prices."
+          subtitle="A market advisor that runs on your computer. It looks things up in your data, explains what the numbers show, and tests your hunches on past prices."
         />
         <PageExplainer>
           A local AI model answers, but every number comes from the app: it looks up prices, trends,

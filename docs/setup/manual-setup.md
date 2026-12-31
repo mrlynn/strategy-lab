@@ -46,7 +46,8 @@ brew services start mongodb-community   # also starts it every time the Mac star
 
 Windows: `winget install MongoDB.Server` installs it as a Windows service that starts with
 Windows (Windows asks for permission). If it isn't running afterwards, open **Services**, find
-**MongoDB Server**, and press **Start**.
+**MongoDB Server**, and press **Start**. MongoDB only makes an Intel/AMD (x64) version for Windows. On an ARM PC, or Windows in a virtual
+machine on an Apple silicon Mac, use MongoDB Atlas if the local one won't start.
 
 Linux: follow [MongoDB's install guide](https://www.mongodb.com/docs/manual/administration/install-on-linux/)
 (then `sudo systemctl enable --now mongod`).

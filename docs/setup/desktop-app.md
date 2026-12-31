@@ -30,8 +30,8 @@ runs it straight from the code, for working on `apps/desktop` itself.
 installer makes the app's small `chrome-sandbox` helper owned by root. It asks for your password
 once (sudo). If you'd rather do it yourself, it prints the two commands.
 
-**Windows:** there's no code-signing certificate (this is a private tool), so the first time
-Windows SmartScreen may say it "protected your PC". Choose **More info › Run anyway**.
+**Windows:** the app isn't code-signed, so the first time Windows SmartScreen may say it "protected
+your PC". Choose **More info › Run anyway**.
 
 ## How it behaves
 
