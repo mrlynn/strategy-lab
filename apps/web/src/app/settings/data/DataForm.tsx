@@ -95,8 +95,8 @@ export function DataForm({
           description={
             <>
               New York time, on weekdays. The market closes at 4:00 PM and prices settle by 4:30.
-              Pick later if your computer is busy then. The lab must be running (npm run dev) for it
-              to happen.
+              Pick later if your computer is busy then. If the lab isn't running then, it catches up
+              the next time it is.
               {yourTime && <> That&apos;s {yourTime} where you are.</>}
             </>
           }

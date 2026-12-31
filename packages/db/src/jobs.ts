@@ -166,6 +166,28 @@ export async function recoverExpiredJobs(
   return { requeued: requeued.modifiedCount, failed: failed.modifiedCount };
 }
 
+/**
+ * Puts a failed scheduled job back in the queue once it has rested a while, up
+ * to a limit. Its dedupeKey would otherwise block another try for that day.
+ */
+export async function retryFailedJob(
+  db: Db,
+  dedupeKey: string,
+  opts: { waitMs?: number; maxRuns?: number; now?: Date } = {},
+): Promise<boolean> {
+  const now = opts.now ?? new Date();
+  const res = await jobsCollection(db).updateOne(
+    {
+      dedupeKey,
+      status: "failed",
+      attempts: { $lt: opts.maxRuns ?? 10 },
+      finishedAt: { $lte: new Date(now.getTime() - (opts.waitMs ?? 15 * 60_000)) },
+    },
+    { $set: { status: "queued" }, $unset: { error: "", finishedAt: "", workerId: "" } },
+  );
+  return res.modifiedCount === 1;
+}
+
 export async function getJob(db: Db, id: string): Promise<JobDoc | null> {
   if (!ObjectId.isValid(id)) return null;
   return jobsCollection(db).findOne({ _id: new ObjectId(id) });

@@ -8,6 +8,8 @@
  * logs or sends them anywhere.
  */
 
+import type { LiveQuote } from "./live-quotes";
+
 export type HoldingSource = "import" | "manual";
 
 /** One position: all the shares of one ticker in one account. */
@@ -369,6 +371,23 @@ export interface PriceNow {
   date: string;
   /** Change from the previous close, as a fraction (split-safe). */
   dayChange: number | null;
+}
+
+/**
+ * Stored closes with live prices laid over them, wherever the live one is from
+ * the same trading day or a newer one.
+ */
+export function withLivePrices(
+  stored: ReadonlyMap<string, PriceNow>,
+  quotes: Iterable<Pick<LiveQuote, "symbol" | "day" | "price" | "changePct">>,
+): Map<string, PriceNow> {
+  const out = new Map(stored);
+  for (const q of quotes) {
+    const old = stored.get(q.symbol);
+    if (q.price == null || q.price <= 0 || (old && q.day < old.date)) continue;
+    out.set(q.symbol, { close: q.price, date: q.day, dayChange: q.changePct });
+  }
+  return out;
 }
 
 export interface HoldingValue {

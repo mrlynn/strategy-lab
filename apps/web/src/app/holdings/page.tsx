@@ -3,42 +3,30 @@ import Box from "@mui/material/Box";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Stack from "@mui/material/Stack";
-import Table from "@mui/material/Table";
-import TableBody from "@mui/material/TableBody";
-import TableCell from "@mui/material/TableCell";
-import TableHead from "@mui/material/TableHead";
-import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
-import { sharesText } from "@strategy-lab/shared";
+import { lastSettledDay, sharesText } from "@strategy-lab/shared";
 import { EmptyState } from "@/components/EmptyState";
 import { AppShell } from "@/components/AppShell";
-import {
-  AddHoldingForm,
-  ForgetAllButton,
-  HoldingRowActions,
-} from "@/components/holdings/HoldingForms";
-import { PortfolioSummary, SignedMoney } from "@/components/holdings/PortfolioSummary";
-import { LinkButton, TextLink } from "@/components/links";
+import { AddHoldingForm, ForgetAllButton } from "@/components/holdings/HoldingForms";
+import { LiveHoldings } from "@/components/holdings/LiveHoldings";
+import { LinkButton } from "@/components/links";
 import { PageExplainer } from "@/components/PageExplainer";
 import { Term } from "@/components/Term";
-import { day, money, pct, signedPct } from "@/lib/format";
+import { day, money } from "@/lib/format";
 import { loadPortfolio } from "@/lib/holdings";
 import { loadAwards } from "@/lib/rsu";
+import { alpacaKeys } from "@/lib/live/alpaca";
+import { finnhubKey } from "@/lib/live/finnhub";
 import { loadRetirement } from "@/lib/retirement";
-import { Stat } from "@/components/Stat";
-import Grid from "@mui/material/Grid";
 import { RETIREMENT_ACCOUNT_TYPES } from "@strategy-lab/shared";
 import { PageHeader } from "@/components/PageHeader";
-import { StockLogo } from "@/components/stocks/StockLogo";
 
 export const dynamic = "force-dynamic";
 
 export default async function HoldingsPage() {
   const [pf, awards, rt] = await Promise.all([loadPortfolio(), loadAwards(), loadRetirement()]);
-  const stocksTotal = pf.totals.value + (pf.totals.cash ?? 0);
   const hasRetirement = rt.accounts.length > 0;
   const accounts = [...new Set(pf.rows.map((r) => r.holding.account))];
-  const multi = accounts.length > 1;
   const empty = pf.rows.length === 0;
 
   return (
@@ -60,192 +48,30 @@ export default async function HoldingsPage() {
           Ask AI answers about your actual money. It only reads; it can never trade.
         </PageExplainer>
 
-        {hasRetirement && (
-          <Card>
-            <CardContent>
-              <Typography variant="h2" gutterBottom>
-                Everything together
-              </Typography>
-              <Grid container spacing={2}>
-                <Grid size={{ xs: 12, md: 3 }}>
-                  <Stat label="Total" size="large" sub="Stocks, funds, cash and retirement">
-                    {money(stocksTotal + rt.total, 0)}
-                  </Stat>
-                </Grid>
-                <Grid size={{ xs: 6, md: 3 }}>
-                  <Stat
-                    label="Stocks, funds and cash"
-                    sub={pf.asOf ? `At the ${day(pf.asOf)} close` : undefined}
-                  >
-                    {money(stocksTotal, 0)}
-                  </Stat>
-                </Grid>
-                <Grid size={{ xs: 6, md: 3 }}>
-                  <Stat
-                    label={<Term k="retirementAccount">Retirement accounts</Term>}
-                    sub="Latest statements"
-                  >
-                    {money(rt.total, 0)}
-                  </Stat>
-                </Grid>
-                {awards.totals.unvestedValue != null && awards.totals.unvestedValue > 0 && (
-                  <Grid size={{ xs: 6, md: 3 }}>
-                    <Stat
-                      label={<Term k="unvested">Awards still to vest</Term>}
-                      sub="Not counted in the total: not yours yet"
-                    >
-                      {money(awards.totals.unvestedValue, 0)}
-                    </Stat>
-                  </Grid>
-                )}
-              </Grid>
-            </CardContent>
-          </Card>
-        )}
-
-        {empty ? (
-          <EmptyState
-            title="Tell the lab what you own"
-            action={
-              <LinkButton variant="contained" href="/holdings/import">
-                Import from E*TRADE
-              </LinkButton>
-            }
-          >
-            Two ways. The quickest is to download your portfolio from E*TRADE as a file and import
-            it: the lab walks you through it. Or type each holding in below.
-          </EmptyState>
-        ) : (
-          <>
-            <Card>
-              <CardContent>
-                <Typography variant="h2" gutterBottom>
-                  All together{pf.asOf ? `, at the ${day(pf.asOf)} close` : ""}
-                </Typography>
-                <PortfolioSummary totals={pf.totals} asOf={pf.asOf} />
-              </CardContent>
-            </Card>
-
-            <Card>
-              <Box sx={{ overflowX: "auto" }}>
-                <Table size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>Ticker</TableCell>
-                      {multi && <TableCell>Account</TableCell>}
-                      <TableCell align="right">Shares</TableCell>
-                      <TableCell align="right">
-                        <Term k="costBasis">Paid (each)</Term>
-                      </TableCell>
-                      <TableCell align="right">Latest price</TableCell>
-                      <TableCell align="right">
-                        <Term k="marketValue">Worth now</Term>
-                      </TableCell>
-                      <TableCell align="right">
-                        <Term k="unrealizedGain">Gain since bought</Term>
-                      </TableCell>
-                      <TableCell align="right">
-                        <Term k="daysGain">Today</Term>
-                      </TableCell>
-                      <TableCell align="right">
-                        <Term k="portfolioWeight">Share</Term>
-                      </TableCell>
-                      <TableCell />
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {pf.rows.map((r) => {
-                      const h = r.holding;
-                      return (
-                        <TableRow key={h.id} hover>
-                          <TableCell sx={{ fontWeight: 700 }}>
-                            <Box
-                              component="span"
-                              sx={{ display: "inline-flex", alignItems: "center", gap: 1.25 }}
-                            >
-                              <StockLogo symbol={h.symbol} size={28} />
-                              <TextLink href={`/stocks/${encodeURIComponent(h.symbol)}`}>
-                                {h.symbol}
-                              </TextLink>
-                            </Box>
-                          </TableCell>
-                          {multi && <TableCell>{h.account}</TableCell>}
-                          <TableCell align="right">{sharesText(h.shares)}</TableCell>
-                          <TableCell align="right">
-                            {h.costPerShare != null ? money(h.costPerShare) : "—"}
-                          </TableCell>
-                          <TableCell align="right">
-                            {money(r.price)}
-                            {r.priceFrom === "file" && (
-                              <Typography
-                                variant="caption"
-                                color="text.secondary"
-                                sx={{ display: "block" }}
-                              >
-                                from E*TRADE{r.priceDate ? `, ${day(r.priceDate)}` : ""}
-                              </Typography>
-                            )}
-                          </TableCell>
-                          <TableCell align="right" sx={{ fontWeight: 600 }}>
-                            {money(r.value, 0)}
-                          </TableCell>
-                          <TableCell align="right">
-                            <SignedMoney value={r.gain} />
-                            {r.gainPct != null && (
-                              <Typography
-                                variant="caption"
-                                color="text.secondary"
-                                sx={{ display: "block" }}
-                              >
-                                {signedPct(r.gainPct)}
-                              </Typography>
-                            )}
-                          </TableCell>
-                          <TableCell align="right">
-                            <SignedMoney value={r.dayGain} />
-                          </TableCell>
-                          <TableCell align="right">{pct(r.weight, 0)}</TableCell>
-                          <TableCell align="right">
-                            <HoldingRowActions
-                              id={h.id}
-                              symbol={h.symbol}
-                              account={h.account}
-                              shares={h.shares}
-                              costPerShare={h.costPerShare}
-                              imported={h.source === "import"}
-                            />
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                    {pf.accounts
-                      .filter((a) => a.cash != null)
-                      .map((a) => (
-                        <TableRow key={`cash-${a.name}`}>
-                          <TableCell sx={{ color: "text.secondary" }}>Cash</TableCell>
-                          {multi && <TableCell>{a.name}</TableCell>}
-                          <TableCell colSpan={4} />
-                          <TableCell align="right" sx={{ color: "text.secondary" }}>
-                            {money(a.cash, 0)}
-                          </TableCell>
-                          <TableCell colSpan={4} />
-                        </TableRow>
-                      ))}
-                  </TableBody>
-                </Table>
-              </Box>
-            </Card>
-            <Typography variant="body2" color="text.secondary">
-              Prices are the lab&apos;s latest stored closes, refreshed each evening. A holding the
-              lab has no prices for yet (it starts downloading them as soon as you add one) uses the
-              price in your E*TRADE file. Gains don&apos;t count dividends paid out as cash.
-              {!multi && accounts[0] ? ` Account: ${accounts[0]}.` : ""}
-              {pf.lastImport
-                ? ` Last import: ${pf.lastImport.fileName}${pf.lastImport.fileAsOf ? ` (made ${day(pf.lastImport.fileAsOf)})` : ""}, saved ${day(pf.lastImport.at)}.`
-                : ""}
-            </Typography>
-          </>
-        )}
+        <LiveHoldings
+          holdings={pf.rows.map((r) => r.holding)}
+          stored={pf.prices}
+          accounts={pf.accounts}
+          lastImport={pf.lastImport}
+          live={Boolean(alpacaKeys() || finnhubKey())}
+          settledDay={lastSettledDay(Date.now(), null)}
+          retirementTotal={hasRetirement ? rt.total : null}
+          unvestedValue={awards.totals.unvestedValue}
+        >
+          {empty && (
+            <EmptyState
+              title="Tell the lab what you own"
+              action={
+                <LinkButton variant="contained" href="/holdings/import">
+                  Import from E*TRADE
+                </LinkButton>
+              }
+            >
+              Two ways. The quickest is to download your portfolio from E*TRADE as a file and import
+              it: the lab walks you through it. Or type each holding in below.
+            </EmptyState>
+          )}
+        </LiveHoldings>
 
         <Card>
           <CardContent>

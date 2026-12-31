@@ -9,6 +9,7 @@ import {
   jobsCollection,
   recoverExpiredJobs,
   renewLease,
+  retryFailedJob,
   setProgress,
   type JobDoc,
 } from "@strategy-lab/db";
@@ -77,13 +78,12 @@ export class Runner {
     const data = await this.dataSettings();
     const tradingDate = data.nightly ? refreshDue(new Date(), data.refreshAt) : null;
     if (tradingDate) {
-      const { created } = await enqueueJob(
-        this.db,
-        "refresh-bars",
-        { tradingDate },
-        { dedupeKey: `refresh-bars:${tradingDate}` },
-      );
+      const dedupeKey = `refresh-bars:${tradingDate}`;
+      const { created } = await enqueueJob(this.db, "refresh-bars", { tradingDate }, { dedupeKey });
       if (created) this.log(`queued refresh-bars for ${tradingDate}`);
+      // No internet yet after waking up, or Alpaca having a bad minute, shouldn't cost the day.
+      else if (await retryFailedJob(this.db, dedupeKey))
+        this.log(`trying refresh-bars for ${tradingDate} again`);
     }
   }
 

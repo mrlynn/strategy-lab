@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  lastSettledDay,
   applyTrade,
   dropStaleExtended,
   emptyQuote,
@@ -206,5 +207,18 @@ describe("merging snapshot and stream", () => {
     expect(m.spark[0]).toBe(100.5);
     expect(m.spark[3]).toBe(100.8);
     expect(mergeQuote(b, a).price).toBe(101);
+  });
+});
+
+describe("lastSettledDay", () => {
+  const at = (iso: string) => lastSettledDay(Date.parse(iso), null);
+  it("is the day before until 4:30 PM New York time, then today", () => {
+    expect(at("2026-12-23T18:50:00Z")).toBe("2026-12-22");
+    expect(at("2026-12-23T21:29:00Z")).toBe("2026-12-22");
+    expect(at("2026-12-23T21:30:00Z")).toBe("2026-12-23");
+  });
+  it("skips weekends and holidays", () => {
+    expect(at("2026-12-25T23:00:00Z")).toBe("2026-12-24"); // Christmas, a Friday
+    expect(at("2026-12-28T15:00:00Z")).toBe("2026-12-24"); // Monday morning
   });
 });

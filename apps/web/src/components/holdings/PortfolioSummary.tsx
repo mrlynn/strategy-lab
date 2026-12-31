@@ -49,16 +49,20 @@ export function PortfolioSummary({
   totals,
   asOf,
   compact = false,
+  live = false,
 }: {
   totals: PortfolioTotals;
   asOf: string | null;
   compact?: boolean;
+  /** Prices are moving: figures just change, with no counting up on every trade. */
+  live?: boolean;
 }) {
   const cols = compact ? { xs: 6, md: 3 } : { xs: 6, md: 3 };
   return (
     <Grid container spacing={2}>
       <Grid size={cols}>
         <Stat
+          roll={!live}
           label={<Term k="marketValue">Worth now</Term>}
           sub={totals.unpriced ? `${totals.unpriced} holding(s) have no price yet` : undefined}
         >
@@ -67,14 +71,21 @@ export function PortfolioSummary({
       </Grid>
       <Grid size={cols}>
         <Stat
+          roll={!live}
           label={<Term k="daysGain">Today&apos;s change</Term>}
-          sub={asOf ? `At the latest close` : undefined}
+          sub={live ? "So far today" : asOf ? "At the latest close" : undefined}
         >
-          <SignedMoney value={totals.dayGain} pctValue={totals.dayGainPct} pctDigits={2} roll />
+          <SignedMoney
+            value={totals.dayGain}
+            pctValue={totals.dayGainPct}
+            pctDigits={2}
+            roll={!live}
+          />
         </Stat>
       </Grid>
       <Grid size={cols}>
         <Stat
+          roll={!live}
           label={<Term k="unrealizedGain">Gain since you bought</Term>}
           sub={
             totals.noCost
@@ -82,7 +93,7 @@ export function PortfolioSummary({
               : `On ${money(totals.cost, 0)} paid`
           }
         >
-          <SignedMoney value={totals.gain} pctValue={totals.gainPct} roll />
+          <SignedMoney value={totals.gain} pctValue={totals.gainPct} roll={!live} />
         </Stat>
       </Grid>
       <Grid size={cols}>

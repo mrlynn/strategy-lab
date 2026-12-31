@@ -9,6 +9,7 @@ import {
   failJob,
   recoverExpiredJobs,
   renewLease,
+  retryFailedJob,
 } from "./jobs";
 import { jobsCollection } from "./collections";
 
@@ -115,5 +116,24 @@ describe("job queue", () => {
     expect(await recoverExpiredJobs(db, later(5000))).toEqual({ requeued: 0, failed: 1 });
     const final = await jobsCollection(db).findOne({ _id: first._id });
     expect(final?.status).toBe("failed");
+  });
+
+  it("tries a failed scheduled job again after a rest, up to a limit", async () => {
+    const dedupeKey = "refresh-bars:2026-12-22";
+    await enqueueJob(db, "refresh-bars", { tradingDate: "2026-12-22" }, { dedupeKey });
+    const later = (min: number) => new Date(Date.now() + min * 60_000);
+    expect(await retryFailedJob(db, dedupeKey, { now: later(60) })).toBe(false); // Still queued.
+
+    const job = (await claimNextJob(db, "w1"))!;
+    await failJob(db, job._id, "w1", "fetch failed");
+    expect(await retryFailedJob(db, dedupeKey, { now: later(5) })).toBe(false); // Too soon.
+    expect(await retryFailedJob(db, dedupeKey, { now: later(20) })).toBe(true);
+    const again = (await claimNextJob(db, "w1"))!;
+    expect(again._id.equals(job._id)).toBe(true);
+    expect(again.attempts).toBe(2);
+    expect(again.error).toBeUndefined();
+
+    await failJob(db, job._id, "w1", "fetch failed");
+    expect(await retryFailedJob(db, dedupeKey, { now: later(20), maxRuns: 2 })).toBe(false);
   });
 });
