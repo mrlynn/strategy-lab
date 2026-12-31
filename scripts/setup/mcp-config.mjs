@@ -33,6 +33,18 @@ export function desktopConfigPath(
 }
 
 /**
+ * Homebrew runs Node from a versioned folder (/opt/homebrew/Cellar/node/26.1.0/bin)
+ * that disappears on the next `brew upgrade node`. Use Homebrew's stable bin folder
+ * instead when it has npm, so the Claude Desktop entry keeps working.
+ */
+export function stableNodeBin(nodeBin, exists = existsSync) {
+  const m = /^(.*)\/Cellar\/node(?:@[\w.]+)?\/[^/]+\/bin\/?$/.exec(nodeBin);
+  if (!m) return nodeBin;
+  const stable = posix.join(m[1], "bin");
+  return exists(posix.join(stable, "npm")) ? stable : nodeBin;
+}
+
+/**
  * The server entry, with full paths: Claude Desktop starts it without your
  * shell's PATH, so it can't rely on finding node or npm by name.
  */
@@ -69,7 +81,7 @@ export function claudeCodeCommand(entry) {
 
 function main() {
   const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
-  const entry = serverEntry({ repo, nodeBin: dirname(process.execPath) });
+  const entry = serverEntry({ repo, nodeBin: stableNodeBin(dirname(process.execPath)) });
   const configPath = desktopConfigPath();
   const install = process.argv.includes("--install");
 
